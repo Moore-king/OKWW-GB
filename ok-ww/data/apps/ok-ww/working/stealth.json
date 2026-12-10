@@ -68,8 +68,6 @@
   },
   "diagnostics": {
     "hang_dump": true,
-    "hang_seconds": 8.0,
-    "slow_ui_log": true,
-    "ui_lag_ms": 120
+    "hang_seconds": 8.0
   }
 }

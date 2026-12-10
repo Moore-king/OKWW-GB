@@ -2105,24 +2105,4 @@ try:
 except Exception as extras_error:  # the page still works without the update button
     Logger.get_logger(__name__).error('workshop extras install failed', extras_error)
 
-# 大文件语法高亮：QSyntaxHighlighter 会在 setPlainText 时对每个 block 跑正则，
-# 实测 4000 行 ≈ 180ms、上万行 500ms+，全部发生在 GUI 线程，表现为“点一下队伍顿一下”。
-# 超过阈值就跳过着色（纯文本显示），小文件照旧有颜色。阈值按行数，单行成本约 45µs。
-_OK_WORKSHOP_HIGHLIGHT_LIMIT = 800
-try:
-    from ok.ui.qt.tasks.PythonHighlighter import PythonHighlighter as _WorkshopHighlighter
-    if not getattr(_WorkshopHighlighter, '_ok_workshop_fast_guard', False):
-        _original_highlight_block = _WorkshopHighlighter.highlightBlock
-
-        def _thin_highlight_block(self, text, _original=_original_highlight_block):
-            document = self.document()
-            if document is not None and document.blockCount() > _OK_WORKSHOP_HIGHLIGHT_LIMIT:
-                return
-            return _original(self, text)
-
-        _WorkshopHighlighter.highlightBlock = _thin_highlight_block
-        _WorkshopHighlighter._ok_workshop_fast_guard = True
-except Exception as _fast_highlight_error:  # 着色只是装饰，失败不能影响页面
-    Logger.get_logger(__name__).warning(f'workshop thin highlighter skipped: {_fast_highlight_error}')
-
 # <<< ok-workshop extras

@@ -83,6 +83,30 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-10 17:52 撤回“切换卡顿”相关的全部尝试
+  - 撤回：插件 WorkshopTab.py 的 >800 行跳过着色（已恢复插件原样）、
+    watchdog 里的 slow_ui_log 计时、ui_lag 事件循环监控、stealth.json 的
+    diagnostics.slow_ui_log / ui_lag_ms 两个键。
+  - 保留：卡死取证（hang_dump）、工坊护栏（任务中不替换角色）、安全删队伍
+    （os.replace 到 .trash）、日志页路径、自动更新检查关闭、OpenVINO 遥测、
+    禁止自动建快捷方式。
+  - 结论：切换卡顿定位到编辑器重绘层，不属可安全修复范围，停止折腾。
+
+2026-12-10 17:40 修“切换队伍顿一下”（插件侧，不碰 ok-ww / 不动隐蔽层）
+  - 实测：QSyntaxHighlighter 在 setPlainText 时逐 block 跑正则，252 行 12ms、2016 行 91ms、
+    4032 行 184ms、上万行 500ms+，全在 GUI 线程 —— 这就是“点一下顿一下”的来源。
+  - 修法：在插件自带的本地补丁区（WorkshopTab.py 的 `# >>> ok-workshop extras ...`，
+    插件自更新会整段保留）加阈值 _OK_WORKSHOP_HIGHLIGHT_LIMIT = 800：超过 800 行不着色，
+    纯文本显示；小文件照旧有颜色。实测同样 4032 行，加载从 184ms 降到 12.8ms。
+  - 隐蔽层的 window.hide_from_capture 曾临时改成 false 做过对照，已还原为 true 并提交。
+
+2026-12-10 17:45 版本库
+  - D://MCWW 现在是 git 仓库（本地，无远程）：45.3 MB / 873 个文件 / 基线标签 v3.8.25。
+  - 收录：ok-ww 代码 824 个、stealthfw 36 个、队伍工坊源码+补丁、tools、文档。
+  - 不收录：python 运行时（724MB）、dist、logs/cache/screenshots/configs、
+    stealth_shadow.txt / stealth_launch.cmd（本机生成）、__pycache__。
+  - 注意 working/.gitignore 里官方忽略了 ok_import/，工坊是用 git add -f 强制纳入的。
+
 2026-12-10 17:15 工坊切换卡顿的测量手段
   - 日志里没有任何 >80ms 的工坊切换记录 → 点选/加载代码本身不慢，顿感来自界面重绘。
   - 新增 ui-lag 监控：MainWindow 构造完成后装 QTimer(100ms)，事件循环被拖慢

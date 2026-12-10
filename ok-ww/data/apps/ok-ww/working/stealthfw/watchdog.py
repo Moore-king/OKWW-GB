@@ -156,32 +156,6 @@ def _patch_delete(module) -> None:
     logger.info("workshop safe delete installed")
 
 
-def _instrument(cls) -> None:
-    """给工坊的切换动作加计时：超过 80ms 才写日志，用来定位“切换卡顿”。"""
-    try:
-        from ok.util.logger import Logger
-    except Exception:  # noqa: BLE001
-        return
-    log = Logger.get_logger("workshop-timing")
-    for name in ("_team_selected", "_member_selected", "_load_editor_code", "_refresh_team_list"):
-        current = getattr(cls, name, None)
-        if current is None or getattr(current, "_sfw_timed", False):
-            continue
-
-        def wrapper(self, *args, _name=name, _original=current, **kwargs):
-            start = time.perf_counter()
-            try:
-                return _original(self, *args, **kwargs)
-            finally:
-                cost = (time.perf_counter() - start) * 1000
-                if cost >= 40:
-                    log.info(f"workshop {_name} took {cost:.0f} ms")
-
-        wrapper._sfw_timed = True
-        wrapper._sfw_timed_original = current
-        setattr(cls, name, wrapper)
-
-
 def patch_workshop() -> bool:
     """给已加载的工坊模块挂上护栏（可重复调用，直到插件加载出来为止）。"""
     from stealthfw import enabled
@@ -196,60 +170,7 @@ def patch_workshop() -> bool:
             _patch_reload(cls)
         if enabled("integrate.safe_team_delete", True):
             _patch_delete(module)
-        if enabled("diagnostics.slow_ui_log", True):
-            _instrument(cls)
     return found
-
-
-# --------------------------------------------------------------------------
-# 界面事件循环延迟
-# --------------------------------------------------------------------------
-def start_ui_lag_timer(interval_ms: int = 100, threshold_ms: int = 120) -> str:
-    """真正创建 QTimer —— 必须在 QApplication 之后调用。"""
-    from PySide6.QtCore import QTimer
-    from ok.util.logger import Logger
-
-    if globals().get("_ui_timer") is not None:
-        return "already"
-    log = Logger.get_logger("ui-lag")
-    state = {"last": time.perf_counter()}
-
-    def tick():
-        now = time.perf_counter()
-        drift = (now - state["last"]) * 1000 - interval_ms
-        state["last"] = now
-        if drift > threshold_ms:
-            log.info(f"ui event loop lag {drift:.0f} ms")
-
-    timer = QTimer()
-    timer.setInterval(interval_ms)
-    timer.timeout.connect(tick)
-    timer.start()
-    globals()["_ui_timer"] = timer
-    return f"{interval_ms}ms / >{threshold_ms}ms"
-
-
-def install_ui_lag_monitor(interval_ms: int = 100, threshold_ms: int = 120) -> str:
-    """挂到 MainWindow 构造完成后启动（configure 阶段 QApplication 还没建）。"""
-    try:
-        from ok.ui.qt.MainWindow import MainWindow
-    except Exception as error:  # noqa: BLE001
-        return f"missing({type(error).__name__})"
-    if getattr(MainWindow, "_sfw_lag", False):
-        return "already"
-    current = MainWindow.__init__
-
-    def __init__(self, *args, **kwargs):
-        current(self, *args, **kwargs)
-        try:
-            start_ui_lag_timer(interval_ms, threshold_ms)
-        except Exception:  # noqa: BLE001
-            logger.debug("ui lag timer failed", exc_info=True)
-
-    __init__._sfw_lag = True
-    MainWindow.__init__ = __init__
-    MainWindow._sfw_lag = True
-    return f"armed {interval_ms}ms / >{threshold_ms}ms"
 
 
 # --------------------------------------------------------------------------

@@ -114,8 +114,6 @@ DEFAULTS: dict = {
     "diagnostics": {
         "hang_dump": True,
         "hang_seconds": 8.0,
-        "slow_ui_log": True,
-        "ui_lag_ms": 120,
     },
 }
 
@@ -322,10 +320,6 @@ def configure(config) -> dict:
     if enabled("artifacts.sanitize_logs", True):
         from stealthfw import adapters
         applied["log_page"] = adapters.patch_log_page()
-    if enabled("diagnostics.hang_dump", True):
-        from stealthfw import watchdog
-        applied["ui_lag"] = watchdog.install_ui_lag_monitor(
-            threshold_ms=int(setting("diagnostics.ui_lag_ms", 120) or 120))
     return applied
 
 
