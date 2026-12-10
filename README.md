@@ -8,6 +8,8 @@
 鸣潮自动化工具 **ok-ww** 的非官方整合包：自带 Python 运行时、队伍工坊插件、以及一层运行时隐蔽处理。
 解压即用，不写注册表，不依赖已安装的 ok-ww。
 
+> 发行包沿用早期代号 `MCWW`（`MCWW 启动.cmd`、`MCWW_v*_share.zip`），与仓库名 OKWW-GB 是同一个项目。
+>
 > 非官方项目，与 ok-ww 作者、stealth 层作者、队伍工坊作者均无隶属关系，未获其背书。
 > 使用自动化工具可能违反游戏服务条款并导致账号处罚，**风险自负**。
 
@@ -28,14 +30,14 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - 上游发新版（如 v3.8.26）→ 本项目同步，版本变为 **v3.8.26.0**，修订位归零；
 - 上游不变、本项目修改 → 修订位递增：**v3.8.26.1**、`v3.8.26.2`……
 
-当前：**v3.8.25.2**（上游基线 ok-ww v3.8.25）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.25.3**（上游基线 ok-ww v3.8.25）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 组成
 
 | 部分 | 来源 | 许可 |
 |---|---|---|
 | ok-ww 本体 | [ok-oldking/ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves) | AGPL-3.0 |
-| stealth 隐蔽层 | [luisy686/OKWW-GB](https://github.com/luisy686/OKWW-GB) | 原作者未声明 |
+| stealth 隐蔽层 | [luisy686/OKWW-GB](https://github.com/luisy686/OKWW-GB)（原作者仓库） | 原作者未声明 |
 | 队伍工坊插件 | [Ryshcyn/ok-team-workshop](https://github.com/Ryshcyn/ok-team-workshop) | AGPL-3.0 |
 | 本项目的集成与修复 | 本仓库 | AGPL-3.0 |
 
@@ -88,5 +90,5 @@ python tools\upgrade_from_zip.py "<官方 full 包.zip>" --apply
 ## 致谢
 
 - [ok-oldking/ok-wuthering-waves](https://github.com/ok-oldking/ok-wuthering-waves)：ok-ww 本体
-- [luisy686/OKWW-GB](https://github.com/luisy686/OKWW-GB)：stealth 隐蔽层（本项目的起点）
+- [luisy686/OKWW-GB](https://github.com/luisy686/OKWW-GB)：stealth 隐蔽层（原作者仓库，本项目的起点）
 - [Ryshcyn/ok-team-workshop](https://github.com/Ryshcyn/ok-team-workshop)：队伍工坊插件

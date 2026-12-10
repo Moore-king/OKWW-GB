@@ -1,6 +1,10 @@
 """卡死取证：找到正在运行的 AppService（ok-ww 影子宿主），用 py-spy 抓 Python 堆栈。
 
 不需要目标进程配合（py-spy 从进程外读内存），窗口完全卡死也能抓。
+
+注意：如果 stealth.json 的 identity.unlink_modules 生效（默认生效），py-spy 认不出
+这是 Python 进程（python312.dll 已从模块表摘掉），会报 "Failed to find python version"。
+需要抓栈时先把 unlink_modules 改成 []，重启复现，抓完再改回去。
 用法：
     python tools\\dump_hang.py            # 自动找带窗口的 AppService
     python tools\\dump_hang.py --pid 1234
