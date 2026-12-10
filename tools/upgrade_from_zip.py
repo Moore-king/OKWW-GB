@@ -1,0 +1,230 @@
+"""把官方 ok-ww release 包合进 MCWW（保留 stealthfw / 队伍工坊 / 用户配置）。
+
+用法（默认只预览，不改任何文件）：
+
+    python tools\\upgrade_from_zip.py "C:\\Users\\wds\\Downloads\\ok-ww-win32-China-full-v3.8.24.zip"
+    python tools\\upgrade_from_zip.py "...zip" --apply
+
+过程：
+  1. 读 zip 里 data/apps/ok-ww/app.json 的 current_version；
+  2. 对比 working 目录，列出要新增/替换/删除的文件（--apply 才执行）；
+  3. 备份现有 working 到 MCWW 同级目录 MCWW_backup_<时间>_<旧版本>；
+  4. 保留 stealthfw、stealth_main.py、stealth.json、stealth_shadow.txt、
+     stealth_launch.cmd、ok_import、ok_tasks、ok_templates、configs、logs、
+     cache、screenshots，其余全部换成官方新版；
+  5. 重新打上 config.py 的 plugin=True、version=<新版本>，去掉 mirrorchyan_rid；
+  6. app.json 换成新版 + update_method=MANUAL_UPDATE；
+  7. 用新版 app.json 重新生成 stealth_launch.cmd / stealth_shadow.txt。
+
+官方包没动 python 运行时（python312.dll 哈希一致）时不要替换 python 目录；
+本脚本永远不碰 python 目录。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+PRESERVE = {
+    "stealthfw", "stealth_main.py", "stealth.json", "stealth_shadow.txt",
+    "stealth_launch.cmd", "ok_import", "ok_tasks", "ok_templates",
+    "configs", "logs", "cache", "screenshots", "__pycache__",
+}
+ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
+UI_CONFIG = {
+    "language": "zh_CN",
+    "theme": "auto",
+    "backdrop": "acrylic",
+    "mica": True,
+}
+
+
+def find_root() -> Path:
+    here = Path(__file__).resolve().parent
+    for candidate in (here.parent, here, Path.cwd()):
+        if (candidate / "ok-ww" / "data" / "apps" / "ok-ww" / "working" / "stealthfw").is_dir():
+            return candidate
+    raise SystemExit("找不到 MCWW 根目录（需要 ok-ww\\data\\apps\\ok-ww\\working\\stealthfw）")
+
+
+def read_zip_version(zf: zipfile.ZipFile) -> str:
+    with zf.open(ZIP_PREFIX + "app.json") as handle:
+        return json.load(handle).get("current_version") or "?"
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha1(data).hexdigest()
+
+
+def build_plan(zf: zipfile.ZipFile, working: Path) -> tuple[list, list, list]:
+    """返回 (新增, 变更, 删除)。删除 = 本地有、新版没有，且不在保留名单里。"""
+    incoming = {}
+    for info in zf.infolist():
+        if info.is_dir() or not info.filename.startswith(ZIP_PREFIX):
+            continue
+        rel = info.filename[len(ZIP_PREFIX):]
+        if rel.startswith("working/"):
+            incoming[rel[len("working/"):]] = info
+
+    added, changed = [], []
+    for rel, info in sorted(incoming.items()):
+        target = working / rel
+        data = zf.read(info)
+        if not target.exists():
+            added.append(rel)
+        elif sha(data) != sha(target.read_bytes()):
+            changed.append(rel)
+
+    removed = []
+    for entry in working.iterdir():
+        if entry.name in PRESERVE:
+            continue
+        if entry.is_dir():
+            for sub in entry.rglob("*"):
+                if sub.is_file():
+                    rel = sub.relative_to(working).as_posix()
+                    if rel not in incoming:
+                        removed.append(rel)
+        else:
+            if entry.name not in incoming:
+                removed.append(entry.name)
+    return added, changed, removed
+
+
+def patch_config(path: Path, version: str) -> list:
+    text = path.read_text(encoding="utf-8-sig")
+    notes = []
+    if re.search(r'^version\s*=\s*".*"', text, re.M):
+        text = re.sub(r'^version\s*=\s*".*"', f'version = "{version}"', text, count=1, flags=re.M)
+        notes.append(f'version = "{version}"')
+    if re.search(r"^\s*'plugin'\s*:\s*False", text, re.M):
+        text = re.sub(r"^(\s*)'plugin'\s*:\s*False", r"\1'plugin': True", text, count=1, flags=re.M)
+        notes.append("plugin = True")
+    text, count = re.subn(r"^.*'mirrorchyan_rid'.*\n", "", text, flags=re.M)
+    if count:
+        notes.append("mirrorchyan_rid removed")
+    path.write_text(text, encoding="utf-8")
+    return notes
+
+
+def patch_app_json(path: Path) -> str:
+    document = json.loads(path.read_text(encoding="utf-8-sig"))
+    document["update_method"] = "MANUAL_UPDATE"
+    document["installed"] = True
+    document["current_profile"] = "China"
+    document["running"] = False
+    path.write_text(json.dumps(document, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+    return document.get("current_version", "?")
+
+
+def copy_tree_safe(src: Path, dst: Path, skipped: list) -> None:
+    """复制目录，遇到读不了的子项就跳过（工坊导入的队伍目录偶尔带拒绝访问 ACL）。"""
+    dst.mkdir(parents=True, exist_ok=True)
+    for entry in os.scandir(src):
+        target = dst / entry.name
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                copy_tree_safe(Path(entry.path), target, skipped)
+            elif entry.is_symlink():
+                continue
+            else:
+                shutil.copy2(entry.path, target)
+        except OSError as error:
+            skipped.append(f"{entry.path}: {error.strerror or error}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("zip_path")
+    parser.add_argument("--apply", action="store_true", help="真正执行；不带就是预览")
+    parser.add_argument("--no-backup", action="store_true")
+    args = parser.parse_args()
+
+    root = find_root()
+    app = root / "ok-ww" / "data" / "apps" / "ok-ww"
+    working = app / "working"
+    py = app / "python" / "python.exe"
+    zip_path = Path(args.zip_path).expanduser().resolve()
+
+    with zipfile.ZipFile(zip_path) as zf:
+        target_version = read_zip_version(zf)
+        old_version = json.loads((app / "app.json").read_text(encoding="utf-8-sig")).get("current_version")
+        print(f"MCWW   : {root}")
+        print(f"当前版本: {old_version}   包内版本: {target_version}")
+        if old_version == target_version:
+            print("版本相同，仍然可以重跑（幂等）。")
+
+        added, changed, removed = build_plan(zf, working)
+        print(f"新增 {len(added)} / 变更 {len(changed)} / 删除 {len(removed)} 个文件")
+        for label, items in (("新增", added), ("变更", changed), ("删除", removed)):
+            for rel in items[:12]:
+                print(f"  {label}: {rel}")
+            if len(items) > 12:
+                print(f"  {label}: ... 共 {len(items)} 个")
+
+        if not args.apply:
+            print("\n预览模式，没有改动。确认无误后加 --apply 执行。")
+            return 0
+
+        backup = root.parent / f"MCWW_backup_{time.strftime('%Y%m%d_%H%M%S')}_{old_version}"
+        if not args.no_backup:
+            skipped: list = []
+            copy_tree_safe(working, backup / "working", skipped)
+            shutil.copy2(app / "app.json", backup / "app.json")
+            print(f"已备份到 {backup}")
+            if skipped:
+                print(f"  备份跳过 {len(skipped)} 项（无法读取）：")
+                for line in skipped[:5]:
+                    print("   -", line)
+
+        temp = Path(tempfile.mkdtemp(prefix="okww_upgrade_"))
+        new_app_json = None
+        try:
+            zf.extractall(temp)
+            fresh = temp / "ok-ww" / "data" / "apps" / "ok-ww"
+            if (fresh / "app.json").is_file():
+                new_app_json = (fresh / "app.json").read_bytes()
+            for entry in list(working.iterdir()):
+                if entry.name in PRESERVE:
+                    continue
+                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+            for entry in fresh.joinpath("working").iterdir():
+                if entry.name in PRESERVE:
+                    continue
+                target = working / entry.name
+                shutil.copytree(entry, target) if entry.is_dir() else shutil.copy2(entry, target)
+            print("应用代码已替换（stealth / 工坊 / configs / logs 未动）")
+        finally:
+            shutil.rmtree(temp, ignore_errors=True)
+        if new_app_json:
+            (app / "app.json").write_bytes(new_app_json)
+
+    version = patch_app_json(app / "app.json")
+    notes = patch_config(working / "config.py", version)
+    print("config.py: " + (", ".join(notes) if notes else "无需修改"))
+
+    ui_config = working / "configs" / "ui_config.json"
+    if not ui_config.exists():
+        ui_config.write_text(json.dumps(UI_CONFIG, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"已写 {ui_config}（language=zh_CN）")
+
+    if py.is_file():
+        result = subprocess.run([str(py), "-m", "stealthfw", "prepare"], cwd=str(working),
+                                capture_output=True, text=True)
+        print("影子启动器已重新生成" if result.returncode == 0 else f"stealthfw prepare 失败: {result.stderr[-400:]}")
+    print(f"\n完成：{old_version} -> {version}。请用管理员运行 MCWW 启动.cmd 复验预检。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

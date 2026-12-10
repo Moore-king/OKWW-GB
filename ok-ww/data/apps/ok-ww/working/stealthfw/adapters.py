@@ -1,0 +1,503 @@
+"""与 ok / pyappify 的全部对接点。
+
+**这是本框架唯一碰别人代码的地方，且只做运行时属性替换**：不写文件、不打补丁、
+退出即消失。``ok`` 包本身一个字节未改，删掉本包就能回到原版行为。
+
+每一项都满足三个条件：
+1. 目标函数/属性在调用点才解析（``from x import y`` 之后解析不到，必须 patch 模块属性）；
+2. 每个替换都带 ``_sfw`` 标记，重复安装直接跳过；
+3. 失败只记录，不抛出——应用照常运行。
+
+对接清单
+--------
+====================  ====================================================  ==========================
+步骤                  手段                                                  解决什么
+====================  ====================================================  ==========================
+``input``             ``win32gui.PostMessage`` 换成 syscall 直发            输入注入链路可被用户态钩子记录
+``window_probe``      ``ok.util.window.get_exe_by_hwnd`` 换成低权限查询      对游戏进程要 ``PROCESS_VM_READ``
+``logger``            ``ok.util.logger.config_logger`` 注入中性文件名        日志文件名 ``ok-script.log``
+``mutex_owner``       ``ok.util.process`` 三个文件读写函数统一改名          ``%TEMP%\\ok-script-*.pid``
+``shortcut``          ``pyappify.create_shortcut`` 注入 name/target/icon     ``ok-ww.lnk`` 指向安装目录
+``overlay_class``     ``win32_gdi._window_class_name`` 改值                 覆盖层窗口类名可枚举
+``analytics``         ``ok.util.Analytics.Analytics.__init__`` 置空          遥测上报
+``legacy_input``      ``user32.BlockInput`` / ``genshin.SendInput`` 替换     旧后端的 ``BlockInput`` 特征
+``capture_jitter``    ``BaseCaptureMethod.get_frame`` 包一层计数            采集节拍过于规律
+``window_sweep``      后台线程周期扫描自身窗口                               主窗/覆盖层标题与截屏排除
+====================  ====================================================  ==========================
+"""
+
+from __future__ import annotations
+
+import ctypes
+import importlib
+import logging
+import os
+import sys
+import threading
+
+from stealthfw import enabled, naming, setting
+
+logger = logging.getLogger("stealthfw.adapters")
+
+_steps: list[tuple[str, str]] = []
+
+
+def apply() -> str:
+    """按列表顺序打上所有对接点。"""
+    for name, func in (
+        ("input", patch_post_message),
+        ("window_probe", patch_window_probe),
+        ("logger", patch_logger),
+        ("mutex_owner", patch_mutex_owner),
+        ("shortcut", patch_shortcut),
+        ("overlay_class", patch_overlay_class),
+        ("analytics", patch_analytics),
+        ("legacy_input", patch_legacy_input),
+        ("capture_jitter", patch_capture_jitter),
+        ("window_sweep", install_window_sweep),
+    ):
+        try:
+            detail = func()
+        except Exception as error:  # noqa: BLE001
+            detail = f"failed({type(error).__name__}: {error})"
+            logger.debug("adapter %s failed", name, exc_info=True)
+        _steps.append((name, str(detail)))
+    return " ".join(f"{name}:{detail}" for name, detail in _steps)
+
+
+def applied() -> list[tuple[str, str]]:
+    return list(_steps)
+
+
+# --------------------------------------------------------------------------
+# 1. 输入注入：win32gui.PostMessage -> 私有 syscall 存根
+# --------------------------------------------------------------------------
+def patch_post_message() -> str:
+    import win32gui
+
+    from stealthfw import input_guard
+
+    current = win32gui.PostMessage
+    if getattr(current, "_sfw", False):
+        return "already"
+    original = current
+
+    def post_message(hwnd, message, wparam=0, lparam=0):
+        try:
+            input_guard.post_message(int(hwnd), int(message), int(wparam), int(lparam))
+        except Exception:
+            logger.debug("syscall PostMessage failed, using export", exc_info=True)
+            return original(hwnd, message, wparam, lparam)
+        return None
+
+    post_message._sfw = True
+    post_message._sfw_original = original
+    win32gui.PostMessage = post_message
+    direct = bool(setting("input.direct_syscall", True))
+    return "syscall" if direct and input_guard.stub_ready() else "export"
+
+
+# --------------------------------------------------------------------------
+# 2. 外部进程探测：只申请 PROCESS_QUERY_LIMITED_INFORMATION
+# --------------------------------------------------------------------------
+def patch_window_probe() -> str:
+    import win32gui
+    import win32process
+
+    from stealthfw import proc_guard
+
+    # ok-ww v3.8.23 起实现搬到了 ok.util.win32_window，ok.util.window 只做
+    # PEP 562 转发（内部调用点用的是 win32_window 的模块全局），所以两个模块
+    # 都要看一遍：只 patch 真正定义了该函数的那一个。
+    holders = []
+    for module_name in ("ok.util.win32_window", "ok.util.window"):
+        module = sys.modules.get(module_name)
+        if module is None:
+            try:
+                module = importlib.import_module(module_name)
+            except Exception:  # noqa: BLE001 - 旧版本没有这个模块
+                continue
+        if "get_exe_by_hwnd" in vars(module):
+            holders.append(module)
+    if not holders:
+        return "missing"
+    current = vars(holders[0]).get("get_exe_by_hwnd")
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def get_exe_by_hwnd(hwnd, with_cmdline=True):
+        try:
+            if not win32gui.IsWindow(hwnd):
+                return "", "", ""
+            _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
+            if pid <= 0:
+                return "", "", ""
+            path = proc_guard.exe_path(pid)
+            name = os.path.basename(path) if path else ""
+            cmdline = proc_guard.command_line(pid) if with_cmdline else ""
+            return name, path, cmdline
+        except Exception:
+            return "", "", ""
+
+    get_exe_by_hwnd._sfw = True
+    get_exe_by_hwnd._sfw_original = current
+    for module in holders:
+        module.get_exe_by_hwnd = get_exe_by_hwnd
+    return "limited-access:" + ",".join(module.__name__ for module in holders)
+
+
+# --------------------------------------------------------------------------
+# 3. 日志文件名
+# --------------------------------------------------------------------------
+def patch_logger() -> str:
+    from ok.util import logger as ok_logger
+
+    current = ok_logger.config_logger
+    if getattr(current, "_sfw", False):
+        return "already"
+    baseline = naming.get("log_basename") or "runtime"
+
+    def config_logger(config=None, name=None):
+        return current(config, baseline)
+
+    config_logger._sfw = True
+    config_logger._sfw_original = current
+    ok_logger.config_logger = config_logger
+    return baseline
+
+
+# --------------------------------------------------------------------------
+# 4. 单实例互斥体的临时文件
+# --------------------------------------------------------------------------
+def patch_mutex_owner() -> str:
+    from ok.util import process as ok_process
+
+    prefix = naming.get("temp_prefix") or "session"
+
+    def disguise(path):
+        if not isinstance(path, str):
+            return path
+        return path.replace("ok-script-", prefix + "-").replace(".pid", ".tmp")
+
+    patched = []
+    for attr in ("_read_owner_info", "_read_owner_pid", "_retain_mutex"):
+        current = getattr(ok_process, attr, None)
+        if current is None or getattr(current, "_sfw", False):
+            continue
+        if attr == "_retain_mutex":
+            def wrapper(handle, owner_file, gui=False, _original=current):
+                return _original(handle, disguise(owner_file), gui)
+        else:
+            def wrapper(owner_file, *args, _original=current, **kwargs):
+                return _original(disguise(owner_file), *args, **kwargs)
+        wrapper._sfw = True
+        wrapper._sfw_original = current
+        setattr(ok_process, attr, wrapper)
+        patched.append(attr)
+    return ",".join(patched) or "nothing-to-patch"
+
+
+# --------------------------------------------------------------------------
+# 5. 快捷方式
+# --------------------------------------------------------------------------
+def _shadow_shortcut_kwargs() -> dict:
+    import pyappify  # noqa: F401 - 只为确认可用
+    root = naming.get("shadow_dir")
+    exe = naming.get("exe_name")
+    loader = naming.get("loader_name")
+    if not (root and exe and loader):
+        return {}
+    host = os.path.join(root, exe)
+    entry = os.path.join(root, loader)
+    if not (os.path.isfile(host) and os.path.isfile(entry)):
+        return {}
+    kwargs = {
+        "name": os.path.splitext(exe)[0],
+        "target": host,
+        "arguments": f'"{entry}"',
+        "working_dir": os.path.join(root, "app"),
+    }
+    icon = os.path.join(root, "app", "icons", "icon.ico")
+    if os.path.isfile(icon):
+        kwargs["icon"] = icon
+    return kwargs
+
+
+def patch_shortcut() -> str:
+    import pyappify
+
+    current = pyappify.create_shortcut
+    if enabled("artifacts.disable_shortcuts", False):
+        # 启动入口只留 MCWW 启动.cmd：不让程序每次启动往桌面/开始菜单写 lnk
+        # （它按进程名命名，还会因为一次提权启动多出一个 "xxx (Admin)"）。
+        if getattr(current, "_sfw_disabled", False):
+            return "already-off"
+
+        def create_shortcut(*args, **kwargs):
+            return []
+
+        create_shortcut._sfw_disabled = True
+        create_shortcut._sfw_original = current
+        pyappify.create_shortcut = create_shortcut
+        return "disabled"
+    if getattr(current, "_sfw", False):
+        return "already"
+    overrides = _shadow_shortcut_kwargs()
+    if not overrides:
+        return "shadow-not-ready"
+
+    def create_shortcut(*args, **kwargs):
+        for key, value in overrides.items():
+            kwargs.setdefault(key, value)
+        return current(*args, **kwargs)
+
+    create_shortcut._sfw = True
+    create_shortcut._sfw_original = current
+    pyappify.create_shortcut = create_shortcut
+    return overrides["name"]
+
+
+# --------------------------------------------------------------------------
+# 6. 覆盖层窗口类名
+# --------------------------------------------------------------------------
+def patch_overlay_class() -> str:
+    import ok.ui.overlay.win32_gdi as overlay
+
+    target = naming.get("overlay_class")
+    if not target:
+        return "no-name"
+    original = getattr(overlay, "_window_class_name", "")
+    if original == target:
+        return "already"
+    overlay._window_class_name = target
+    return f"{original} -> {target}"
+
+
+# --------------------------------------------------------------------------
+# 7. 遥测
+# --------------------------------------------------------------------------
+def patch_analytics() -> str:
+    from ok.util.Analytics import Analytics
+
+    if getattr(Analytics.__init__, "_sfw", False):
+        return "already"
+
+    def __init__(self, *args, **kwargs):
+        self.report_url = None
+        self.app_config = {}
+        self.device_manager = None
+        self._config = None
+        self._user_properties = None
+        self._fv = 1
+        self.disabled = True
+
+    __init__._sfw = True
+    Analytics.__init__ = __init__
+    Analytics.send_alive = lambda self, *a, **k: None
+    return "disabled"
+
+
+# --------------------------------------------------------------------------
+# 8. 旧输入后端（Genshin / PyDirect）里的高风险调用
+# --------------------------------------------------------------------------
+def patch_legacy_input() -> str:
+    from stealthfw import input_guard
+
+    patched = []
+    user32 = ctypes.windll.user32
+    if not getattr(user32, "_sfw_block_input", False):
+        user32.BlockInput = lambda enable: input_guard.block_input(bool(enable))
+        user32._sfw_block_input = True
+        patched.append("BlockInput")
+    try:
+        import ok.device.interaction_methods.genshin as genshin
+        if not getattr(genshin.SendInput, "_sfw", False):
+            original = genshin.SendInput
+
+            def send_input(count, pointer, size, _original=original):
+                try:
+                    return input_guard.send_input_parts(count, pointer, size)
+                except Exception:
+                    return _original(count, pointer, size)
+
+            send_input._sfw = True
+            send_input._sfw_original = original
+            genshin.SendInput = send_input
+            patched.append("SendInput")
+    except Exception as error:
+        logger.debug("genshin backend not patched: %s", error)
+    return ",".join(patched) or "nothing-to-patch"
+
+
+# --------------------------------------------------------------------------
+# 9. 采集节拍
+# --------------------------------------------------------------------------
+def patch_capture_jitter() -> str:
+    from ok.device.capture_methods.base import BaseCaptureMethod
+
+    from stealthfw import capture_guard
+
+    current = BaseCaptureMethod.get_frame
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def get_frame(self, busy_wait=0):
+        frame = current(self, busy_wait)
+        capture_guard.tick()
+        return frame
+
+    get_frame._sfw = True
+    get_frame._sfw_original = current
+    BaseCaptureMethod.get_frame = get_frame
+    return "wrapped"
+
+
+# --------------------------------------------------------------------------
+# 10. 自身窗口巡检（替代修改 ok/__init__.py 的 show 钩子）
+# --------------------------------------------------------------------------
+_sweep_started = False
+
+
+def install_window_sweep() -> str:
+    global _sweep_started
+    if _sweep_started:
+        return "already"
+    if not enabled("integrate.window_sweep", True):
+        return "off"
+    interval = float(setting("window.sweep_seconds", 5.0) or 5.0)
+    _sweep_started = True
+
+    def run():
+        from stealthfw import win_guard
+        # 前 20 秒密集扫描（Qt 会陆续创建主窗、托盘、覆盖层），之后降频
+        for _ in range(40):
+            try:
+                win_guard.harden_own_windows()
+            except Exception:
+                logger.debug("window sweep failed", exc_info=True)
+            threading.Event().wait(0.5)
+        while True:
+            threading.Event().wait(interval)
+            try:
+                win_guard.harden_own_windows()
+            except Exception:
+                logger.debug("window sweep failed", exc_info=True)
+
+    thread = threading.Thread(target=run, name="window-sweep", daemon=True)
+    thread.start()
+    return f"every {interval}s"
+
+
+# --------------------------------------------------------------------------
+# 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
+# --------------------------------------------------------------------------
+def patch_update_check() -> str:
+    """把主窗口启动时的自动更新检查变成空操作。
+
+    本包是手动更新（app.json ``MANUAL_UPDATE`` + ``PYAPPIFY_UPGRADEABLE=0``），
+    影子运行时的 ``app`` 是 junction 不是 git checkout，自动检查只会：
+    1) 在 About 页弹一条 ``StandaloneUpdateError``；
+    2) 在界面语言还没落到 zh_CN 前先调一次 ``tr()``，把 gettext 的
+       ``po_translation`` 永久置成 ``Failed``，整个 UI 退回英文。
+    只关“自动”这一路，About 里手动点「检查更新」仍然可用（它会如实报错）。
+    """
+    if not enabled("artifacts.disable_update", True):
+        return "off"
+    try:
+        from ok.ui.qt.MainWindow import MainWindow  # noqa: PLC0415 - 延迟到 Qt 可导入时
+    except Exception as error:  # noqa: BLE001
+        return f"missing({type(error).__name__})"
+
+    current = getattr(MainWindow, "_startup_update_check", None)
+    if current is None:
+        return "missing"
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def _startup_update_check(self):
+        logger.info("startup update check skipped: this build is updated by hand")
+
+    _startup_update_check._sfw = True
+    _startup_update_check._sfw_original = current
+    MainWindow._startup_update_check = _startup_update_check
+    return "startup-check-off"
+
+
+# --------------------------------------------------------------------------
+# 12. 日志页跟随改名后的日志文件（ok-ww 的 LogPage 写死 logs/ok-script.log）
+# --------------------------------------------------------------------------
+def patch_log_page() -> str:
+    """把日志页的默认路径指向``config_logger``真正写的那个文件。
+
+    ok-ww 的 ``LogPage()`` 不带参数时默认读 ``cwd/logs/ok-script.log``，而第 3 步
+    已经把日志基名换成 ``activity-699a`` 这类中性名，于是页面永远显示
+    “等待 ok-script.log”。这里只注入默认值，调用方显式传了路径就照旧。
+    """
+    target = naming.get("log_basename") or "runtime"
+    try:
+        from ok.ui.qt.shell import log_page as page
+        from ok.util.file import get_relative_path
+    except Exception as error:  # noqa: BLE001
+        return f"missing({type(error).__name__})"
+
+    target_file = get_relative_path(os.path.join("logs", f"{target}.log"))
+    current = page.LogPage.__init__
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def __init__(self, log_file=None, parent=None, **kwargs):
+        return current(self, log_file or target_file, parent, **kwargs)
+
+    __init__._sfw = True
+    __init__._sfw_original = current
+    page.LogPage.__init__ = __init__
+    return os.path.basename(target_file)
+
+
+# --------------------------------------------------------------------------
+# 13. OpenVINO 遥测：把发送函数变成空操作
+# --------------------------------------------------------------------------
+def patch_openvino_telemetry() -> str:
+    """GA4 后端把 urlopen 放进线程池且没设超时，断网/被墙时退出会卡死。
+
+    ``openvino_telemetry.backend.backend_ga4._send_func`` 是整个包里唯一的出口，
+    置空即可：不发数据、不再阻塞 ``concurrent.futures`` 的线程，退出恢复正常。
+    顺带也符合本框架“关遥测”的设定。
+    """
+    if getattr(patch_openvino_telemetry, "_done", False):
+        return "already"
+    try:
+        from openvino_telemetry.backend import backend_ga4
+    except Exception as error:  # noqa: BLE001
+        return f"n/a({type(error).__name__})"
+
+    backend_ga4._send_func = lambda *args, **kwargs: None
+    patch_openvino_telemetry._done = True
+    return "ga4-off"
+
+
+def uninstall() -> None:
+    """把本模块打上的补丁全部撤回（测试用）。"""
+    for module_name, attr in (
+        ("win32gui", "PostMessage"),
+        ("ok.util.win32_window", "get_exe_by_hwnd"),
+        ("ok.util.window", "get_exe_by_hwnd"),
+        ("ok.util.logger", "config_logger"),
+        ("pyappify", "create_shortcut"),
+    ):
+        module = sys.modules.get(module_name)
+        if module is None:
+            continue
+        current = getattr(module, attr, None)
+        original = getattr(current, "_sfw_original", None)
+        if original is not None:
+            setattr(module, attr, original)
+    from ok.device.capture_methods.base import BaseCaptureMethod
+    original = getattr(BaseCaptureMethod.get_frame, "_sfw_original", None)
+    if original is not None:
+        BaseCaptureMethod.get_frame = original
+    from ok.ui.qt.MainWindow import MainWindow
+    original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
+    if original is not None:
+        MainWindow._startup_update_check = original
+    _steps.clear()

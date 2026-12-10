@@ -1,0 +1,27 @@
+# 运行时与可再生物，不进版本库
+ok-ww/data/apps/ok-ww/python/
+dist/
+.workbuddy/
+
+# 影子运行时状态、启动器（按本机环境生成，换机器会重建）
+ok-ww/data/apps/ok-ww/working/stealth_shadow.txt
+ok-ww/data/apps/ok-ww/working/stealth_launch.cmd
+stealth_build.log
+
+# 运行产物
+ok-ww/data/apps/ok-ww/working/logs/
+ok-ww/data/apps/ok-ww/working/cache/
+ok-ww/data/apps/ok-ww/working/screenshots/
+ok-ww/data/apps/ok-ww/working/configs/
+ok-ww/data/apps/ok-ww/working/ok_import/ok_team_workshop/.cache/
+__pycache__/
+*.pyc
+*.pyo
+
+# 取证/调试产物
+hang-*.txt
+tools/dump_hang.log
+
+# 升级工具的临时备份（改用 git 后不再需要）
+MCWW_backup_*/
+_backup_*/
