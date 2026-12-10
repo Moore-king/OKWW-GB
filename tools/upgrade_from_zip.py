@@ -117,8 +117,15 @@ def patch_config(path: Path, version: str) -> list:
     return notes
 
 
+def project_version(upstream: str) -> str:
+    """OKWW-GB 的版本号 = 官方版本 + 修订位：v3.8.26 -> v3.8.26.0。"""
+    upstream = (upstream or "v0.0.0").lstrip("v")
+    return "v" + (upstream if upstream.count(".") >= 3 else upstream + ".0")
+
+
 def patch_app_json(path: Path) -> str:
     document = json.loads(path.read_text(encoding="utf-8-sig"))
+    document["current_version"] = project_version(document.get("current_version"))
     document["update_method"] = "MANUAL_UPDATE"
     document["installed"] = True
     document["current_profile"] = "China"
@@ -161,8 +168,8 @@ def main() -> int:
         target_version = read_zip_version(zf)
         old_version = json.loads((app / "app.json").read_text(encoding="utf-8-sig")).get("current_version")
         print(f"MCWW   : {root}")
-        print(f"当前版本: {old_version}   包内版本: {target_version}")
-        if old_version == target_version:
+        print(f"当前版本: {old_version}   包内版本: {target_version} -> {project_version(target_version)}")
+        if str(old_version or "").startswith(str(target_version or "")):
             print("版本相同，仍然可以重跑（幂等）。")
 
         added, changed, removed = build_plan(zf, working)

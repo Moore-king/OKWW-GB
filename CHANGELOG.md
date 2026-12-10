@@ -1,0 +1,87 @@
+# OKWW-GB 更新日志
+
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.1.4）+ 本项目的集成修复。
+
+## 版本号规则
+
+```
+OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
+```
+
+- 官方发新版（例如 v3.8.26）→ 本项目同步升级，版本号变成 **v3.8.26.0**，修订位归零；
+- 官方版本不变、本项目又改了东西（修 bug、调开关、改文档）→ 修订位 +1，变成 **v3.8.26.1**、`v3.8.26.2`……
+- 修订位**只在本项目内**有意义，不表示任何官方改动。
+
+当前版本：**v3.8.25.0**（上游基线 ok-ww v3.8.25，2026-12-10）
+
+---
+
+## v3.8.25.0 — 2026-12-10
+
+首个带完整编号的版本。上游基线 **ok-ww v3.8.25**。
+
+**上游带来的（官方 CHANGELOG）**
+
+- ok-script 3.0.24：RDP 会话下跳过显卡驱动后处理检查并改为异步；修复切换窗口类时 WGC 截图回退的竞态
+- 日常任务：重新登录后若仍在副本内，先退出副本再开日常
+- 技能冷却 OCR：数字过暗时回退暗色阈值重识别，并修复回退时跨槽位误判
+
+**本项目修复**
+
+| 问题 | 修法 | 位置 |
+|---|---|---|
+| 删除队伍后界面卡死（F9 暂停后必现） | 删队伍改成同盘 `os.replace` 秒移到 `.trash`，后台线程再删；接口不再等文件系统 | `stealthfw/watchdog.py`（运行时挂到插件） |
+| 日志页永远显示“等待 ok-script.log” | 日志页默认路径指向 stealthfw 改过的真实日志名 | `stealthfw/adapters.py` |
+| 关闭程序卡 3 秒后被强杀 | OpenVINO GA4 遥测用无超时 `urlopen`，置空其发送函数 | `stealthfw/adapters.py` |
+| 中文界面变英文 / About 弹 StandaloneUpdateError | 关掉主窗口启动时的自动更新检查；`configs/ui_config.json` 指定 zh_CN | `stealthfw/adapters.py` + 配置 |
+| 桌面/开始菜单反复出现 `AppService*.lnk` | 程序内开关关闭 + 运行时短路 `pyappify.create_shortcut` | `stealthfw/adapters.py` + 配置 |
+| 3.8.23 起低权限进程探测静默失效 | `get_exe_by_hwnd` 已搬到 `ok.util.win32_window`，补丁改挂新模块 | `stealthfw/adapters.py` |
+| 卡死现场无从取证 | 新增 `IsHungAppWindow` 看门狗，>8 秒把全部线程堆栈写 `logs/hang-*.log` | `stealthfw/watchdog.py` |
+| 任务运行中删/存队伍会替换活角色对象 | 运行中跳过替换，下次开始任务生效 | `stealthfw/watchdog.py` |
+
+**版本与工程**
+
+- 引入 `v<官方版本>.<修订位>` 版本体系，`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一
+- `D:\MCWW` 建 git 仓库（本地无远程），tag `v3.8.25.0`；`.gitattributes` 统一换行符
+- 升级工具改为「检测到 `.git` 就 commit + tag」，不再生成 83 MB 目录备份
+- 分享包改为白名单打包，剔除 `tools/`、`.gitignore`、调试转储等与运行无关的内容
+- 新增本日志、`docs/GIT-LOG.md`、`docs/PACKAGE.md`，重写 `首次使用.txt`
+
+---
+
+## 历史（v3.8.25 之前，按时间）
+
+这一时期还没有正式编号，版本号直接跟随官方。
+
+### 2026-12-09 · v3.8.20 → v3.8.23
+
+- 只替换官方程序文件，保留 stealthfw / 工坊 / configs
+- 重打 `config.py`：`plugin=True`、去掉新版加的 `mirrorchyan_rid`
+- 适配 3.8.23：`get_exe_by_hwnd` 换了模块；新增“关闭启动时自动更新检查”补丁
+- 新增 `configs/ui_config.json`（zh_CN）：3.8.23 改为跟随系统语言，本机是英文
+- 验证：788 个官方文件里 787 个字节一致，唯一差异是 `config.py`
+
+### 2026-12-09 22:12 · v3.8.23 → v3.8.24
+
+- 官方仅 12 个文件变化，`ok/` 与 python 运行时未动
+- 修复升级工具两个 bug：备份被无权限目录打断、忘记复制新包 `app.json` 导致版本号不跳
+
+### 2026-12-10 13:10 · 日志与退出修复
+
+- 日志页跟随改名后的日志文件
+- 置空 OpenVINO 遥测发送函数（退出卡死）
+
+### 2026-12-10 14:45 · 删除队伍卡死
+
+- 安全删除（`os.replace` → `.trash` → 后台 rmtree）
+- 新增 `tools/dump_hang.py/.cmd` 卡死取证工具（py-spy）
+
+### 2026-12-10 15:05 · v3.8.24 → v3.8.25
+
+- 官方 14 个文件变化（ok-script 3.0.24、WGC 竞态、OCR 暗色回退等）
+- 校验 stealthfw 全部注入点，无失效
+
+### 2026-12-10 17:52 · 撤回
+
+- 撤回“切换队伍卡顿”的全部尝试（插件高亮阈值、慢操作计时、事件循环监控）
+- 结论：卡顿在编辑器重绘层，不在可安全修复范围内
