@@ -8,7 +8,7 @@
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
 | ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.25 |
-| stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
+| stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
 | 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
 
@@ -25,7 +25,7 @@
 1. `ok-ww/data/apps/ok-ww/working/config.py`
    - `'plugin': False` 改为 `True`（加载队伍工坊插件）
    - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
-   - `version` 改为 `v3.8.25.2`
+   - `version` 改为 `v3.8.25.x`（当前值见 config.py）
 2. `ok-ww/data/apps/ok-ww/app.json`
    - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
 3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）
@@ -42,8 +42,8 @@
    - 运行时替换工坊的“删除队伍”与“任务中重载角色”两个函数，不修改插件文件
 7. `ok-ww/data/apps/ok-ww/working/stealth.json`
    - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
-8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.txt`、
-   `首次使用.txt`、`MCWW 启动.cmd` 的启动逻辑说明
+8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`README.txt`、
+   `首次使用.txt` 等文档
 
 stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，
 本项目只在其上新增补丁文件与开关。

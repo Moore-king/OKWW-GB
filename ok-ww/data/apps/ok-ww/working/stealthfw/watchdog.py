@@ -14,9 +14,6 @@
 
 from __future__ import annotations
 
-import ctypes
-import ctypes.wintypes as wt
-import faulthandler
 import logging
 import os
 import sys
@@ -26,7 +23,6 @@ import time
 
 logger = logging.getLogger("stealthfw.watchdog")
 
-_u32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
 _started = False
 
 
@@ -77,7 +73,7 @@ def _patch_delete(module) -> None:
             folder = loader.get_custom_team_folder(team)
             trash = loader.get_custom_team_root() / ".trash"
             trash.mkdir(parents=True, exist_ok=True)
-            target = trash / f"{folder.name}-{int(time.time())}"
+            target = trash / f"{folder.name}-{int(time.time() * 1000)}"
             os.replace(str(folder), str(target))
             threading.Thread(target=shutil.rmtree, args=(str(target),),
                              kwargs={"ignore_errors": True}, name="team-trash", daemon=True).start()
@@ -117,8 +113,8 @@ def patch_workshop() -> bool:
 
 
 # --------------------------------------------------------------------------
-def _loop(interval: float) -> None:
-    while True:
+def _loop(interval: float, attempts: int) -> None:
+    for _ in range(attempts):
         time.sleep(interval)
         try:
             if patch_workshop():
@@ -126,14 +122,15 @@ def _loop(interval: float) -> None:
                 return
         except Exception:  # noqa: BLE001
             logger.debug("workshop guard failed", exc_info=True)
+    logger.info("workshop plugin never loaded, guard thread gives up")
 
 
-def start(interval: float = 2.0) -> str:
+def start(interval: float = 2.0, attempts: int = 60) -> str:
     global _started
     if _started:
         return "already"
     _started = True
-    thread = threading.Thread(target=_loop, args=(interval,),
+    thread = threading.Thread(target=_loop, args=(interval, attempts),
                               name="workshop-guard", daemon=True)
     thread.start()
-    return f"every {interval}s until patch"
+    return f"every {interval}s, max {attempts} tries"

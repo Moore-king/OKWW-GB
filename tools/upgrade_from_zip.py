@@ -8,7 +8,7 @@
 过程：
   1. 读 zip 里 data/apps/ok-ww/app.json 的 current_version；
   2. 对比 working 目录，列出要新增/替换/删除的文件（--apply 才执行）；
-  3. 备份现有 working 到 MCWW 同级目录 MCWW_backup_<时间>_<旧版本>；
+  3. 有 .git 时不再复制整目录备份（默认），改为提交 + 打 tag；无 git 时才备份到 MCWW 同级目录；
   4. 保留 stealthfw、stealth_main.py、stealth.json、stealth_shadow.txt、
      stealth_launch.cmd、ok_import、ok_tasks、ok_templates、configs、logs、
      cache、screenshots，其余全部换成官方新版；
