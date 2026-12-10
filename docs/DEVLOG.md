@@ -1,61 +1,82 @@
-注：本文件是开发记录，早期把发行包叫 MCWW；自 v3.8.25.5 起统一为 OKWW-GB，
-    文中出现的 MCWW 均指同一个项目。
+注：本文件是**开发记录**（技术细节、踩过的坑、每个开关的含义），不随发行包分发。
+    面向使用者的说明在 首次使用.txt；版本历史在 CHANGELOG.md。
+    早期把发行包叫 MCWW，自 v3.8.25.5 起统一为 OKWW-GB；文中出现的 MCWW 均指同一个项目。
 
 ==================================================================
- MCWW —— ok-ww + stealth 框架 自包含整合包
+ OKWW-GB —— ok-ww + stealth 框架 自包含整合包（开发记录）
 ==================================================================
 
 文档索引
-  · 首次使用.txt      给拿到压缩包的人：三步上手、常见问题、还原
+  · 首次使用.txt      给拿到压缩包的人：三步上手、快捷方式、更新、常见问题、还原
   · CHANGELOG.md      版本号规则（v<官方>.<修订位>）与完整更新日志
   · docs/GIT-LOG.md   每次 git 提交改了什么、为什么
   · docs/PACKAGE.md   分享包里到底有哪些文件、排除了什么
+  · docs/KNOWN-ISSUES.md  已知问题与限制
   · NOTICE.md         组件来源、许可证、修改记录、源码提供方式
-  · 本文件            逐次升级的技术记录与各开关含义
+  · 本文件            逐次升级的技术记录、各开关含义、踩过的坑
 
-本体版本：ok-ww 本体 v3.8.24（2026-12-09 由 v3.8.20 手动合入官方 release，当晚再从 3.8.23 升到 3.8.24），
+本体版本：ok-ww 本体 v3.8.25（2026-12-10 由 v3.8.24 手动合入官方 release），
 stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
+当前集成版本：v3.8.25.8
 
-双击：MCWW 启动.cmd
+双击：OKWW-GB 启动.cmd
   ├─ 自动提权（ok-ww 注入输入必须是管理员）
   ├─ 定位安装目录 → 本目录下的 ok-ww（不再依赖桌面上的那份）
-  ├─ 复用/构建属于本包的影子运行时
+  ├─ 核对影子运行时（链接指错/断链就在这一步修好，见 v3.8.25.8）
   ├─ 检测面预检（11 项）
   └─ 从影子宿主启动 ok-ww
 
 参数（和原 patch 一致）
-  MCWW 启动.cmd                 正常启动
-  MCWW 启动.cmd -SkipCheck      跳过预检直接启动
-  MCWW 启动.cmd -Yes            预检有暴露项也照常启动
-  MCWW 启动.cmd -NoLaunch       只部署 + 预检，不启动
-  MCWW 启动.cmd -Restore        把 ok-ww 还原为原版（卸掉框架）
-  MCWW 启动.cmd -Target "路径"  指定别的 ok-ww 安装目录
+  OKWW-GB 启动.cmd                 正常启动
+  OKWW-GB 启动.cmd -SkipCheck      跳过预检直接启动
+  OKWW-GB 启动.cmd -Yes            预检有暴露项也照常启动
+  OKWW-GB 启动.cmd -NoLaunch       只部署 + 预检，不启动
+  OKWW-GB 启动.cmd -Restore        把 ok-ww 还原为原版（卸掉框架）
+  OKWW-GB 启动.cmd -Target "路径"  指定别的 ok-ww 安装目录
 
 目录结构
-  MCWW\
-  ├── MCWW 启动.cmd          一键启动（自提权）
+  OKWW-GB\
+  ├── OKWW-GB 启动.cmd       一键启动（自提权）
+  ├── 首次使用.txt           给使用者的说明
   ├── ok-ww\                 ok-ww 完整安装副本（820 MB，含自带 Python 运行时）
   │   └── data\apps\ok-ww\
   │       ├── working\       应用代码 + 已部署的 stealthfw
   │       └── python\        运行时（PySide6 / cv2 / openvino / onnxocr）
-  ├── stealth\               原 stealth 目录 的完整副本
-  │   ├── Run-OkWW.cmd run.ps1 apply.ps1 files\ restore\
+  ├── stealth\
+  │   ├── run.ps1 apply.ps1  启动编排 / 部署（把 files\ 复制进安装目录）
+  │   ├── files\             ★ stealthfw 的部署源（stealthfw 被删时从这里补装）
+  │   ├── restore\           还原用的原版文件
   │   └── README.md STEALTH.md
-  └── README.txt             本文件
+  ├── tools\                 升级 / 打包 / 取证 / 部署源同步
+  ├── docs\                  开发文档（本文件在其中）
+  └── README.md CHANGELOG.md NOTICE.md LICENSE
+
+两条必须记住的规矩（v3.8.25.8 因为违反它们踩过坑）
+  1. `ok-ww\...\working\stealthfw` 是唯一在跑的代码；`stealth\files\...\stealthfw`
+     是补装用的副本。两份必须一致 —— 改完前者立刻跑
+     `python tools\sync_framework.py`，CI 也会用 `--check` 卡住漂移。
+     以前两份靠手抄，结果部署源停更（缺 watchdog.py、shadow.py 还是老版本），
+     「补装」等于装回旧代码。
+  2. 影子运行时里 `stealth\...\working\stealth_shadow.txt` 记录的是**本机**路径。
+     不要手删它、也不要手删 %LOCALAPPDATA% 里的影子目录 —— 启动器每次启动都会
+     核对并改指，见下面 v3.8.25.8 那条。
 
 相对原包做的 3 处改动（只改副本，原目录没动）
   1. run.ps1 / apply.ps1 的目录解析：优先用「本包的上一级\ok-ww」
      （原来的自动查找会命中 桌面\ok-ww），install.txt 也支持相对路径。
   2. 换了 stealth.json 的 seed → 影子运行时、中性进程名、互斥体、临时前缀
-     全部重新派生，落在 %LOCALAPPDATA%\Local\Binaries\<新目录>\，
+     全部重新派生，落在 %LOCALAPPDATA%\<由 seed 派生的目录名>\，
      与原来那套（%LOCALAPPDATA%\Packages\<影子目录>\）互不干扰，可同时存在。
+     ★ 注意目录名和它的父目录（Programs / Cache / Packages / Components /
+       Binaries）都是由 seed 随机派生的，别人的路径和你不一样，文档里不要写死。
   3. stealth.json 开关：identity.unlink_modules 打开（预检 module_list 才全绿）、
      integrate.window_sweep 关闭（这个窗口巡检会让 Qt 主窗口 3~5 秒后被关掉）。
 
 整包搬家
-  整个 MCWW 目录可以直接剪切到别的盘/路径，双击启动即可——
-  没有绝对路径依赖（唯一例外：影子运行时在 %LOCALAPPDATA% 下，
-  搬完第一次启动会自动重建并重新指向新位置）。
+  整个 OKWW-GB 目录可以直接剪切到别的盘/路径，双击启动即可——
+  没有绝对路径依赖：影子运行时在 %LOCALAPPDATA% 下，搬完第一次启动时启动器会
+  发现链接指的还是旧路径，当场改指（v3.8.25.8 之前这一步是坏的，会直接报
+  「影子构建失败」）。
 
 2026-12-09 升级：ok-ww 3.8.20 → 3.8.23（手动合入官方 release，非自动更新）
   - 只换应用代码：ok-ww\data\apps\ok-ww\working 下的 ok/、src/、i18n、assets、
@@ -93,6 +114,77 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     会自动去掉 logs/screenshots/cache/__pycache__、本机配置（只留 ui_config.json 和
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
+
+2026-12-11 01:00 v3.8.25.8：修「整包搬家后启动器直接 exit code 1」
+  现象：把 D:\MCWW 改名成 D:\OKWW-GB 之后双击启动器，黑窗口走到
+        「检查影子运行时」就停：
+          [warn] 影子运行时缺失，正在构建
+          python.exe : shadow build failed: mklink /J: ▒▒▒
+          ... run.ps1:117 char:23 ... NativeCommandError
+          [exit code 1]
+        照着上一版文档删了 stealth_shadow.txt / stealth_launch.cmd 和
+        %LOCALAPPDATA%\Packages\ 下那个影子目录，依旧一样。
+
+  真正的成因（三个 bug 叠在一起，少修一个都还是失败）：
+  1) 影子目录里留的是**断链 junction**。影子位置由 seed 派生，改名不会变，
+     所以 %LOCALAPPDATA%\...\04dbc5c6\Lib 仍然指向已经不存在的 D:\MCWW，属断链。
+     断链的 os.path.isdir() 返回 False → shadow._junction 以为「没有旧链接」，
+     不去 rmdir → mklink 报「当文件已存在时，无法创建该文件」(WinError 183)
+     → copytree 兜底也报同样的 183 → 整条影子链断掉。
+     判断存在性必须用 os.path.lexists()（断链也是 True），摘链接必须走 os.rmdir()
+     （rmdir 只删链接本身，rmtree 会跟进去删目标内容）。
+  2) 错误信息被吞成空白。mklink 的中文报错是 GBK，原代码用
+     subprocess(..., text=True) 让 Python 按 UTF-8 解码，直接抛 UnicodeDecodeError，
+     读线程死掉，stdout/stderr 都是空 → 用户只看到「mklink /J: 」后面一片乱码。
+     改为按控制台代码页解码（oem → mbcs → utf-8 逐级降级）。
+  3) PS 5.1 把子进程的 stderr 当终止性错误。run.ps1 在
+     $ErrorActionPreference='Stop' 下写 `$prep = & $python ... 2>&1`，python 往
+     stderr 写一行，PowerShell 就抛 NativeCommandError 并**终止脚本** ——
+     所以后面「改用复制模式」「写构建日志」的兜底一步都没执行，只留下一行
+     exit code 1。改成调用前临时把 EAP 调成 Continue、调用后还原。
+
+  改法（只动 stealthfw 与启动脚本，ok-ww 官方代码没碰）：
+  - shadow._junction：lexists 判断存在性 → 断链/指错先 os.rmdir 摘掉 → mklink
+    → 仍失败再 copytree（先清扫同名残缺目录）。失败信息按代码页解码后保留原文。
+  - shadow.is_ready：不再只看 isdir，改为核对链接**实际指向当前这份安装**
+    （realpath / 复制标记）。否则搬到新路径后，旧链接还连着搬家前那份目录时，
+    启动器会一声不响地拉起旧副本。
+  - 复制模式（mklink 建不出来时）在影子目录写 .okwwgb-origin 标记，
+    下次启动才知道这份副本是谁的，不会每次启动都重抄 700MB。
+  - stealthfw 新增 `python -m stealthfw repair`：只核对/修复影子链接，不重新
+    装各层（避免启动器进程里把日志脱敏、痕迹清理重复跑一遍）。
+  - run.ps1：每次启动都跑 repair（链接都对时什么都不做，增量约 1 秒），
+    没通过就 --force 再来一次；彻底失败时打印 4 条排查顺序并以 exit 4 退出，
+    不再出现「一句话都不说就没了」。
+    顺便踩到第二个坑：PowerShell 的 `Test-Path` 对**断链的目录联接仍然返回 True**
+    （FileSystem 提供程序只看条目在不在），所以第一次改完启动器照样打 [ok]、
+    实际一启动就崩。判断改成 `[IO.Directory]::Exists()` + repair 的退出码。
+    另外 prepare / repair 必须在 working 目录下调用（`-m stealthfw` 靠 cwd 找包），
+    旧的 prepare 调用点带 Push-Location，一旦漏掉就会 "No module named stealthfw"；
+    现在由 Invoke-FramePython 统一负责切目录。
+  - 删除 `shadow_copybuild.py`（第二个影子构建器，与 shadow.py 重复且各自演化，
+    正是它能修 A 不能修 B 的来源）。复制兜底统一收在 shadow._junction 里。
+  - 删除 `apply_fix.ps1` + `安装补丁.cmd` + `working\shadow.py`（v3.8.25.7 时
+    临时发的补丁安装器；它同样踩了上面第 3 条，而且把 D:\MCWW 写死在提示里）。
+    现在启动器自己会修，不再需要单独装补丁。
+  - 新增 `tools\sync_framework.py`：把 working\stealthfw 单向同步到
+    stealth\files 部署源（stealth.json 去掉 seed）。CI 用 --check 卡住漂移。
+    同步前的实况：部署源缺 watchdog.py、shadow.py 与 __init__.py 都是 12-05 的
+    老版本、stealth.json 里还留着作者的 seed（补装等于装回旧代码 + 全员同名）。
+
+  验证（本机 D:\OKWW-GB，影子目录 C:\Users\wds\AppData\Local\Programs\04dbc5c6）：
+    · repair 前：Lib/DLLs/Scripts/tcl/app 全指向 D:\MCWW（断链）
+    · repair：5 个 junction 全部重建为 D:\OKWW-GB，exit 0
+    · 再跑一次 repair：全部 "exists"，不改任何东西（幂等）
+    · run.ps1 -NoLaunch：11 项预检只 elevated 一项 fail（未提权，按设计）
+    · 直接跑 stealth_launch.cmd：窗口标题 "Recorder v3.8.25.7 China"，
+      logs\service-78aa.log 无 ERROR/Traceback，关闭正常
+
+  顺手修的口径错误（都是文档撒谎，不是新 bug）：
+    · README/首次使用写「12 项预检」，实际 selfcheck 是 11 项
+    · README 写影子在 %LOCALAPPDATA%\Local\Binaries\，实际父目录由 seed 在
+      Programs/Cache/Packages/Components/Binaries 里随机取
+    · README.txt 改名 docs\DEVLOG.md（本文件），发行包里不再带开发记录
 
 2026-12-10 21:45 v3.8.25.1：移除卡死看门狗
   - `IsHungAppWindow` 那套从未抓到过现场（窗口卡死时 Python 线程一起停住；外部

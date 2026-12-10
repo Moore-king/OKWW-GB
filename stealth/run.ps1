@@ -99,45 +99,78 @@ if (Test-Path $fwInit) {
 }
 
 Write-Step '检查影子运行时'
+$buildLog = Join-Path (Split-Path -Parent $patchRoot) 'stealth_build.log'
+
 function Read-Shadow {
     if (-not (Test-Path -LiteralPath $stateTxt)) { return $null }
     $lines = @(Get-Content -LiteralPath $stateTxt -Encoding UTF8)
     if ($lines.Count -lt 3) { return $null }
     return [pscustomobject]@{ Host = $lines[0]; Loader = $lines[1]; App = $lines[2] }
 }
-$shadow = Read-Shadow
-$ready = $shadow -and (Test-Path $shadow.Host) -and (Test-Path $shadow.Loader) -and (Test-Path $shadow.App) -and (Test-Path $launch)
-if (-not $ready) {
-    Write-Warn '影子运行时缺失，正在构建'
-    $pkgRoot = Split-Path -Parent $patchRoot
-    $buildLog = Join-Path $pkgRoot 'stealth_build.log'
-    $forceCopy = ([Environment]::GetEnvironmentVariable('OKWWGB_FORCE_COPY') -eq '1')
-    if (-not $forceCopy) {
-        Push-Location $working
-        try { $prep = & $python -m stealthfw prepare --force 2>&1; $prepCode = $LASTEXITCODE } finally { Pop-Location }
-        $shadow = Read-Shadow
-        $ready = $shadow -and (Test-Path $shadow.Host) -and (Test-Path $shadow.Loader) -and (Test-Path $shadow.App) -and (Test-Path $launch)
-    } else {
-        $prep = @('跳过官方构建（OKWWGB_FORCE_COPY=1）'); $prepCode = -1
-    }
-    if (-not $ready) {
-        Write-Warn '官方构建未成功，真实输出：'
-        $prep | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }
-        $copyBuilder = Join-Path $pkgRoot 'shadow_copybuild.py'
-        if (Test-Path $copyBuilder) {
-            Write-Warn '改用复制模式构建（不使用 mklink，多占约 700MB）'
-            Push-Location $working
-            try { $cb = & $python $copyBuilder 2>&1; $cbCode = $LASTEXITCODE } finally { Pop-Location }
-            $cb | Where-Object { $_ -match 'READY=|ROOT=|已写入|\[x\]|复制' } | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }
-            $shadow = Read-Shadow
-            $ready = $shadow -and (Test-Path $shadow.Host) -and (Test-Path $shadow.Loader) -and (Test-Path $shadow.App) -and (Test-Path $launch)
-        }
-        @("prepare exit=$prepCode", "install=$install", "working=$working") + $prep | Set-Content $buildLog -Encoding UTF8
-        Write-Host "   构建日志: $buildLog" -ForegroundColor DarkGray
-    }
+function Test-Shadow($item) {
+    # 注意：这里不能用 Test-Path —— 断链的目录联接在 FileSystem 提供程序里
+    # 仍然是「存在」的，Test-Path 会返回 True，于是启动器以为好了、其实一启动就崩。
+    # .NET 的 Directory.Exists 对断链返回 False，才是我们想要的判断。
+    if (-not $item) { return $false }
+    if (-not [IO.File]::Exists($item.Host)) { return $false }
+    if (-not [IO.File]::Exists($item.Loader)) { return $false }
+    if (-not [IO.Directory]::Exists($item.App)) { return $false }
+    if (-not [IO.File]::Exists($launch)) { return $false }
+    return $true
 }
-if ($ready) { Write-Ok "宿主 $($shadow.Host)" }
-else { Write-Bad '影子运行时构建失败：官方与复制模式都未成功，详见 stealth_build.log' }
+function Invoke-FramePython {
+    # 这里必须把 ErrorActionPreference 临时调成 Continue：
+    # 子进程往 stderr 写东西时，PS 5.1 在 Stop 模式下会抛 NativeCommandError
+    # 当作**终止性错误**，脚本当场退出（以前的表现就是 "exit code 1" 一行，
+    # 后面的兜底逻辑一步都没跑）。原代码就是这么被自己噎死的。
+    # 另外必须在 working 目录下执行：stealthfw 包就在那里，换个目录 -m 找不到模块。
+    param([string[]]$Arguments)
+    $lines = @()
+    $code = -1
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    Push-Location $working
+    try {
+        $lines = @(& $python @Arguments 2>&1 | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+    } catch {
+        $lines = @("无法运行 python.exe：$($_.Exception.Message)")
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $previous
+    }
+    return [pscustomobject]@{ Code = $code; Lines = $lines }
+}
+
+# 每次启动都核对一遍影子。链接都对时它什么都不做（不复制、不重建）；
+# 整包改名/搬家之后，影子里的旧链接会指到已经不存在的目录（或者搬家前那份），
+# 这一步当场改指 —— 不需要用户再去 %LOCALAPPDATA% 里手动删目录。
+$repair = Invoke-FramePython @('-m', 'stealthfw', 'repair')
+$shadow = Read-Shadow
+$ready = ($repair.Code -eq 0) -and (Test-Shadow $shadow)
+if (-not $ready) {
+    Write-Warn "第一次没通过（python 退出码 $($repair.Code)），改用强制重建再试一次"
+    $repair = Invoke-FramePython @('-m', 'stealthfw', 'repair', '--force')
+    $shadow = Read-Shadow
+    $ready = ($repair.Code -eq 0) -and (Test-Shadow $shadow)
+}
+if ($ready) {
+    Write-Ok "宿主 $($shadow.Host)"
+} else {
+    Write-Bad "影子运行时没建好（python 退出码 $($repair.Code)）。真实输出："
+    $repair.Lines | Select-Object -First 30 | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }
+    @("repair exit=$($repair.Code)", "install=$install", "working=$working") + $repair.Lines |
+        Set-Content $buildLog -Encoding UTF8
+    Write-Host ''
+    Write-Host '   排查顺序（按可能性从高到低）：' -ForegroundColor White
+    Write-Host '   1. 杀毒软件/安全卫士拦了创建链接或写 %LOCALAPPDATA%，把整个目录加排除项再双击'
+    Write-Host '   2. 路径里有中文或空格 —— 换到纯英文无空格路径（例如 D:\OKWW-GB）'
+    Write-Host '   3. 硬盘满了或者只剩很少空间（影子要占约 700MB）'
+    Write-Host '   4. 之前手工改过 %LOCALAPPDATA% 里的影子目录 —— 直接删掉它再双击'
+    Write-Host "   完整日志：$buildLog" -ForegroundColor DarkGray
+    Write-Host ''
+    exit 4
+}
 
 
 if ($SkipCheck) {

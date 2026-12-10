@@ -29,6 +29,7 @@
 from __future__ import annotations
 
 import ctypes
+import importlib
 import logging
 import os
 import sys
@@ -53,6 +54,7 @@ def apply() -> str:
         ("analytics", patch_analytics),
         ("legacy_input", patch_legacy_input),
         ("capture_jitter", patch_capture_jitter),
+        ("dc_cleanup", patch_dc_cleanup),
         ("window_sweep", install_window_sweep),
     ):
         try:
@@ -105,12 +107,22 @@ def patch_window_probe() -> str:
 
     from stealthfw import proc_guard
 
-    window = sys.modules.get("ok.util.window")
-    if window is None:
-        import ok.util.window as window  # noqa: PLC0415 - 延迟到 ok 可导入时
-    current = getattr(window, "get_exe_by_hwnd", None)
-    if current is None:
+    # ok-ww v3.8.23 起实现搬到了 ok.util.win32_window，ok.util.window 只做
+    # PEP 562 转发（内部调用点用的是 win32_window 的模块全局），所以两个模块
+    # 都要看一遍：只 patch 真正定义了该函数的那一个。
+    holders = []
+    for module_name in ("ok.util.win32_window", "ok.util.window"):
+        module = sys.modules.get(module_name)
+        if module is None:
+            try:
+                module = importlib.import_module(module_name)
+            except Exception:  # noqa: BLE001 - 旧版本没有这个模块
+                continue
+        if "get_exe_by_hwnd" in vars(module):
+            holders.append(module)
+    if not holders:
         return "missing"
+    current = vars(holders[0]).get("get_exe_by_hwnd")
     if getattr(current, "_sfw", False):
         return "already"
 
@@ -130,8 +142,9 @@ def patch_window_probe() -> str:
 
     get_exe_by_hwnd._sfw = True
     get_exe_by_hwnd._sfw_original = current
-    window.get_exe_by_hwnd = get_exe_by_hwnd
-    return "limited-access"
+    for module in holders:
+        module.get_exe_by_hwnd = get_exe_by_hwnd
+    return "limited-access:" + ",".join(module.__name__ for module in holders)
 
 
 # --------------------------------------------------------------------------
@@ -215,6 +228,19 @@ def patch_shortcut() -> str:
     import pyappify
 
     current = pyappify.create_shortcut
+    if enabled("artifacts.disable_shortcuts", False):
+        # 启动入口只留 MCWW 启动.cmd：不让程序每次启动往桌面/开始菜单写 lnk
+        # （它按进程名命名，还会因为一次提权启动多出一个 "xxx (Admin)"）。
+        if getattr(current, "_sfw_disabled", False):
+            return "already-off"
+
+        def create_shortcut(*args, **kwargs):
+            return []
+
+        create_shortcut._sfw_disabled = True
+        create_shortcut._sfw_original = current
+        pyappify.create_shortcut = create_shortcut
+        return "disabled"
     if getattr(current, "_sfw", False):
         return "already"
     overrides = _shadow_shortcut_kwargs()
@@ -363,10 +389,139 @@ def install_window_sweep() -> str:
     return f"every {interval}s"
 
 
+# --------------------------------------------------------------------------
+# 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
+# --------------------------------------------------------------------------
+def patch_update_check() -> str:
+    """把主窗口启动时的自动更新检查变成空操作。
+
+    本包是手动更新（app.json ``MANUAL_UPDATE`` + ``PYAPPIFY_UPGRADEABLE=0``），
+    影子运行时的 ``app`` 是 junction 不是 git checkout，自动检查只会：
+    1) 在 About 页弹一条 ``StandaloneUpdateError``；
+    2) 在界面语言还没落到 zh_CN 前先调一次 ``tr()``，把 gettext 的
+       ``po_translation`` 永久置成 ``Failed``，整个 UI 退回英文。
+    只关“自动”这一路，About 里手动点「检查更新」仍然可用（它会如实报错）。
+    """
+    if not enabled("artifacts.disable_update", True):
+        return "off"
+    try:
+        from ok.ui.qt.MainWindow import MainWindow  # noqa: PLC0415 - 延迟到 Qt 可导入时
+    except Exception as error:  # noqa: BLE001
+        return f"missing({type(error).__name__})"
+
+    current = getattr(MainWindow, "_startup_update_check", None)
+    if current is None:
+        return "missing"
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def _startup_update_check(self):
+        logger.info("startup update check skipped: this build is updated by hand")
+
+    _startup_update_check._sfw = True
+    _startup_update_check._sfw_original = current
+    MainWindow._startup_update_check = _startup_update_check
+    return "startup-check-off"
+
+
+# --------------------------------------------------------------------------
+# 11b. GDI 释放兜底：DeleteDC 偶发卡死会让关闭流程停住
+# --------------------------------------------------------------------------
+def patch_dc_cleanup(timeout: float = 0.5) -> str:
+    """``bitblt_utils.try_delete_dc`` 直接调 ``dc.DeleteDC()``，Windows 偶发阻塞。
+
+    实测退出时卡在这里，3 秒后被看门狗强杀。这里把调用丢进 daemon 线程并只等
+    ``timeout`` 秒：正常情况几微秒返回，卡住就放弃（进程马上就结束，泄漏一个
+    DC 无实际影响）。只在清理路径调用，不在抓帧热路径上。
+    """
+    from ok.device.capture_methods import bitblt_utils
+
+    current = getattr(bitblt_utils, "try_delete_dc", None)
+    if current is None:
+        return "missing"
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def try_delete_dc(dc, _original=current):
+        if dc is None:
+            return False
+        result = {}
+
+        def _work():
+            try:
+                result["ok"] = _original(dc)
+            except Exception:  # noqa: BLE001
+                result["ok"] = False
+
+        worker = threading.Thread(target=_work, name="dc-cleanup", daemon=True)
+        worker.start()
+        worker.join(timeout)
+        return bool(result.get("ok", False))
+
+    try_delete_dc._sfw = True
+    try_delete_dc._sfw_original = current
+    bitblt_utils.try_delete_dc = try_delete_dc
+    return f"timeout={timeout}s"
+
+
+# --------------------------------------------------------------------------
+# 12. 日志页跟随改名后的日志文件（ok-ww 的 LogPage 写死 logs/ok-script.log）
+# --------------------------------------------------------------------------
+def patch_log_page() -> str:
+    """把日志页的默认路径指向``config_logger``真正写的那个文件。
+
+    ok-ww 的 ``LogPage()`` 不带参数时默认读 ``cwd/logs/ok-script.log``，而第 3 步
+    已经把日志基名换成 ``activity-699a`` 这类中性名，于是页面永远显示
+    “等待 ok-script.log”。这里只注入默认值，调用方显式传了路径就照旧。
+    """
+    target = naming.get("log_basename") or "runtime"
+    try:
+        from ok.ui.qt.shell import log_page as page
+        from ok.util.file import get_relative_path
+    except Exception as error:  # noqa: BLE001
+        return f"missing({type(error).__name__})"
+
+    target_file = get_relative_path(os.path.join("logs", f"{target}.log"))
+    current = page.LogPage.__init__
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def __init__(self, log_file=None, parent=None, **kwargs):
+        return current(self, log_file or target_file, parent, **kwargs)
+
+    __init__._sfw = True
+    __init__._sfw_original = current
+    page.LogPage.__init__ = __init__
+    return os.path.basename(target_file)
+
+
+# --------------------------------------------------------------------------
+# 13. OpenVINO 遥测：把发送函数变成空操作
+# --------------------------------------------------------------------------
+def patch_openvino_telemetry() -> str:
+    """GA4 后端把 urlopen 放进线程池且没设超时，断网/被墙时退出会卡死。
+
+    ``openvino_telemetry.backend.backend_ga4._send_func`` 是整个包里唯一的出口，
+    置空即可：不发数据、不再阻塞 ``concurrent.futures`` 的线程，退出恢复正常。
+    顺带也符合本框架“关遥测”的设定。
+    """
+    if getattr(patch_openvino_telemetry, "_done", False):
+        return "already"
+    try:
+        from openvino_telemetry.backend import backend_ga4
+    except Exception as error:  # noqa: BLE001
+        return f"n/a({type(error).__name__})"
+
+    backend_ga4._send_func = lambda *args, **kwargs: None
+    patch_openvino_telemetry._done = True
+    return "ga4-off"
+
+
 def uninstall() -> None:
     """把本模块打上的补丁全部撤回（测试用）。"""
     for module_name, attr in (
         ("win32gui", "PostMessage"),
+        ("ok.util.win32_window", "get_exe_by_hwnd"),
         ("ok.util.window", "get_exe_by_hwnd"),
         ("ok.util.logger", "config_logger"),
         ("pyappify", "create_shortcut"),
@@ -382,4 +537,8 @@ def uninstall() -> None:
     original = getattr(BaseCaptureMethod.get_frame, "_sfw_original", None)
     if original is not None:
         BaseCaptureMethod.get_frame = original
+    from ok.ui.qt.MainWindow import MainWindow
+    original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
+    if original is not None:
+        MainWindow._startup_update_check = original
     _steps.clear()

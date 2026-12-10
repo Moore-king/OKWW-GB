@@ -25,18 +25,59 @@
 **适合**：想开箱即用、不想自己配 Python 环境的人。
 **不适合**：想改游戏逻辑或加新功能的人——那应该直接用上游 ok-ww。
 
-## 下载与使用
+## 下载与首次启动
 
-1. 到 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `OKWW-GB_v<版本>_share.zip`（约 299 MB）；
+1. 到 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `OKWW-GB_v<版本>_share.zip`（约 300 MB）；
 2. 解压到**纯英文路径**，例如 `D:\OKWW-GB`；不要放桌面、中文路径、OneDrive 同步目录；
 3. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”。
 
-首次启动约 10–20 秒：部署运行时处理 → 在 `%LOCALAPPDATA%` 建影子运行时 → 跑 12 项预检。
+首次启动约 10–20 秒：部署运行时处理 → 在 `%LOCALAPPDATA%` 建一个影子运行时 → 跑 11 项预检。
 预检全绿后主窗口出现即可使用；以后每次启动都双击同一个 cmd（约 5–8 秒）。
 
 > 仓库里**不含** 724 MB 的 Python 运行时，clone 下来不能直接运行。要跑请用 Release 包。
+> 详细步骤、常见问题、还原方法：见包内 `首次使用.txt`。
 
-详细步骤、常见问题、还原方法：见包内 `首次使用.txt`。
+## 放到桌面上
+
+**右键 `OKWW-GB 启动.cmd` → 发送到 → 桌面快捷方式**，想叫什么都行（比如 `OK-WW`）。
+
+- 不用勾“以管理员身份运行”——这个 cmd 自己会提权（点 UAC 的“是”就行）；
+- 程序不会自己建快捷方式（`stealth.json` 里 `artifacts.disable_shortcuts=true`），桌面上只有你手动建的这一个；
+- 快捷方式记的是 cmd 的绝对路径。**整包搬家或改名之后，桌面那个快捷方式会失效**，重新发一次即可（旧快捷方式删掉）。
+
+## 如何更新
+
+本整合包**不自动更新**（原因见下），更新就是换一份新包。
+
+**方式一：解压到新目录（推荐，出问题能退回旧版）**
+
+1. 退出正在运行的程序；
+2. 从 [Releases](https://github.com/Moore-king/OKWW-GB/releases) 下载新版 zip，解压到一个**新的空目录**，例如 `D:\OKWW-GB-v3.8.26.0`；
+3. 想保留原来的设置和配队，从旧包复制这三样到新包的相同位置（都在 `ok-ww\data\apps\ok-ww\working\` 下）：
+   - `configs\` —— 界面设置、`Basic Options.json`、自定义队伍
+   - `ok_import\` —— 导入的配队与插件数据（工坊里的队伍）
+   - `logs\`、`screenshots\` —— 按需，只是历史记录
+4. 双击新目录的 `OKWW-GB 启动.cmd` 跑一遍，确认正常后再删旧目录。
+
+第一次启动会沿用 `stealth.json` 里原有的 seed（伪装名不变），影子运行时如果还指着旧路径，启动器会**自动改指**，不需要你删任何东西。
+
+**方式二：原地覆盖**
+
+退出程序后，把新版 zip 解压覆盖到原来的目录，再双击启动器。覆盖前必须确认程序（包括托盘里的）已经完全退出，否则影子里的链接被占用会写不进去。
+
+> ⚠️ 不要用官方更新器更新，也不要在程序运行时覆盖：官方更新器会覆盖 `config.py`，`plugin=True` 等改动当场丢失，队伍工坊直接不加载；运行时覆盖会撞上被占用的文件。
+
+**维护者（本仓库）的升级流程**
+
+```bat
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip"        :: 先预览
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip" --apply :: 再执行
+python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
+python tools\sync_framework.py             :: 部署源同步
+python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip
+```
+
+升级后必须用管理员跑一次 `OKWW-GB 启动.cmd -NoLaunch` 复验 11 项预检，再发 Release。
 
 ## 与官方 ok-ww 的差别
 
@@ -60,7 +101,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - 上游发新版（如 v3.8.26）→ 本项目同步，版本变 **v3.8.26.0**，修订位归零；
 - 上游不变、本项目修改 → 修订位递增：**v3.8.26.1**、`v3.8.26.2`……
 
-当前：**v3.8.25.5**（上游基线 ok-ww v3.8.25）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.25.8**（上游基线 ok-ww v3.8.25）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 为什么不做自动更新
 
@@ -68,29 +109,59 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 2. 上游更新可能挪动运行时处理挂钩的位置（3.8.23 就搬过一次），需要人工复核；
 3. 影子运行时的目录结构不适合让更新器直接写入。
 
-升级由维护者执行：`python tools\upgrade_from_zip.py "<官方 full 包.zip>" --apply`。
+## 常见问题
+
+**双击后黑窗口一闪就没了 / 停在「检查影子运行时」？**
+启动器每次启动都会核对影子运行时：链接断了、或指着搬家前的旧路径（整包改名后最容易出现），它会当场改指，正常不会失败。真的失败了会打印 4 条排查顺序并把输出写进 `stealth_build.log`：
+
+1. 杀毒软件拦了创建目录链接或写 `%LOCALAPPDATA%` —— 把整个目录加排除项再双击；
+2. 路径里有中文或空格 —— 换纯英文无空格路径；
+3. 磁盘空间不足（影子要占约 700 MB 硬链接；mklink 不可用时会退化成真复制）；
+4. 手工动过 `%LOCALAPPDATA%` 里的影子目录 —— 删掉它再双击。
+
+**桌面/开始菜单里没有快捷方式？**
+故意的，本包关掉了自动创建，避免每次启动生成 `AppService*.lnk`。要就自己发一个，见上面「放到桌面上」。
+
+**标题写着 `Recorder`、日志文件叫 `service-xxxx.log`，是不是装错了？**
+正常，都是伪装名。想换一套：删掉 `ok-ww\data\apps\ok-ww\working\stealth.json` 里的 `"seed"` 那一行，下次启动会重新派生一套名字并重建影子运行时。
+
+**预检有红项还能用吗？**
+不建议。红项表示有特征没藏住。硬要启动：`OKWW-GB 启动.cmd -Yes`。未提权直接跑脚本时 `elevated` 一项本来就是红的，属设计内。
+
+**游戏里点了没反应？**
+确认是用 cmd 启动的（自带提权）；确认游戏窗口没最小化（抓图要求窗口可见）。
+
+**录屏/截图里看不到这个窗口？**
+正常，它把自己排除在截图之外。想让它出现在截图里，把 `stealth.json` 的 `window.hide_from_capture` 改成 `false`。
 
 ## 目录结构
 
 ```
 OKWW-GB\
-├─ OKWW-GB 启动.cmd     唯一入口
+├─ OKWW-GB 启动.cmd     唯一入口（提权 → 部署 → 核对影子 → 预检 → 启动）
 ├─ 首次使用.txt          操作说明与常见问题
-├─ README.txt           逐次升级的技术记录
 ├─ CHANGELOG.md         版本与改动
 ├─ NOTICE.md            来源、许可、修改记录
 ├─ LICENSE              AGPL-3.0
-├─ stealth\             运行时处理的部署包
-├─ tools\               升级 / 打包 / 取证脚本
-├─ docs\                开发文档
+├─ stealth\             运行时处理的部署包（files\ 是补装用的部署源）
+├─ tools\               升级 / 打包 / 取证 / 部署源同步
+├─ docs\                开发文档（DEVLOG、GIT-LOG、PACKAGE、KNOWN-ISSUES）
 └─ ok-ww\               程序本体（含 python 运行时）
 ```
+
+## 开发
+
+- 改的是 `ok-ww\data\apps\ok-ww\working\stealthfw\`（实际运行的代码）；
+  改完必须跑 `python tools\sync_framework.py` 把补装用的 `stealth\files\` 同步过去，
+  否则「补装」会装回旧代码（CI 会拦）；
+- **不要修改 `ok-ww\` 下的官方文件**，上游一升级就冲突；
+- 细节、踩过的坑、每个开关的含义：[docs/DEVLOG.md](docs/DEVLOG.md)、[docs/PACKAGE.md](docs/PACKAGE.md)、[docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md)。
 
 ## 参与
 
 - 问题与建议：用 [Issues](https://github.com/Moore-king/OKWW-GB/issues)（有模板）；
 - 使用问题、配队讨论：用 [Discussions](https://github.com/Moore-king/OKWW-GB/discussions)；
-- 改代码前请读 [CONTRIBUTING.md](CONTRIBUTING.md)：**不要修改 `ok-ww/` 下的官方文件**。
+- 改代码前请读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 许可与致谢
 

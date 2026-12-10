@@ -15,6 +15,19 @@
   `'plugin': True` 和删除 `'mirrorchyan_rid'`
 - 游戏逻辑、识别模型、任务流程
 
+## stealthfw 有两份，必须一致
+
+实际运行的代码是 `ok-ww/data/apps/ok-ww/working/stealthfw/`，
+补装用的部署源是 `stealth/files/data/apps/ok-ww/working/stealthfw/`。
+
+改完前者**必须**跑一次：
+
+```bat
+python tools\sync_framework.py
+```
+
+否则「stealthfw 被删掉后从部署源补装」会装回旧代码（CI 用 `--check` 卡住这种漂移）。
+
 ## 版本号
 
 ```

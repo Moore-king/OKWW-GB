@@ -1,6 +1,7 @@
 # OKWW-GB 提交记录
 
-仓库位置：`D:\MCWW`（本地，无远程）。`git log --oneline` 可以直接对照。
+仓库位置：`D:\OKWW-GB`（原名 `D:\MCWW`，2026-12-11 改名）；远程 `https://github.com/Moore-king/OKWW-GB`。
+`git log --oneline` 可以直接对照。
 
 口径说明：
 
@@ -42,3 +43,19 @@
 > 本文件记录的是本地仓库的提交；仓库公开后，远端新增的提交以 GitHub 为准。
 
 - 2026-12-10 23:5x：发行物与启动器统一为 `OKWW-GB`（原 `MCWW`），仓库/发行包/文档命名一致。
+
+## v3.8.25.8（2026-12-11）：整包改名后启动器 exit code 1
+
+| 改了什么 | 为什么 |
+|---|---|
+| `stealthfw/shadow.py`：`_junction` 用 `lexists` 认断链、先 `rmdir` 摘链接、失败再复制；`is_ready` 核对实际指向 | 断链联接的 `isdir` 是 False，旧代码因此以为没有链接 → mklink 撞 WinError 183 → 复制兜底也撞 183，整条影子链断掉 |
+| 同上：mklink 输出按控制台代码页解码 | `text=True` 按 UTF-8 解 GBK 报错会抛 UnicodeDecodeError，错误文本变空白，用户只看到乱码 |
+| `stealthfw/cli.py`：新增 `repair` 子命令 | 只要核对/修复链接，不重装各层（启动器每次都要用，不能带副作用） |
+| `stealth/run.ps1`：临时切 `Continue`、统一在 working 目录调用、失败打印排查顺序并 `exit 4`；就绪判断改用 `[IO.Directory]::Exists` + 退出码 | PS 5.1 把子进程 stderr 当终止性错误，脚本在兜底逻辑之前就退出了；另外 `Test-Path` 对断链联接返回 True，会假装成功 |
+| 删除 `shadow_copybuild.py`、`apply_fix.ps1`、`安装补丁.cmd`、`working/shadow.py` | 三套影子构建/补丁机制互相重复、各自演化，正是「修 A 不修 B」的来源；启动器现在自己会修 |
+| 新增 `tools/sync_framework.py`，CI 加 `--check` | `stealth\files` 部署源已停更（缺 watchdog.py、shadow.py 是 12-05 老版本、stealth.json 留着作者 seed），补装等于装回旧代码 |
+| `README.txt` → `docs/DEVLOG.md`；README/首次使用修正预检项数与影子路径写法 | 文件名与 README.md 混淆，且开发记录不该随包分发 |
+
+验证：断链现场跑启动器 → 5 个联接全部改指、11 项预检只 `elevated` 红（未提权）；
+把发行包解压到新路径首次启动 → 自己生成 seed 与影子、预检通过；
+再把包改名后启动 → 联接自动改指到新路径。

@@ -42,8 +42,8 @@
    - 运行时替换工坊的“删除队伍”与“任务中重载角色”两个函数，不修改插件文件
 7. `ok-ww/data/apps/ok-ww/working/stealth.json`
    - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
-8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`README.txt`、
-   `首次使用.txt` 等文档
+8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`首次使用.txt`
+   等文档；开发记录自 v3.8.25.8 起放在 `docs/DEVLOG.md`（原名 `README.txt`，不随包分发）
 
 stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，
 本项目只在其上新增补丁文件与开关。

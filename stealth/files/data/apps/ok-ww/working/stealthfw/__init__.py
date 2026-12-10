@@ -90,6 +90,7 @@ DEFAULTS: dict = {
         "sanitize_logs": True,
         "disable_analytics": True,
         "disable_update": True,
+        "disable_shortcuts": False,
         "scrub_shell_history": True,
     },
     "integrate": {
@@ -103,6 +104,8 @@ DEFAULTS: dict = {
         "legacy_input": True,
         "capture_jitter": True,
         "window_sweep": True,
+        "guard_workshop_reload": True,
+        "safe_team_delete": True,
     },
     "shadow": {
         "enabled": True,
@@ -177,7 +180,7 @@ def load_settings(app_root: str | None = None) -> dict:
     raw = {}
     if os.path.isfile(path):
         try:
-            with open(path, "r", encoding="utf-8") as handle:
+            with open(path, "r", encoding="utf-8-sig") as handle:
                 raw = json.load(handle)
         except (OSError, ValueError) as error:
             logger.warning("could not read %s: %s", path, error)
@@ -251,16 +254,18 @@ def install(app_root: str | None = None, force: bool = False) -> StealthState:
                             f"title={_state.names['gui_title']}")
 
     from stealthfw import (adapters, artifact_guard, capture_guard, identity,
-                           input_guard, proc_guard, win_guard)
+                           input_guard, proc_guard, watchdog, win_guard)
 
     # 顺序有讲究：日志/遥测先在；identity 的环境块清理放最后，因为任何一步
     # 的 import 都可能通过 SetEnvironmentVariableW 把变量重新写回 PEB。
     _step("artifacts", artifact_guard.install)
+    _step("telemetry", adapters.patch_openvino_telemetry)
     _step("process", proc_guard.install)
     _step("window", win_guard.install)
     _step("input", input_guard.install)
     _step("capture", capture_guard.install)
     _step("adapters", adapters.apply)
+    _step("watchdog", watchdog.start)
     _step("identity", identity.harden)
     _step("identity-final", identity.scrub_environment)
 
@@ -302,6 +307,14 @@ def configure(config) -> dict:
     if enabled("artifacts.disable_analytics", True):
         config["analytics"] = None
         applied["analytics"] = "disabled"
+    # 放在 configure 里而不是 install 里：这里是 ok 已经导入、Qt 还没建窗口的时点，
+    # 既不会把 PySide6 的导入提前到 config 之前，又早于 MainWindow 的构造。
+    if enabled("artifacts.disable_update", True):
+        from stealthfw import adapters
+        applied["update_check"] = adapters.patch_update_check()
+    if enabled("artifacts.sanitize_logs", True):
+        from stealthfw import adapters
+        applied["log_page"] = adapters.patch_log_page()
     return applied
 
 

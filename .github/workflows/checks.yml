@@ -15,11 +15,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 语法检查（stealthfw / tools）
+      - name: 语法检查（stealthfw / 部署源 / tools）
         run: |
           python -m compileall -q \
             ok-ww/data/apps/ok-ww/working/stealthfw \
+            stealth/files/data/apps/ok-ww/working/stealthfw \
             tools
+
+      - name: 部署源与运行副本一致（stealth\files 不能落后于 working\stealthfw）
+        run: python tools/sync_framework.py --check
 
       - name: 版本号一致性（config.py == app.json）
         run: |

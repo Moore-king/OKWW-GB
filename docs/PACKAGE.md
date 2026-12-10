@@ -6,16 +6,12 @@
 
 ```
 OKWW-GB\
-├─ OKWW-GB 启动.cmd            唯一入口（自提权 → 部署 → 预检 → 从影子启动）
-├─ 首次使用.txt             给拿到包的人看的操作说明
-├─ README.txt              项目记录：每次升级改了什么、各开关是什么意思
+├─ OKWW-GB 启动.cmd            唯一入口（自提权 → 部署 → 核对影子 → 预检 → 启动）
+├─ 首次使用.txt             给拿到包的人看的操作说明（含怎么更新到新版）
+├─ CHANGELOG.md            版本与改动
 ├─ NOTICE.md               组件来源、许可证、修改记录、源码提供方式
 ├─ LICENSE    AGPL-3.0 全文（本包整体按此分发）
-├─ 安装补丁.cmd             把 stealth\ 里的文件部署进 ok-ww（启动脚本会自动调用）
-├─ apply_fix.ps1            部署脚本本体（补文件、写配置）
-├─ shadow_copybuild.py      mklink 不可用时的复制模式影子构建器
-├─ working\shadow.py        影子运行时构建辅助
-├─ stealth\                 隐蔽层补丁包（首次启动时部署进 ok-ww）
+├─ stealth\                 隐蔽层补丁包（stealthfw 被删时从 files\ 补装）
 └─ ok-ww\                   完整程序：ok-ww 代码 + python 运行时
    ├─ ok-ww.cmd             原版启动入口（不带隐蔽层，一般不点它）
    ├─ STEALTH.md            隐蔽层说明（原包自带）
@@ -26,7 +22,11 @@ OKWW-GB\
    └─ data\config\          运行时配置骨架
 ```
 
-体积构成：`ok-ww` 约 736 MB（其中 `python\` 724 MB），其余合计不到 1 MB。压缩后约 299 MB。
+体积构成：`ok-ww` 约 736 MB（其中 `python\` 724 MB），其余合计不到 1 MB。压缩后约 300 MB。
+
+> v3.8.25.8 起，包根目录不再有 `README.txt`（改名 `docs\DEVLOG.md`，属于开发记录）、
+> `apply_fix.ps1` / `安装补丁.cmd`（临时补丁安装器）和 `shadow_copybuild.py`
+> （与 `stealthfw\shadow.py` 重复的第二套影子构建器）。
 
 ## 明确不包含
 
@@ -36,7 +36,8 @@ OKWW-GB\
 | `configs\`（除 `ui_config.json`、`Basic Options.json`） | 打包者的任务配置、账号相关设置 |
 | `stealth_shadow.txt`、`stealth_launch.cmd` | 指向打包者本机的影子路径，对方首次启动会自己重建 |
 | `stealth.json` 的 `seed` | 中性名种子，删掉后每个接收者生成自己的一套名字 |
-| `.git`、`.gitattributes`、`.gitignore`、`tools\`、`docs\`、`CHANGELOG.md` | 开发用，与运行无关 |
+| `.git`、`.gitattributes`、`.gitignore`、`tools\`、`docs\`、`README.md`、`CONTRIBUTING.md`、`.github\` | 开发用，与运行无关 |
+| `apply_fix.ps1`、`安装补丁.cmd`、`shadow_copybuild.py`、`working\shadow.py` | v3.8.25.8 已删除：启动器自己会修影子，重复的构建器正是「修 A 不修 B」的来源 |
 | `__pycache__`、`*.pyc` | 首次运行会自动生成 |
 | `dist\`、`hang-*.txt`、`OKWW-GB_backup_*` | 打包产物与调试转储 |
 
@@ -45,8 +46,8 @@ OKWW-GB\
 1. 解压到**纯英文路径**（如 `D:\OKWW-GB`），不要放桌面/中文/OneDrive；
 2. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”；
 3. 首次启动约 10–20 秒：把 `stealth\` 部署进 `ok-ww`，在 `%LOCALAPPDATA%` 下建影子运行时；
-4. 预检窗口 12 项全绿 → ok-ww 主窗口出现即可使用；
-5. 以后每次启动都双击同一个 `OKWW-GB 启动.cmd`（约 5–8 秒）。
+4. 预检 11 项全绿 → ok-ww 主窗口出现即可使用（未提权手跑时 `elevated` 一项为红属正常）；
+5. 以后每次启动都双击同一个 `OKWW-GB 启动.cmd`（约 5–8 秒），启动器每次都会先核对影子链接。
 
 ## 会和打包者不一样的地方
 

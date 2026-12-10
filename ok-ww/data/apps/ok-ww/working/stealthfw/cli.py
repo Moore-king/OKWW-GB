@@ -3,6 +3,7 @@
 命令
 ----
 ``prepare``    构建/修复影子运行时（``--force`` 重建链接）
+``repair``     只核对/修复影子链接，不重新安装各层（启动器每次启动用这个）
 ``status``     打印配置、影子布局、自检摘要
 ``selfcheck``  逐项检测面自检（``--json``、``--out 文件``）
 ``verify``     预检门禁：有暴露项时退出码非 0（启动器用它做闸门）
@@ -35,6 +36,29 @@ def cmd_prepare(argv: list[str]) -> int:
         return 2
     print(json.dumps({"report": report, **shadow.paths(root)}, indent=2))
     return 0
+
+
+def cmd_repair(argv: list[str]) -> int:
+    """只核对/修复影子链接，不重新安装各层。
+
+    启动器每次启动都会跑它：链接都对时什么都不做（不复制、不重建），
+    整包改名/搬家后链接指错时当场改指。不调 ``install()`` 是为了避免
+    在启动器进程里把日志脱敏、痕迹清理这些副作用重复执行一遍。
+    """
+    from stealthfw import app_dir, load_settings, naming, shadow
+
+    root = app_dir()
+    settings = load_settings(root)
+    naming.install(settings.get("seed"))
+    try:
+        report = shadow.build(root, force="--force" in argv)
+    except Exception as error:  # noqa: BLE001
+        print(f"shadow build failed: {error}", file=sys.stderr)
+        return 2
+    ready = shadow.is_ready(root)
+    print(json.dumps({"report": report, "ready": ready, **shadow.paths(root)},
+                     indent=2, ensure_ascii=False))
+    return 0 if ready else 1
 
 
 def cmd_status(argv: list[str]) -> int:
@@ -80,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     command, rest = argv[0], argv[1:]
     table = {
         "prepare": cmd_prepare,
+        "repair": cmd_repair,
         "status": cmd_status,
         "selfcheck": cmd_selfcheck,
         "verify": cmd_verify,

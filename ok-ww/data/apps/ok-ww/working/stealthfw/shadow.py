@@ -32,6 +32,12 @@ logger = logging.getLogger("stealthfw.shadow")
 _RUNTIME_FILES = ("python312.dll", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 _STATE_FILE = "stealth_shadow.txt"
 _LAUNCH_FILE = "stealth_launch.cmd"
+# 复制模式（建不出 junction）留下的标记：记录这份副本是谁的，下次启动才知道要不要重建。
+_COPY_MARK = ".okwwgb-origin"
+# FILE_ATTRIBUTE_REPARSE_POINT：junction / 符号链接都带这个属性。
+_REPARSE_ATTR = 0x400
+# 复制 app 目录时跳过可再生物，否则影子会跟着日志无限长大。
+_COPY_SKIP = ("cache", "logs", "screenshots", "__pycache__", ".git")
 
 
 def paths(app_dir: str | None = None) -> dict:
@@ -97,37 +103,120 @@ def _link_or_copy(source: str, target: str, force: bool = False) -> str:
             raise OSError(f"cannot stage {os.path.basename(source)}: {error}") from error
 
 
-def _junction(link: str, target: str, force: bool = False) -> str:
+def _decode_console(data: bytes) -> str:
+    """mklink 的错误信息是控制台代码页（中文系统 = GBK）。
+
+    以前用 text=True 让 Python 按 UTF-8 解码，遇到中文错误直接抛
+    UnicodeDecodeError，读线程死掉，错误文本变成空串 —— 用户只看到
+    "mklink /J: " 后面一片空白，谁也没法排查。这里按代码页解码。
+    """
+    if not data:
+        return ""
+    for encoding in ("oem", "mbcs", "utf-8"):
+        try:
+            return data.decode(encoding).strip()
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return data.decode("utf-8", "replace").strip()
+
+
+def _is_reparse(path: str) -> bool:
+    """是不是 junction / 符号链接这类重解析点（不跟随目标）。"""
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return bool(getattr(info, "st_file_attributes", 0) & _REPARSE_ATTR)
+
+
+def _points_to(link: str, target: str) -> bool:
+    """link 是否真的指向 target（断链、指错、指到搬家前的旧路径都算 False）。"""
+    try:
+        if not os.path.isdir(link):
+            return False
+        return os.path.normcase(os.path.realpath(link)) == os.path.normcase(os.path.realpath(target))
+    except OSError:
+        return False
+
+
+def _serves(link: str, target: str) -> bool:
+    """这个条目是否已经代表 target：链接指对了，或者复制模式留下的副本还认这个源。"""
+    if not os.path.lexists(link):
+        return False
+    if _is_reparse(link) or os.path.islink(link):
+        return _points_to(link, target)
+    if not os.path.isdir(link):
+        return False
+    try:
+        with open(os.path.join(link, _COPY_MARK), "r", encoding="utf-8") as handle:
+            return os.path.normcase(handle.read().strip()) == os.path.normcase(target)
+    except OSError:
+        return False
+
+
+def _drop_entry(path: str) -> bool:
+    """摘掉一个目录条目，成功返回 True。
+
+    必须用 os.rmdir 而不是 rmtree：对 junction 来说 rmdir 只删除链接本身，
+    rmtree 会跟着链接把**目标目录**的内容删掉。
+    """
+    try:
+        os.rmdir(path)
+        return True
+    except OSError:
+        pass
+    if _is_reparse(path):
+        # 链接条目删不掉（被占用/权限），绝不能退化成 rmtree
+        return False
+    try:
+        # 走到这里说明是真的非空目录，多半是上次复制模式留下的残缺副本
+        shutil.rmtree(path)
+        return True
+    except OSError:
+        return False
+
+
+def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
     """把 link 指向 target：junction → 符号链接 → 直接复制，逐级降级。
 
-    以前这里 mklink 失败就抛异常，于是整条影子链断掉（启动器只打一句
-    "构建失败"，原因被吞掉）。实际环境里 junction 会因为文件系统、安全软件、
-    组策略、云同步目录等原因建不出来，所以必须有兜底；最后一级是真复制，
-    占空间但一定能用。
+    曾经有个必踩的坑：整包改名/搬家之后，影子目录里的 junction 变成断链
+    （目标 D:\\MCWW 已经不存在）。断链的 os.path.isdir() 是 False，于是这里
+    以为"没有旧链接"，直接 mklink，结果是 "当文件已存在时，无法创建该文件"
+    （WinError 183），复制兜底也因为同名目录已存在而失败 —— 启动器报
+    "影子构建失败" 且原因看不出来。所以判断存在性必须用 lexists，摘链接必须
+    先 rmdir。
     """
-    if os.path.isdir(link):
-        if not force:
+    if os.path.lexists(link):
+        if not force and _serves(link, target):
             return "exists"
-        try:
-            # 只对目录条目本身调用 rmdir：junction/符号链接不会跟随到目标
-            os.rmdir(link)
-        except OSError:
+        if not _drop_entry(link):
             return "busy"
     os.makedirs(os.path.dirname(link), exist_ok=True)
     errors = []
     for mode, flag in (("junction", "/J"), ("symlink", "/D")):
         result = subprocess.run(
             ["cmd", "/c", "mklink", flag, link, target],
-            capture_output=True, text=True, creationflags=0x08000000)
+            capture_output=True, creationflags=0x08000000)
         if result.returncode == 0 and os.path.isdir(link):
             return mode
-        errors.append(f"mklink {flag}: {(result.stderr or result.stdout or '').strip()}")
+        errors.append(f"mklink {flag}: {_decode_console(result.stderr or result.stdout)}")
+        if os.path.lexists(link):
+            _drop_entry(link)  # 失败也可能留下半成品，清掉再降级
     try:
-        shutil.copytree(target, link, dirs_exist_ok=True)
+        shutil.copytree(target, link, dirs_exist_ok=True, ignore=ignore)
+        _write_copy_mark(link, target)
         return "copy"
     except OSError as error:
         errors.append(f"copytree: {error}")
     raise OSError("; ".join(errors) or "unknown error")
+
+
+def _write_copy_mark(link: str, target: str) -> None:
+    try:
+        with open(os.path.join(link, _COPY_MARK), "w", encoding="utf-8") as handle:
+            handle.write(target)
+    except OSError as error:
+        logger.debug("cannot mark %s: %s", link, error)
 
 
 LOADER_TEMPLATE = '''"""Shadow runtime entry point (generated)."""
@@ -188,7 +277,8 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
         source_dir = os.path.join(runtime, extra)
         if os.path.isdir(source_dir):
             report[extra] = _junction(os.path.join(layout["root"], extra), source_dir, force)
-    report["app"] = _junction(layout["app_link"], layout["app_dir"], force)
+    report["app"] = _junction(layout["app_link"], layout["app_dir"], force,
+                              ignore=shutil.ignore_patterns(*_COPY_SKIP))
 
     with open(layout["loader"], "w", encoding="utf-8") as handle:
         handle.write(LOADER_TEMPLATE.format(app_dir=layout["app_dir"]))
@@ -300,12 +390,19 @@ def _write_state(layout: dict) -> None:
 
 
 def is_ready(app_dir: str | None = None) -> bool:
+    """影子是否可用，且**确实指向当前这份安装**。
+
+    只检查 isdir 是不够的：整包改名/搬家后，旧的 junction 可能还连着另一个
+    存在的目录（比如搬家前那份），那样启动器会一声不响地拉起旧副本。这里连
+    目标路径一起核对。
+    """
     try:
         layout = paths(app_dir)
     except Exception:
         return False
     return (os.path.isfile(layout["exe"]) and os.path.isfile(layout["loader"])
-            and os.path.isdir(layout["lib_link"]) and os.path.isdir(layout["app_link"])
+            and _serves(layout["lib_link"], os.path.join(layout["runtime_dir"], "Lib"))
+            and _serves(layout["app_link"], layout["app_dir"])
             and os.path.isdir(os.path.join(layout["root"], "DLLs")))
 
 

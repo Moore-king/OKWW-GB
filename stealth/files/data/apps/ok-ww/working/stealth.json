@@ -1,6 +1,5 @@
 {
   "enabled": true,
-  "seed": "e9e90e80e4d0de61e5c7404042840f1a",
   "identity": {
     "scrub_command_line": true,
     "scrub_environment": true,
@@ -39,15 +38,14 @@
     ],
     "jitter": true,
     "sweep_every": 0.125,
-    "max_extra_ms": 6.0,
-    "avoid_printwindow": true
+    "max_extra_ms": 6.0
   },
   "artifacts": {
     "sanitize_logs": true,
     "disable_analytics": true,
     "disable_update": true,
-    "scrub_shell_history": true,
-    "hidden_log_file": true
+    "disable_shortcuts": true,
+    "scrub_shell_history": true
   },
   "integrate": {
     "input_backend": true,
@@ -59,7 +57,9 @@
     "analytics": true,
     "legacy_input": true,
     "capture_jitter": true,
-    "window_sweep": true
+    "window_sweep": false,
+    "guard_workshop_reload": true,
+    "safe_team_delete": true
   },
   "shadow": {
     "enabled": true,
