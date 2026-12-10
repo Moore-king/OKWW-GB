@@ -127,6 +127,7 @@ def main() -> int:
     parser.add_argument("--zip", default="")
     parser.add_argument("--name", default="")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--replace", action="store_true", help="同名资产已存在时先删再传")
     parser.add_argument("--insecure", action="store_true")
     args = parser.parse_args()
 
@@ -175,9 +176,13 @@ def main() -> int:
         print("  注意：说明文字与 CHANGELOG 不完全一致，请到网页确认")
 
     for path in assets:
-        if path.name in {asset["name"] for asset in release.get("assets", [])}:
-            print(f"跳过已存在的资产：{path.name}")
-            continue
+        same = {asset["name"]: asset for asset in release.get("assets", [])}
+        if path.name in same:
+            if not args.replace:
+                print(f"跳过已存在的资产：{path.name}（要覆盖就加 --replace）")
+                continue
+            print(f"删除旧资产：{path.name}")
+            client.request("DELETE", f"{API}/repos/{slug}/releases/assets/{same[path.name]['id']}", allow=(500,))
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         url = f"https://uploads.github.com/repos/{slug}/releases/{release['id']}/assets?name={path.name}"
         print(f"上传 {path.name}（{path.stat().st_size/1024/1024:.0f} MB）...")
