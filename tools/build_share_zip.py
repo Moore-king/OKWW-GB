@@ -30,7 +30,7 @@ WORK = APP / "working"
 
 SKIP_DIRS = {
     "logs", "screenshots", "cache", "__pycache__", ".git", ".cache",
-    ".workbuddy", "dist", "tools",
+    ".workbuddy", "dist", "tools", "docs",
 }
 SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
               "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes"}
