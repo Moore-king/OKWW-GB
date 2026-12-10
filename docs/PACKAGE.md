@@ -9,6 +9,8 @@ MCWW\
 ├─ MCWW 启动.cmd            唯一入口（自提权 → 部署 → 预检 → 从影子启动）
 ├─ 首次使用.txt             给拿到包的人看的操作说明
 ├─ README.txt              项目记录：每次升级改了什么、各开关是什么意思
+├─ NOTICE.md               组件来源、许可证、修改记录、源码提供方式
+├─ LICENSE-AGPL-3.0.txt    AGPL-3.0 全文（本包整体按此分发）
 ├─ 安装补丁.cmd             把 stealth\ 里的文件部署进 ok-ww（启动脚本会自动调用）
 ├─ apply_fix.ps1            部署脚本本体（补文件、写配置）
 ├─ shadow_copybuild.py      mklink 不可用时的复制模式影子构建器

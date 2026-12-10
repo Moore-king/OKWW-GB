@@ -1,0 +1,65 @@
+# NOTICE — OKWW-GB 的来源、修改与授权
+
+本整合包（下称“本包”）不是独立作品，由下列组件组合而成。分发本包时，请连同本文件与
+`LICENSE-AGPL-3.0.txt` 一并保留。
+
+## 一、组成与版权
+
+| 组件 | 来源 | 许可证 | 说明 |
+|---|---|---|---|
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.25 |
+| stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
+| 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
+| 本项目的集成与修复 | 见第二节 | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
+
+因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
+按 PSF 许可证分发，不属于本项目的 AGPL 范围。
+
+本项目未对本包内 ok-ww 的游戏逻辑、识别模型、任务流程做任何改动；所有行为差异都来自
+运行时补丁，进程退出即失效。
+
+## 二、修改记录（相对官方 ok-ww v3.8.25）
+
+改动时间：2026-12-09 至 2026-12-10。
+
+1. `ok-ww/data/apps/ok-ww/working/config.py`
+   - `'plugin': False` 改为 `True`（加载队伍工坊插件）
+   - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
+   - `version` 改为 `v3.8.25.2`
+2. `ok-ww/data/apps/ok-ww/app.json`
+   - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
+3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）
+   - 界面语言固定为 `zh_CN`
+4. `ok-ww/data/apps/ok-ww/working/configs/Basic Options.json`（修改）
+   - 关闭“自动创建桌面/开始菜单快捷方式”
+5. `ok-ww/data/apps/ok-ww/working/stealthfw/adapters.py`（新增运行时补丁）
+   - 进程探测改挂 `ok.util.win32_window`（3.8.23 起原位置失效）
+   - 关闭主窗口启动时的自动更新检查
+   - 日志页指向改名后的日志文件
+   - 停用 OpenVINO 遥测上报
+   - 禁止自动创建快捷方式
+6. `ok-ww/data/apps/ok-ww/working/stealthfw/watchdog.py`（新增）
+   - 运行时替换工坊的“删除队伍”与“任务中重载角色”两个函数，不修改插件文件
+7. `ok-ww/data/apps/ok-ww/working/stealth.json`
+   - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
+8. 包根目录新增：`LICENSE-AGPL-3.0.txt`、`NOTICE.md`、`CHANGELOG.md`、`README.txt`、
+   `首次使用.txt`、`MCWW 启动.cmd` 的启动逻辑说明
+
+stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，
+本项目只在其上新增补丁文件与开关。
+
+除上述文件外，`ok-ww/data/apps/ok-ww/working/` 下的文件均为官方原件。2026-12-09 曾对
+v3.8.23 做逐字节校验：788 个文件中 787 个完全一致，唯一差异为 `config.py`。
+
+## 三、对应源码
+
+- **源码随包提供**：ok-ww 与队伍工坊插件均为 Python 源文件（`.py`），属 AGPL 定义的首选
+  修改形式，可直接阅读与修改；本项目的新增部分（补丁、脚本、文档）同样以源码形式随包提供。
+- 完整的版本历史与逐次改动见 `CHANGELOG.md` 与 `docs/GIT-LOG.md`。
+- 公开仓库地址：（待公开后补充）
+
+## 四、免责
+
+本包为非官方整合版，与 ok-ww 作者、stealth 层作者、队伍工坊插件作者均无隶属关系，未获其
+背书。使用自动化工具可能违反游戏服务条款并导致账号处罚，风险自负。本包按“现状”提供，
+不附带任何明示或暗示的担保。
