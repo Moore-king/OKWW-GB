@@ -48,6 +48,19 @@ def _own_windows() -> list[int]:
     return found
 
 
+_hwnd_cache = 0
+
+
+def _watch_windows() -> list[int]:
+    """缓存自己的主窗口句柄：枚举全部顶层窗口只在第一次/句柄失效时做。"""
+    global _hwnd_cache
+    if _hwnd_cache and _u32.IsWindow(_hwnd_cache):
+        return [_hwnd_cache]
+    windows = _own_windows()
+    _hwnd_cache = windows[0] if windows else 0
+    return windows
+
+
 def _title(hwnd: int) -> str:
     length = _u32.GetWindowTextLengthW(hwnd)
     buffer = ctypes.create_unicode_buffer(length + 1)
@@ -252,7 +265,7 @@ def _loop(interval: float, threshold: float) -> None:
             except Exception:  # noqa: BLE001
                 logger.debug("workshop guard failed", exc_info=True)
         try:
-            windows = _own_windows()
+            windows = _watch_windows()
             hung = bool(windows) and any(_u32.IsHungAppWindow(h) for h in windows)
         except Exception:  # noqa: BLE001
             continue
