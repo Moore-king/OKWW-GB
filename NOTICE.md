@@ -1,7 +1,7 @@
 # NOTICE — OKWW-GB 的来源、修改与授权
 
 本整合包（下称“本包”）不是独立作品，由下列组件组合而成。分发本包时，请连同本文件与
-`LICENSE-AGPL-3.0.txt` 一并保留。
+`LICENSE` 一并保留。
 
 ## 一、组成与版权
 
@@ -42,7 +42,7 @@
    - 运行时替换工坊的“删除队伍”与“任务中重载角色”两个函数，不修改插件文件
 7. `ok-ww/data/apps/ok-ww/working/stealth.json`
    - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
-8. 包根目录新增：`LICENSE-AGPL-3.0.txt`、`NOTICE.md`、`CHANGELOG.md`、`README.txt`、
+8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.txt`、
    `首次使用.txt`、`MCWW 启动.cmd` 的启动逻辑说明
 
 stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，

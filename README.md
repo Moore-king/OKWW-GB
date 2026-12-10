@@ -57,12 +57,12 @@ python tools\upgrade_from_zip.py "<官方 full 包.zip>" --apply
 ├─ docs/             开发文档（git 记录、打包清单）
 ├─ CHANGELOG.md      版本与改动
 ├─ NOTICE.md         来源、许可、修改记录
-└─ LICENSE-AGPL-3.0.txt
+└─ LICENSE
 ```
 
 ## 许可
 
-本仓库整体按 **AGPL-3.0** 分发，见 [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt)。
+本仓库整体按 **AGPL-3.0** 分发，见 [LICENSE](LICENSE)。
 `ok-ww/data/apps/ok-ww/python/` 为 CPython 运行时，按 PSF 许可证分发，不在本项目的 AGPL 范围内。
 
 ## 致谢

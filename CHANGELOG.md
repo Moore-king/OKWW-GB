@@ -22,7 +22,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 
 只补授权与文档，不动任何运行逻辑。
 
-- 新增 `LICENSE-AGPL-3.0.txt`：AGPL-3.0 原文（取自工坊插件的 LICENSE.txt，661 行，未改一字）
+- 新增 `LICENSE`：AGPL-3.0 原文（取自工坊插件的 LICENSE.txt，661 行，未改一字）
 - 新增 `NOTICE.md`：组件来源与许可证、逐项修改记录、源码提供方式、免责声明
 - 说明：本包整体按 AGPL-3.0 分发（内含 ok-ww 与工坊两个 AGPL 组件）
 
