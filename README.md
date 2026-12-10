@@ -1,10 +1,23 @@
 # OKWW-GB
 
+[![license](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![release](https://img.shields.io/github/v/release/Moore-king/OKWW-GB?display_name=tag)](https://github.com/Moore-king/OKWW-GB/releases)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-lightgrey.svg)](#)
+[![checks](https://github.com/Moore-king/OKWW-GB/actions/workflows/checks.yml/badge.svg)](https://github.com/Moore-king/OKWW-GB/actions/workflows/checks.yml)
+
 鸣潮自动化工具 **ok-ww** 的非官方整合包：自带 Python 运行时、队伍工坊插件、以及一层运行时隐蔽处理。
 解压即用，不写注册表，不依赖已安装的 ok-ww。
 
 > 非官方项目，与 ok-ww 作者、stealth 层作者、队伍工坊作者均无隶属关系，未获其背书。
 > 使用自动化工具可能违反游戏服务条款并导致账号处罚，**风险自负**。
+
+
+## 下载
+
+前往 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `MCWW_v<版本>_share.zip`（约 299 MB），
+解压到纯英文路径后双击 `MCWW 启动.cmd`。
+
+> 仓库里没有 python 运行时（724 MB），clone 下来不能直接运行；要跑请用 release 包。
 
 ## 版本
 
@@ -59,6 +72,13 @@ python tools\upgrade_from_zip.py "<官方 full 包.zip>" --apply
 ├─ NOTICE.md         来源、许可、修改记录
 └─ LICENSE
 ```
+
+
+## 已知问题
+
+- 关闭程序时可能多等约 3 秒（BitBlt 的 `DeleteDC` 偶尔卡住，之后由内置看门狗强制退出）。不影响数据。
+- 队伍工坊切换队伍时，代码很长的队伍会有短暂停顿（Qt 文本控件重绘，非本项目的改动范围）。
+- 上游更新后，`stealthfw` 的部分挂钩位置可能需要重新适配，因此**不做自动更新**。
 
 ## 许可
 

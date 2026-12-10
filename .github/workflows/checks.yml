@@ -1,0 +1,48 @@
+name: checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 语法检查（stealthfw / tools）
+        run: |
+          python -m compileall -q \
+            ok-ww/data/apps/ok-ww/working/stealthfw \
+            tools
+
+      - name: 版本号一致性（config.py == app.json）
+        run: |
+          python - <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          cfg = Path("ok-ww/data/apps/ok-ww/working/config.py").read_text(encoding="utf-8")
+          ver = re.search(r'^version\s*=\s*"([^"]+)"', cfg, re.M).group(1)
+          app = json.loads(Path("ok-ww/data/apps/ok-ww/app.json").read_text(encoding="utf-8-sig"))
+          print("config.py:", ver, "| app.json:", app["current_version"])
+          if ver != app["current_version"]:
+              sys.exit("版本号不一致：config.py 与 app.json 必须相同")
+          if not re.fullmatch(r"v\d+\.\d+\.\d+\.\d+", ver):
+              sys.exit(f"版本号格式应为 v<官方>.<修订位>，当前 {ver}")
+          PY
+
+      - name: 仓库卫生（不应跟踪运行时与日志）
+        run: |
+          bad=$(git ls-files | grep -E '^(ok-ww/data/apps/ok-ww/python/|.*/logs/|.*/configs/)' || true)
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
+
+      - name: 必需文件存在
+        run: |
+          for f in LICENSE NOTICE.md README.md CHANGELOG.md; do
+            test -f "$f" || { echo "缺少 $f"; exit 1; }
+          done

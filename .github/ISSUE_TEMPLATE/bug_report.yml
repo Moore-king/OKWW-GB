@@ -1,0 +1,61 @@
+name: Bug 报告
+description: 启动失败、运行异常、卡死、识别/战斗问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先看包内 `首次使用.txt` 与 `README.md` 的常见问题。
+        **不要上传包含个人信息或账号信息的截图。**
+
+  - type: input
+    id: version
+    attributes:
+      label: OKWW-GB 版本
+      description: 程序内「关于」页显示的版本，或压缩包文件名
+      placeholder: v3.8.25.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题类型
+      options:
+        - 启动 / 部署失败
+        - 预检有红项
+        - 界面卡死 / 无响应
+        - 日志页空白
+        - 任务执行异常（日常 / 战斗 / 刷本）
+        - 队伍工坊相关
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 具体操作、期望结果、实际结果
+      placeholder: 双击启动 → 预检第 7 项红 → 主窗口没出现
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: |
+        把 `ok-ww\data\apps\ok-ww\working\logs\` 下最新那个 `activity-*.log` 的**最后 50 行**贴进来；
+        卡死的话同时附 `stealth_build.log`。
+      render: text
+    validations:
+      required: false
+
+  - type: input
+    id: env
+    attributes:
+      label: 系统环境
+      placeholder: Windows 10 22H2 / 管理员运行 / 纯英文路径 D:\MCWW
+    validations:
+      required: true

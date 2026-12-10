@@ -1,0 +1,26 @@
+name: 功能建议
+description: 新功能、体验改进、上游版本同步请求
+labels: [enhancement]
+body:
+  - type: input
+    id: upstream
+    attributes:
+      label: 相关上游版本（如果是同步请求）
+      placeholder: ok-ww v3.8.26
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题
+      placeholder: 每次上游更新都要手动改 config.py，容易漏
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你的想法
+    validations:
+      required: false
