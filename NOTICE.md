@@ -10,7 +10,7 @@
 | ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.25 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
 | 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
-| 本项目的集成与修复 | 见第二节 | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
+| 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
 
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
 按 PSF 许可证分发，不属于本项目的 AGPL 范围。
@@ -56,7 +56,7 @@ v3.8.23 做逐字节校验：788 个文件中 787 个完全一致，唯一差异
 - **源码随包提供**：ok-ww 与队伍工坊插件均为 Python 源文件（`.py`），属 AGPL 定义的首选
   修改形式，可直接阅读与修改；本项目的新增部分（补丁、脚本、文档）同样以源码形式随包提供。
 - 完整的版本历史与逐次改动见 `CHANGELOG.md` 与 `docs/GIT-LOG.md`。
-- 公开仓库地址：（待公开后补充）
+- 公开仓库地址：https://github.com/Moore-king/OKWW-GB
 
 ## 四、免责
 
