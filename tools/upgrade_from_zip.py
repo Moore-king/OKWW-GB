@@ -54,7 +54,7 @@ def find_root() -> Path:
     for candidate in (here.parent, here, Path.cwd()):
         if (candidate / "ok-ww" / "data" / "apps" / "ok-ww" / "working" / "stealthfw").is_dir():
             return candidate
-    raise SystemExit("找不到 MCWW 根目录（需要 ok-ww\\data\\apps\\ok-ww\\working\\stealthfw）")
+    raise SystemExit("找不到 OKWW-GB 根目录（需要 ok-ww\\data\\apps\\ok-ww\\working\\stealthfw）")
 
 
 def read_zip_version(zf: zipfile.ZipFile) -> str:
@@ -167,7 +167,7 @@ def main() -> int:
     with zipfile.ZipFile(zip_path) as zf:
         target_version = read_zip_version(zf)
         old_version = json.loads((app / "app.json").read_text(encoding="utf-8-sig")).get("current_version")
-        print(f"MCWW   : {root}")
+        print(f"OKWW-GB : {root}")
         print(f"当前版本: {old_version}   包内版本: {target_version} -> {project_version(target_version)}")
         if str(old_version or "").startswith(str(target_version or "")):
             print("版本相同，仍然可以重跑（幂等）。")
@@ -236,7 +236,7 @@ def main() -> int:
             subprocess.run(["git", "add", "-A"], cwd=str(root), check=True)
             staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(root))
             if staged.returncode != 0:
-                subprocess.run(["git", "-c", "user.name=MCWW", "-c", "user.email=mcww@local",
+                subprocess.run(["git",
                                 "commit", "-m", f"upgrade: {old_version} -> {version}"],
                                cwd=str(root), check=True)
             subprocess.run(["git", "tag", "-f", version], cwd=str(root), check=True)
@@ -244,7 +244,7 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             print(f"git 提交失败（不影响文件）：{error}")
 
-    print(f"\n完成：{old_version} -> {version}。请用管理员运行 MCWW 启动.cmd 复验预检。")
+    print(f"\n完成：{old_version} -> {version}。请用管理员运行 OKWW-GB 启动.cmd 复验预检。")
     return 0
 
 

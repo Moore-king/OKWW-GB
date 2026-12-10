@@ -24,7 +24,7 @@ $ErrorActionPreference = 'Stop'
 $patchRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $filesRoot = Join-Path $patchRoot 'files'
 $restoreRoot = Join-Path $patchRoot 'restore'
-# MCWW_LOCAL_TARGET
+# OKWWGB_LOCAL_TARGET
 if (-not $Target) {
     $Target = Join-Path (Split-Path -Parent $patchRoot) 'ok-ww'
     if (-not (Test-Path $Target)) { throw '找不到同级别的 ok-ww 目录，请用 -Target 指定安装目录' }
