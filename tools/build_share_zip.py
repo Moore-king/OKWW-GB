@@ -1,8 +1,8 @@
-"""把当前 MCWW 打包成可以发给别人用的 zip（去掉本机痕迹与运行产物）。
+"""把当前 OKWW-GB 打包成可以发给别人用的 zip（去掉本机痕迹与运行产物）。
 
 用法：
 
-    python tools\\build_share_zip.py                # 输出 dist\\MCWW_v<版本>.zip
+    python tools\\build_share_zip.py                # 输出 dist\\OKWW-GB_v<版本>.zip
     python tools\\build_share_zip.py --out D:\\x.zip
 
 会做三件事：
@@ -30,10 +30,11 @@ WORK = APP / "working"
 
 SKIP_DIRS = {
     "logs", "screenshots", "cache", "__pycache__", ".git", ".cache",
-    ".workbuddy", "dist", "tools", "docs",
+    ".workbuddy", "dist", "tools", "docs", ".github",
 }
 SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
-              "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes"}
+              "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes",
+              "CONTRIBUTING.md", "README.md"}
 SKIP_SUFFIX = {".pyc", ".pyo"}
 KEEP_CONFIGS = {"ui_config.json", "Basic Options.json"}
 EMPTY_DIRS = ["ok-ww/data/apps/ok-ww/working/logs",
@@ -52,7 +53,7 @@ def collect() -> list[Path]:
         for name in sorted(names):
             if name in SKIP_NAMES or Path(name).suffix in SKIP_SUFFIX:
                 continue
-            if name.startswith("hang-") or name.startswith("MCWW_backup"):
+            if name.startswith("hang-") or name.startswith("OKWW-GB_backup"):
                 continue
             full = path / name
             rel_str = (rel / name).as_posix()
@@ -84,10 +85,10 @@ def main() -> int:
     args = parser.parse_args()
 
     if not (WORK / "stealthfw").is_dir():
-        raise SystemExit("这不是 MCWW 根目录")
+        raise SystemExit("这不是 OKWW-GB 根目录")
 
     version = json.loads((APP / "app.json").read_text(encoding="utf-8-sig")).get("current_version", "?")
-    out = Path(args.out) if args.out else ROOT / "dist" / f"MCWW_{version}_share.zip"
+    out = Path(args.out) if args.out else ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         out.unlink()
@@ -102,10 +103,10 @@ def main() -> int:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for rel_dir in EMPTY_DIRS:
             if (ROOT / rel_dir).is_dir():
-                zf.write(ROOT / rel_dir, "MCWW/" + rel_dir + "/")
+                zf.write(ROOT / rel_dir, "OKWW-GB/" + rel_dir + "/")
         for index, full in enumerate(files, 1):
             data = override(full)
-            arc = "MCWW/" + full.relative_to(ROOT).as_posix()
+            arc = "OKWW-GB/" + full.relative_to(ROOT).as_posix()
             if data is None:
                 zf.write(full, arc)
                 total_in += full.stat().st_size

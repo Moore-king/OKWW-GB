@@ -111,14 +111,14 @@ if (-not $ready) {
     Write-Warn '影子运行时缺失，正在构建'
     $pkgRoot = Split-Path -Parent $patchRoot
     $buildLog = Join-Path $pkgRoot 'stealth_build.log'
-    $forceCopy = ([Environment]::GetEnvironmentVariable('MCWW_FORCE_COPY') -eq '1')
+    $forceCopy = ([Environment]::GetEnvironmentVariable('OKWWGB_FORCE_COPY') -eq '1')
     if (-not $forceCopy) {
         Push-Location $working
         try { $prep = & $python -m stealthfw prepare --force 2>&1; $prepCode = $LASTEXITCODE } finally { Pop-Location }
         $shadow = Read-Shadow
         $ready = $shadow -and (Test-Path $shadow.Host) -and (Test-Path $shadow.Loader) -and (Test-Path $shadow.App) -and (Test-Path $launch)
     } else {
-        $prep = @('跳过官方构建（MCWW_FORCE_COPY=1）'); $prepCode = -1
+        $prep = @('跳过官方构建（OKWWGB_FORCE_COPY=1）'); $prepCode = -1
     }
     if (-not $ready) {
         Write-Warn '官方构建未成功，真实输出：'

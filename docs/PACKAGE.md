@@ -1,12 +1,12 @@
-# 分享包说明（`MCWW_v<版本>_share.zip`）
+# 分享包说明（`OKWW-GB_v<版本>_share.zip`）
 
 由 `tools\build_share_zip.py` 生成，白名单打包：**只放能跑起来的东西**。
 
 ## 包内结构
 
 ```
-MCWW\
-├─ MCWW 启动.cmd            唯一入口（自提权 → 部署 → 预检 → 从影子启动）
+OKWW-GB\
+├─ OKWW-GB 启动.cmd            唯一入口（自提权 → 部署 → 预检 → 从影子启动）
 ├─ 首次使用.txt             给拿到包的人看的操作说明
 ├─ README.txt              项目记录：每次升级改了什么、各开关是什么意思
 ├─ NOTICE.md               组件来源、许可证、修改记录、源码提供方式
@@ -38,15 +38,15 @@ MCWW\
 | `stealth.json` 的 `seed` | 中性名种子，删掉后每个接收者生成自己的一套名字 |
 | `.git`、`.gitattributes`、`.gitignore`、`tools\`、`docs\`、`CHANGELOG.md` | 开发用，与运行无关 |
 | `__pycache__`、`*.pyc` | 首次运行会自动生成 |
-| `dist\`、`hang-*.txt`、`MCWW_backup_*` | 打包产物与调试转储 |
+| `dist\`、`hang-*.txt`、`OKWW-GB_backup_*` | 打包产物与调试转储 |
 
 ## 对方怎么用
 
-1. 解压到**纯英文路径**（如 `D:\MCWW`），不要放桌面/中文/OneDrive；
-2. 双击 `MCWW 启动.cmd`，UAC 点“是”；
+1. 解压到**纯英文路径**（如 `D:\OKWW-GB`），不要放桌面/中文/OneDrive；
+2. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”；
 3. 首次启动约 10~20 秒：把 `stealth\` 部署进 `ok-ww`，在 `%LOCALAPPDATA%` 下建影子运行时；
 4. 预检窗口 12 项全绿 → ok-ww 主窗口出现即可使用；
-5. 以后每次启动都双击同一个 `MCWW 启动.cmd`（约 5~8 秒）。
+5. 以后每次启动都双击同一个 `OKWW-GB 启动.cmd`（约 5~8 秒）。
 
 ## 会和打包者不一样的地方
 
@@ -61,5 +61,5 @@ MCWW\
 
 ## 文件名与校验
 
-- 包名：`MCWW_v<OKWW-GB 版本>_share.zip`，例如 `MCWW_v3.8.25.3_share.zip`
+- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v3.8.25.5_share.zip`
 - 同目录会生成 `.sha256`，接收方可用 `certutil -hashfile <文件> SHA256` 比对
