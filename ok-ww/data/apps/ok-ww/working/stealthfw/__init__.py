@@ -111,10 +111,6 @@ DEFAULTS: dict = {
         "enabled": True,
         "root": None,
     },
-    "diagnostics": {
-        "hang_dump": True,
-        "hang_seconds": 8.0,
-    },
 }
 
 
@@ -269,8 +265,7 @@ def install(app_root: str | None = None, force: bool = False) -> StealthState:
     _step("input", input_guard.install)
     _step("capture", capture_guard.install)
     _step("adapters", adapters.apply)
-    _step("watchdog", lambda: watchdog.start(
-        threshold=float(setting("diagnostics.hang_seconds", 8.0) or 8.0)))
+    _step("watchdog", watchdog.start)
     _step("identity", identity.harden)
     _step("identity-final", identity.scrub_environment)
 

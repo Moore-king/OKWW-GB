@@ -12,9 +12,21 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - 官方版本不变、本项目又改了东西（修 bug、调开关、改文档）→ 修订位 +1，变成 **v3.8.26.1**、`v3.8.26.2`……
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v3.8.25.0**（上游基线 ok-ww v3.8.25，2026-12-10）
+当前版本：**v3.8.25.1**（上游基线 ok-ww v3.8.25，2026-12-10）
 
 ---
+
+
+## v3.8.25.1 — 2026-12-10
+
+只做减法，不改任何游戏行为。
+
+- **移除卡死看门狗**：`IsHungAppWindow` + `faulthandler` 那套从未成功捕获（窗口卡死时
+  Python 线程同时停住；外部 py-spy 又因 `unlink_modules` 认不出进程）。同时删掉
+  `stealth.json` 的 `diagnostics` 整段配置。
+- 护栏线程保留但简化：只负责在插件加载后安装两个运行时保护，装完即退出，不再常驻。
+- 保留的运行时保护：安全删队伍（实测有效）、任务运行中不替换角色对象。
+- 版本号进入 `.1`：说明这是“官方版本不变、本项目改动”的场景。
 
 ## v3.8.25.0 — 2026-12-10
 
@@ -36,7 +48,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 | 中文界面变英文 / About 弹 StandaloneUpdateError | 关掉主窗口启动时的自动更新检查；`configs/ui_config.json` 指定 zh_CN | `stealthfw/adapters.py` + 配置 |
 | 桌面/开始菜单反复出现 `AppService*.lnk` | 程序内开关关闭 + 运行时短路 `pyappify.create_shortcut` | `stealthfw/adapters.py` + 配置 |
 | 3.8.23 起低权限进程探测静默失效 | `get_exe_by_hwnd` 已搬到 `ok.util.win32_window`，补丁改挂新模块 | `stealthfw/adapters.py` |
-| 卡死现场无从取证 | 新增 `IsHungAppWindow` 看门狗，>8 秒把全部线程堆栈写 `logs/hang-*.log` | `stealthfw/watchdog.py` |
+| ~~卡死现场无从取证~~ | ~~新增 `IsHungAppWindow` 看门狗~~ —— **v3.8.25.1 已移除**：窗口卡死时该线程一起停住，从未抓到过现场，py-spy 又因摘链认不出进程 | — |
 | 任务运行中删/存队伍会替换活角色对象 | 运行中跳过替换，下次开始任务生效 | `stealthfw/watchdog.py` |
 
 **版本与工程**

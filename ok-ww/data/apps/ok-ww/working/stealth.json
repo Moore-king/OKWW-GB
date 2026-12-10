@@ -65,9 +65,5 @@
   "shadow": {
     "enabled": true,
     "root": null
-  },
-  "diagnostics": {
-    "hang_dump": true,
-    "hang_seconds": 8.0
   }
 }

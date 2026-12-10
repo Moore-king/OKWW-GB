@@ -90,6 +90,12 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-10 21:45 v3.8.25.1：移除卡死看门狗
+  - `IsHungAppWindow` 那套从未抓到过现场（窗口卡死时 Python 线程一起停住；外部
+    py-spy 因 unlink_modules 认不出进程），整段删除，stealth.json 的 diagnostics 一并去掉。
+  - watchdog.py 只留“插件加载后安装护栏”这一件事，装完线程即退出。
+  - 保留：安全删队伍、任务运行中不替换角色。
+
 2026-12-10 17:52 撤回“切换卡顿”相关的全部尝试
   - 撤回：插件 WorkshopTab.py 的 >800 行跳过着色（已恢复插件原样）、
     watchdog 里的 slow_ui_log 计时、ui_lag 事件循环监控、stealth.json 的

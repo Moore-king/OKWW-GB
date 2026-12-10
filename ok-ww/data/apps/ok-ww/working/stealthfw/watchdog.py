@@ -1,16 +1,15 @@
-"""卡死取证与工坊护栏。
+"""工坊护栏：在插件加载完成后，给它挂上两个运行时保护。
 
-两件事，都只在用户态、只在运行时，不碰 ok-ww 的文件：
+不碰插件文件，只在进程内替换两个函数：
 
-1. **卡死取证**：后台线程每秒用 ``IsHungAppWindow`` 检查自己的主窗口（就是
-   Windows 任务管理器里“未响应”用的那个判断）。持续无响应超过阈值就把
-   *所有*线程的 Python 堆栈写进 ``logs/hang-<时间>.log``。实测窗口卡死时
-   日志线程也会停，所以很难靠日志定位，必须靠这个现场快照。
+1. ``delete_custom_team``：删队伍原来是 GUI 线程里直接 ``shutil.rmtree``，目录被占用
+   或权限异常时整个界面卡死。改成同盘 ``os.replace`` 秒移到 ``.trash``，真正删除交给
+   后台线程。
+2. ``_reload_live_team_code``：任务运行中把已实例化的角色对象换成新类，等于在战斗
+   线程脚下换地板。运行中跳过，下次开始任务自然生效。
 
-2. **工坊护栏**：工坊删除/保存队伍时会在 GUI 线程里调用
-   ``_reload_live_team_code``，把正在战斗的任务里已经实例化的角色对象换成
-   新类。战斗线程仍在用这些对象，轻则界面卡住几秒，重则直接死锁。这里在
-   任务运行中跳过替换（下次开始任务自然会用新代码），并把跳过写进日志。
+先前还带过一个“卡死取证”（IsHungAppWindow + faulthandler）的线程，实测窗口卡死时
+连该线程一起停住，从未抓到过现场，已移除。
 """
 
 from __future__ import annotations
@@ -29,62 +28,6 @@ logger = logging.getLogger("stealthfw.watchdog")
 
 _u32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
 _started = False
-
-
-def _own_windows() -> list[int]:
-    pid = os.getpid()
-    found: list[int] = []
-
-    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-    def callback(hwnd, _lparam):
-        process = wt.DWORD()
-        _u32.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
-        if (process.value == pid and _u32.IsWindowVisible(hwnd)
-                and _u32.GetWindowTextLengthW(hwnd) > 0):
-            found.append(hwnd)
-        return True
-
-    _u32.EnumWindows(callback, 0)
-    return found
-
-
-_hwnd_cache = 0
-
-
-def _watch_windows() -> list[int]:
-    """缓存自己的主窗口句柄：枚举全部顶层窗口只在第一次/句柄失效时做。"""
-    global _hwnd_cache
-    if _hwnd_cache and _u32.IsWindow(_hwnd_cache):
-        return [_hwnd_cache]
-    windows = _own_windows()
-    _hwnd_cache = windows[0] if windows else 0
-    return windows
-
-
-def _title(hwnd: int) -> str:
-    length = _u32.GetWindowTextLengthW(hwnd)
-    buffer = ctypes.create_unicode_buffer(length + 1)
-    _u32.GetWindowTextW(hwnd, buffer, length + 1)
-    return buffer.value
-
-
-def _dump(reason: str, hwnd: int | None) -> str | None:
-    folder = os.path.join(os.getcwd(), "logs")
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, time.strftime("hang-%Y%m%d-%H%M%S.log"))
-    try:
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(f"reason: {reason}\n")
-            handle.write(f"pid: {os.getpid()} hwnd: {hwnd}\n")
-            handle.write(f"title: {_title(hwnd) if hwnd else ''}\n")
-            handle.write("threads: " + ", ".join(
-                f"{t.name}(daemon={t.daemon})" for t in threading.enumerate()) + "\n\n")
-            faulthandler.dump_traceback(file=handle, all_threads=True)
-    except Exception:  # noqa: BLE001 - 取证失败不能影响程序
-        logger.debug("hang dump failed", exc_info=True)
-        return None
-    logger.warning(f"GUI unresponsive for {reason}, stacks written to {path}")
-    return path
 
 
 # --------------------------------------------------------------------------
@@ -174,53 +117,23 @@ def patch_workshop() -> bool:
 
 
 # --------------------------------------------------------------------------
-def _loop(interval: float, threshold: float) -> None:
-    guard_ready = False
-    hung_since = None
-    last_dump = 0.0
+def _loop(interval: float) -> None:
     while True:
         time.sleep(interval)
-        if not guard_ready:
-            try:
-                guard_ready = patch_workshop()
-            except Exception:  # noqa: BLE001
-                logger.debug("workshop guard failed", exc_info=True)
         try:
-            windows = _watch_windows()
-            hung = bool(windows) and any(_u32.IsHungAppWindow(h) for h in windows)
+            if patch_workshop():
+                logger.info("workshop guard installed, watchdog thread exits")
+                return
         except Exception:  # noqa: BLE001
-            continue
-        if not hung:
-            hung_since = None
-            continue
-        hung_since = hung_since or time.time()
-        if time.time() - hung_since < threshold or time.time() - last_dump < 60:
-            continue
-        _dump(f"{threshold:.0f}s", windows[0] if windows else None)
-        last_dump = time.time()
-        hung_since = None
+            logger.debug("workshop guard failed", exc_info=True)
 
 
-def start(interval: float = 2.0, threshold: float = 8.0) -> str:
+def start(interval: float = 2.0) -> str:
     global _started
     if _started:
         return "already"
-    if sys.platform != "win32":
-        return "skipped"
-    from stealthfw import enabled
-
-    if not enabled("diagnostics.hang_dump", True):
-        return "off"
     _started = True
-    try:
-        folder = os.path.join(os.getcwd(), "logs")
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "watchdog.log"), "a", encoding="utf-8") as handle:
-            handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} watchdog started "
-                         f"interval={interval}s threshold={threshold}s\n")
-    except Exception:  # noqa: BLE001
-        pass
-    thread = threading.Thread(target=_loop, args=(interval, threshold),
-                              name="hang-watchdog", daemon=True)
+    thread = threading.Thread(target=_loop, args=(interval,),
+                              name="workshop-guard", daemon=True)
     thread.start()
-    return f"every {interval}s / >{threshold:.0f}s"
+    return f"every {interval}s until patch"

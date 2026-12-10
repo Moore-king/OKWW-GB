@@ -18,7 +18,7 @@
 | 6 | `7828448` | 12-10 17:52 | 撤回上一条里的高亮阈值；删除 `slow_ui_log` 计时、`ui_lag` 监控及对应配置键 | 实测无效，按要求全部撤回 |
 | 7 | `a66c89e` | 12-10 18:01 | `tools/build_share_zip.py`：剔除 `tools/`、`.gitignore`、`hang-*.txt` | 分享包只留能运行的文件 |
 | 8 | `329d45c` | 12-10 18:24 | 新增 `.gitattributes` 并 `git add --renormalize`：py/md/json 用 LF，cmd/bat/ps1 用 CRLF，二进制不做转换 | 之前几次提交的 diff 被行尾变化淹没（如 `__init__.py` 显示改了 684 行，实际只改十几行） |
-| 9 | `v3.8.25.0` | 12-10 18:30 | 版本体系：`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一为 `v3.8.25.0`；升级工具改为“官方版本 + `.0`”；新增 `CHANGELOG.md`、`docs/`；重写 `首次使用.txt` | 项目要有自己的版本线，修订位跟随本项目改动 |
+| 9 | `a05312d` | 12-10 18:30 | 版本体系：`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一为 `v3.8.25.0`；升级工具改为“官方版本 + `.0`”；新增 `CHANGELOG.md`、`docs/`；重写 `首次使用.txt` | 项目要有自己的版本线，修订位跟随本项目改动 |
 
 ## 以后每次升级会看到什么
 
@@ -31,3 +31,8 @@
 5. `git add -A` → 提交 `upgrade: vX.Y.Z.n -> vA.B.C.0` → 打 tag。
 
 所以一条 `git log` 就能看出“哪一天、从哪个官方版本升到哪个、动了哪些文件”。
+
+## 补充
+
+- `v3.8.25.1`（12-10 21:45）：移除卡死看门狗与 `diagnostics` 配置，护栏线程改为装完即退出。
+- 这一版只做减法，不涉及游戏行为，属于“官方版本不变、本修订位递增”的例子。
