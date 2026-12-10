@@ -1,4 +1,4 @@
-"""把官方 ok-ww release 包合进 MCWW（保留 stealthfw / 队伍工坊 / 用户配置）。
+"""把官方 ok-ww release 包合进 OKWW-GB（保留 stealthfw / 队伍工坊 / 用户配置）。
 
 用法（默认只预览，不改任何文件）：
 
@@ -8,7 +8,7 @@
 过程：
   1. 读 zip 里 data/apps/ok-ww/app.json 的 current_version；
   2. 对比 working 目录，列出要新增/替换/删除的文件（--apply 才执行）；
-  3. 有 .git 时不再复制整目录备份（默认），改为提交 + 打 tag；无 git 时才备份到 MCWW 同级目录；
+  3. 有 .git 时不再复制整目录备份（默认），改为提交 + 打 tag；无 git 时才备份到 OKWW-GB 同级目录；
   4. 保留 stealthfw、stealth_main.py、stealth.json、stealth_shadow.txt、
      stealth_launch.cmd、ok_import、ok_tasks、ok_templates、configs、logs、
      cache、screenshots，其余全部换成官方新版；
@@ -185,7 +185,7 @@ def main() -> int:
             return 0
 
         has_git = (root / ".git").is_dir() and shutil.which("git") and not args.no_git
-        backup = root.parent / f"MCWW_backup_{time.strftime('%Y%m%d_%H%M%S')}_{old_version}"
+        backup = root.parent / f"OKWW-GB_backup_{time.strftime('%Y%m%d_%H%M%S')}_{old_version}"
         if not args.no_backup and not has_git:
             skipped: list = []
             copy_tree_safe(working, backup / "working", skipped)

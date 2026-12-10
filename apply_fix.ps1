@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
-<# MCWW 影子修复 v1.5 安装器（修正中文路径误判 + mklink 三级兜底）
-   用法：解压到任意目录 → 双击 安装补丁.cmd → 按提示输入 MCWW 目录（或自动识别）
+<# OKWW-GB 影子修复 v1.5 安装器（修正中文路径误判 + mklink 三级兜底）
+   用法：解压到任意目录 → 双击 安装补丁.cmd → 按提示输入 OKWW-GB 目录（或自动识别）
         安装补丁.cmd -NoLaunch   只修不启动
         安装补丁.cmd -Root "D:\MCWW"  直接指定目录 #>
 [CmdletBinding()]
@@ -9,7 +9,7 @@ param([string]$Root = "", [switch]$NoLaunch)
 $ErrorActionPreference = 'Stop'
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin -and ([Environment]::GetEnvironmentVariable('MCWW_SKIP_ELEVATE') -ne '1')) {
+if (-not $isAdmin -and ([Environment]::GetEnvironmentVariable('OKWWGB_SKIP_ELEVATE') -ne '1')) {
     $self = $MyInvocation.MyCommand.Path
     $line = '/NoProfile /ExecutionPolicy Bypass /File "' + $self + '"'
     foreach ($a in $args) { if ($a) { $line += ' ' + $a } }
@@ -21,7 +21,7 @@ function Test-Mcww([string]$path) {
     return (Test-Path (Join-Path $path 'ok-ww\data\apps\ok-ww\working\stealthfw\__init__.py'))
 }
 
-# 1) 找 MCWW 根
+# 1) 找 OKWW-GB 根
 $mcww = $null
 if ($Root -and (Test-Mcww $Root)) { $mcww = (Resolve-Path $Root).Path }
 if (-not $mcww) {
@@ -30,16 +30,16 @@ if (-not $mcww) {
     }
 }
 if (-not $mcww) {
-    Write-Host '没自动认出 MCWW 目录。请输入它的完整路径（含 MCWW 这一层），例如 D:\MCWW' -ForegroundColor Yellow
-    $input = Read-Host 'MCWW 目录'
+    Write-Host '没自动认出 OKWW-GB 目录。请输入它的完整路径（含 OKWW-GB 这一层），例如 D:\MCWW' -ForegroundColor Yellow
+    $input = Read-Host 'OKWW-GB 目录'
     if ($input) { $input = $input.Trim('"').Trim() }
     if ($input -and (Test-Mcww $input)) { $mcww = (Resolve-Path $input).Path }
 }
-if (-not $mcww) { Write-Host '[x] 找不到 MCWW 目录（里面应有 ok-ww\data\apps\ok-ww\working\stealthfw）' -ForegroundColor Red; exit 2 }
+if (-not $mcww) { Write-Host '[x] 找不到 OKWW-GB 目录（里面应有 ok-ww\data\apps\ok-ww\working\stealthfw）' -ForegroundColor Red; exit 2 }
 
 $work = Join-Path $mcww 'ok-ww\data\apps\ok-ww\working'
 $py = Join-Path $mcww 'ok-ww\data\apps\ok-ww\python\python.exe'
-Write-Host "MCWW  : $mcww"
+Write-Host "OKWW-GB : $mcww"
 Write-Host "working: $work"
 
 function Copy-Fix([string]$src, [string]$dst) {

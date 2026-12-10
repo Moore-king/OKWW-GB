@@ -16,7 +16,7 @@ Behaviour
     * writes loader / app.json / stealth_shadow.txt / stealth_launch.cmd with
       stealthfw's own helpers, so runtime behaviour matches a real shadow
 
-Usage (put next to MCWW 启动.cmd or inside the working folder)
+Usage (put next to OKWW-GB 启动.cmd or inside the working folder)
     python shadow_copybuild.py             build
     python shadow_copybuild.py --status    print ROOT= / READY=
 """

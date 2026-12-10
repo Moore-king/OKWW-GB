@@ -23,5 +23,5 @@ hang-*.txt
 tools/dump_hang.log
 
 # 升级工具的临时备份（改用 git 后不再需要）
-MCWW_backup_*/
+OKWW-GB_backup_*/
 _backup_*/
