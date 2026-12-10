@@ -148,6 +148,7 @@ def main() -> int:
     parser.add_argument("zip_path")
     parser.add_argument("--apply", action="store_true", help="真正执行；不带就是预览")
     parser.add_argument("--no-backup", action="store_true")
+    parser.add_argument("--no-git", action="store_true", help="升级后不自动提交")
     args = parser.parse_args()
 
     root = find_root()
@@ -176,8 +177,9 @@ def main() -> int:
             print("\n预览模式，没有改动。确认无误后加 --apply 执行。")
             return 0
 
+        has_git = (root / ".git").is_dir() and shutil.which("git") and not args.no_git
         backup = root.parent / f"MCWW_backup_{time.strftime('%Y%m%d_%H%M%S')}_{old_version}"
-        if not args.no_backup:
+        if not args.no_backup and not has_git:
             skipped: list = []
             copy_tree_safe(working, backup / "working", skipped)
             shutil.copy2(app / "app.json", backup / "app.json")
@@ -222,6 +224,19 @@ def main() -> int:
         result = subprocess.run([str(py), "-m", "stealthfw", "prepare"], cwd=str(working),
                                 capture_output=True, text=True)
         print("影子启动器已重新生成" if result.returncode == 0 else f"stealthfw prepare 失败: {result.stderr[-400:]}")
+    if has_git:
+        try:
+            subprocess.run(["git", "add", "-A"], cwd=str(root), check=True)
+            staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(root))
+            if staged.returncode != 0:
+                subprocess.run(["git", "-c", "user.name=MCWW", "-c", "user.email=mcww@local",
+                                "commit", "-m", f"upgrade: {old_version} -> {version}"],
+                               cwd=str(root), check=True)
+            subprocess.run(["git", "tag", "-f", version], cwd=str(root), check=True)
+            print("已提交到 git，并打标签", version)
+        except Exception as error:  # noqa: BLE001
+            print(f"git 提交失败（不影响文件）：{error}")
+
     print(f"\n完成：{old_version} -> {version}。请用管理员运行 MCWW 启动.cmd 复验预检。")
     return 0
 
