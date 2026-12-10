@@ -30,10 +30,10 @@ WORK = APP / "working"
 
 SKIP_DIRS = {
     "logs", "screenshots", "cache", "__pycache__", ".git", ".cache",
-    ".workbuddy", "dist",
+    ".workbuddy", "dist", "tools",
 }
 SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
-              "sf_report.json", "py-spy.exe"}
+              "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes"}
 SKIP_SUFFIX = {".pyc", ".pyo"}
 KEEP_CONFIGS = {"ui_config.json", "Basic Options.json"}
 EMPTY_DIRS = ["ok-ww/data/apps/ok-ww/working/logs",
@@ -51,6 +51,8 @@ def collect() -> list[Path]:
         rel = path.relative_to(ROOT)
         for name in sorted(names):
             if name in SKIP_NAMES or Path(name).suffix in SKIP_SUFFIX:
+                continue
+            if name.startswith("hang-") or name.startswith("MCWW_backup"):
                 continue
             full = path / name
             rel_str = (rel / name).as_posix()
