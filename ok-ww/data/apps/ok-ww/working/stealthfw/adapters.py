@@ -54,6 +54,7 @@ def apply() -> str:
         ("analytics", patch_analytics),
         ("legacy_input", patch_legacy_input),
         ("capture_jitter", patch_capture_jitter),
+        ("dc_cleanup", patch_dc_cleanup),
         ("window_sweep", install_window_sweep),
     ):
         try:
@@ -421,6 +422,46 @@ def patch_update_check() -> str:
     _startup_update_check._sfw_original = current
     MainWindow._startup_update_check = _startup_update_check
     return "startup-check-off"
+
+
+# --------------------------------------------------------------------------
+# 11b. GDI 释放兜底：DeleteDC 偶发卡死会让关闭流程停住
+# --------------------------------------------------------------------------
+def patch_dc_cleanup(timeout: float = 0.5) -> str:
+    """``bitblt_utils.try_delete_dc`` 直接调 ``dc.DeleteDC()``，Windows 偶发阻塞。
+
+    实测退出时卡在这里，3 秒后被看门狗强杀。这里把调用丢进 daemon 线程并只等
+    ``timeout`` 秒：正常情况几微秒返回，卡住就放弃（进程马上就结束，泄漏一个
+    DC 无实际影响）。只在清理路径调用，不在抓帧热路径上。
+    """
+    from ok.device.capture_methods import bitblt_utils
+
+    current = getattr(bitblt_utils, "try_delete_dc", None)
+    if current is None:
+        return "missing"
+    if getattr(current, "_sfw", False):
+        return "already"
+
+    def try_delete_dc(dc, _original=current):
+        if dc is None:
+            return False
+        result = {}
+
+        def _work():
+            try:
+                result["ok"] = _original(dc)
+            except Exception:  # noqa: BLE001
+                result["ok"] = False
+
+        worker = threading.Thread(target=_work, name="dc-cleanup", daemon=True)
+        worker.start()
+        worker.join(timeout)
+        return bool(result.get("ok", False))
+
+    try_delete_dc._sfw = True
+    try_delete_dc._sfw_original = current
+    bitblt_utils.try_delete_dc = try_delete_dc
+    return f"timeout={timeout}s"
 
 
 # --------------------------------------------------------------------------

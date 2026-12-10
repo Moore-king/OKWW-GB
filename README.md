@@ -86,12 +86,6 @@ OKWW-GB\
 └─ ok-ww\               程序本体（含 python 运行时）
 ```
 
-## 已知问题
-
-- **关闭时可能多等约 3 秒**：BitBlt 的 `DeleteDC` 偶尔卡住，随后由内置看门狗强制退出，不影响数据；
-- **工坊切换队伍有短暂停顿**：代码较长的队伍重绘耗时，属 Qt 文本控件行为，不在本项目改动范围；
-- **卡死抓不到堆栈**：运行时处理会把 `python312.dll` 从模块表摘掉，外部 py-spy 认不出进程；需要抓栈时先把 `stealth.json` 的 `unlink_modules` 改成 `[]`。
-
 ## 参与
 
 - 问题与建议：用 [Issues](https://github.com/Moore-king/OKWW-GB/issues)（有模板）；
