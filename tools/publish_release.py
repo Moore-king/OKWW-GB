@@ -1,0 +1,193 @@
+"""把 dist 里的发行包发到 GitHub Release（发布说明从 CHANGELOG.md 里取）。
+
+用法
+----
+
+    python tools\\publish_release.py                      # 用当前 tag 与 dist 里对应的 zip
+    python tools\\publish_release.py --tag v3.8.26.0 --zip dist\\OKWW-GB_v3.8.26.0_share.zip
+    python tools\\publish_release.py --dry-run            # 只打印将要提交的内容
+    python tools\\publish_release.py --insecure           # 公司/家用代理做 TLS 中间人时用
+
+凭据
+----
+
+优先读环境变量 `GITHUB_TOKEN`；没有就向 git 的凭据助手要（`git credential fill`），
+也就是你 `git push` 时用的那一份，不会落盘、不会打印。
+
+做的事
+------
+
+1. 从 CHANGELOG.md 找 `## <tag>` 开头的那一节，作为 Release 说明；
+2. 该 tag 没有 Release 就创建，已有就更新说明（可重复执行）；
+3. 上传 zip 与 .sha256（同名资产已存在则跳过）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import re
+import ssl
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+API = "https://api.github.com"
+
+
+def token() -> str:
+    value = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if value:
+        return value.strip()
+    try:
+        proc = subprocess.run(
+            ["git", "credential", "fill"],
+            input="protocol=https\nhost=github.com\n\n",
+            capture_output=True, text=True, cwd=str(ROOT),
+            env={**os.environ, "GCM_INTERACTIVE": "never", "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except OSError as error:
+        raise SystemExit(f"无法调用 git：{error}")
+    for line in (proc.stdout or "").splitlines():
+        if line.startswith("password="):
+            return line.split("=", 1)[1].strip()
+    raise SystemExit("拿不到 GitHub 凭据：先在仓库里 git push 一次，或设置 GITHUB_TOKEN")
+
+
+def repo() -> str:
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True, cwd=str(ROOT))
+    url = (proc.stdout or "").strip()
+    found = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
+    if not found:
+        raise SystemExit(f"看不懂远程地址：{url!r}")
+    return found.group(1)
+
+
+def release_body(tag: str, slug: str = "") -> str:
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if re.match(rf"^##\s+{re.escape(tag)}\b", line):
+            start = index + 1
+            break
+    if start is None:
+        raise SystemExit(f"CHANGELOG.md 里没有 ## {tag} 这一节")
+    body = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    text = "\n".join(body).strip() or tag
+    if slug:
+        # Release 页面里的相对链接会 404，换成仓库里的绝对地址
+        text = re.sub(r"\]\((?!https?://)([^)]+)\)",
+                      lambda m: f"](https://github.com/{slug}/blob/{tag}/{m.group(1)})", text)
+    return text
+
+
+class Client:
+    def __init__(self, token_value: str, insecure: bool = False):
+        self.token = token_value
+        self.context = ssl._create_unverified_context() if insecure else None
+
+    def request(self, method: str, url: str, payload: dict | None = None,
+                data: bytes | None = None, content_type: str = "application/json",
+                allow: tuple[int, ...] = ()):
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "OKWW-GB-release",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        body = data
+        if payload is not None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        if body is not None:
+            headers["Content-Type"] = content_type
+        request = urllib.request.Request(url, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=900, context=self.context) as response:
+                raw = response.read()
+                return response.status, (json.loads(raw) if raw else {})
+        except urllib.error.HTTPError as error:
+            if error.code in allow:
+                return error.code, {}
+            detail = error.read().decode("utf-8", "replace")
+            raise SystemExit(f"GitHub API {method} {url} -> {error.code}\n{detail}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="发布 GitHub Release")
+    parser.add_argument("--tag", default="")
+    parser.add_argument("--zip", default="")
+    parser.add_argument("--name", default="")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--insecure", action="store_true")
+    args = parser.parse_args()
+
+    tag = args.tag or subprocess.run(
+        ["git", "describe", "--tags", "--abbrev=0"], capture_output=True, text=True, cwd=str(ROOT)
+    ).stdout.strip()
+    if not tag:
+        raise SystemExit("没有 tag：先 git tag vX.Y.Z")
+
+    zip_path = Path(args.zip) if args.zip else ROOT / "dist" / f"OKWW-GB_{tag}_share.zip"
+    if not zip_path.is_file():
+        raise SystemExit(f"发行包不存在：{zip_path}（先跑 python tools\\build_share_zip.py）")
+    assets = [zip_path]
+    sha = zip_path.with_suffix(zip_path.suffix + ".sha256")
+    if sha.is_file():
+        assets.append(sha)
+
+    slug = repo()
+    name = args.name or f"OKWW-GB {tag}"
+    body = release_body(tag, slug)
+    print(f"仓库  ：{slug}")
+    print(f"标签  ：{tag}")
+    print(f"标题  ：{name}")
+    print(f"资产  ：{', '.join(f'{p.name} ({p.stat().st_size/1024/1024:.0f} MB)' for p in assets)}")
+    print("说明  ：")
+    print("\n".join("        " + line for line in body.splitlines()[:12]))
+    if args.dry_run:
+        print("\n--dry-run：没有发送任何请求")
+        return 0
+
+    client = Client(token(), args.insecure)
+    endpoint = f"{API}/repos/{slug}/releases"
+    payload = {"tag_name": tag, "name": name, "body": body, "draft": False, "prerelease": False}
+    status, release = client.request("GET", f"{endpoint}/tags/{tag}", allow=(404,))
+    if status == 404:
+        client.request("POST", endpoint, payload, allow=(500,))
+    else:
+        client.request("PATCH", f"{endpoint}/{release['id']}", payload, allow=(500,))
+
+    # 有些网络环境（TLS 中间人）会把**已经成功**的写请求也回成 500，所以一律以 GET 复核。
+    status, release = client.request("GET", f"{endpoint}/tags/{tag}", allow=(404,))
+    if status == 404 or not release:
+        raise SystemExit("Release 没创建成功（GET 复核不到）")
+    print(f"Release：{release.get('html_url')}")
+    if (release.get("body") or "").strip() != body.strip():
+        print("  注意：说明文字与 CHANGELOG 不完全一致，请到网页确认")
+
+    for path in assets:
+        if path.name in {asset["name"] for asset in release.get("assets", [])}:
+            print(f"跳过已存在的资产：{path.name}")
+            continue
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        url = f"https://uploads.github.com/repos/{slug}/releases/{release['id']}/assets?name={path.name}"
+        print(f"上传 {path.name}（{path.stat().st_size/1024/1024:.0f} MB）...")
+        client.request("POST", url, data=path.read_bytes(), content_type=mime, allow=(500,))
+        status, release = client.request("GET", f"{endpoint}/tags/{tag}")
+        names = {asset["name"] for asset in release.get("assets", [])}
+        print("  完成" if path.name in names else "  上传未确认，请到网页核对")
+    print(f"\n发布完成：{release.get('html_url')}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

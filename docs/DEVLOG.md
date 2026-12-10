@@ -186,6 +186,10 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
       Programs/Cache/Packages/Components/Binaries 里随机取
     · README.txt 改名 docs\DEVLOG.md（本文件），发行包里不再带开发记录
 
+  新增 tools\publish_release.py：发布说明直接从 CHANGELOG 对应小节取，凭据用 git 的
+  凭据助手（不落盘），资产上传后一律 GET 复核。原因是这台机器上 GitHub 的写请求
+  （POST/PATCH）会回 500 但实际已经生效（TLS 中间人网络环境），只看状态码会误判成失败。
+
 2026-12-10 21:45 v3.8.25.1：移除卡死看门狗
   - `IsHungAppWindow` 那套从未抓到过现场（窗口卡死时 Python 线程一起停住；外部
     py-spy 因 unlink_modules 认不出进程），整段删除，stealth.json 的 diagnostics 一并去掉。

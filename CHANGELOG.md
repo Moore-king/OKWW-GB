@@ -45,6 +45,8 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
   （补装等于装回旧代码，且所有人共用一套伪装名）
 - 文档：`README.txt` 改名 `docs/DEVLOG.md`，不再随发行包分发；修正 README 里
   「12 项预检」（实际 11 项）和影子目录位置的错误写法
+- 新增 `tools\publish_release.py`：发布说明取 CHANGELOG 对应小节，资产上传后以接口复核；
+  README 的维护者流程补上打包 / 打标签 / 发 Release 的完整顺序
 
 ## v3.8.25.7 — 2026-12-11
 
