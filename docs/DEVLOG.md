@@ -115,6 +115,47 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-11 15:20 搞清楚 v1.6 的「队伍工坊」到底是什么（用户问：是不是把插件换成了 coco 的仓库）
+  - v1.6 里**没有** Ryshcyn 的 ok_team_workshop 1.1.4。它的 `ok_import/ok_team_code/` 只有两个
+    小文件：`manifest.json` + 68 字节的 `CharacterCodeTab.py`（一行 `from src.gui.CharacterCodeTab import ...`）。
+    真正的实现在官方 `src/` 里：`src/char/Workshop.py`（联网+解析）与 `src/gui/CharacterCodeTab.py`（界面）。
+    也就是说他改的是官方源码，而不是装一个插件。
+  - `src/char/Workshop.py` 第 22 行：
+        # MCWW: 多源合并（主源优先，其余补齐缺失版本）
+        WORKSHOP_REPOS = ("wk321425/coco-ww-char-code", "yamadafz/ok-ww-char-code", ...)
+    所以准确说法是：**把 coco 的仓库设为主源、把 yamadafz（我们现在用的那个）当补充源，两个合并显示**，
+    不是"换成 coco"。界面上的 队伍头像 / 存档 / 拉取队伍 / 上传队伍 就是这套自己写的页面。
+  - `wk321425/coco-ww-char-code` 本身**不是插件，是数据仓库**：`codes/*.zip` + `teams.json`（Actions 自动生成）
+    + 静态网页 + 每队独立 json。它 fork 自上游 ok-oldking/ok-ww-char-code，给"椰果版"（coco-ww）的
+    「角色代码 → 工坊」直接读，不经过别的站点。
+
+2026-12-11 15:15 三方配队仓库的实测对比（数的是索引文件，不是看主页描述）
+    | 来源 | 队伍 | 配置份数 | 最近提交 | 独家 |
+    |---|---|---|---|---|
+    | yamadafz/ok-ww-char-code（我们用·主源） | 54 | 82 | 2026-11-23 | 4 支 |
+    | wk321425/coco-ww-char-code（coco 在线） | 50 | 71 | 2026-12-11 | 0 支 |
+    | coco-ww 本地内置 | 31 | 31 | 随客户端 | 1 支（长离/绯雪/今汐） |
+    | OKWW-GB v1.6 内置 | 31 | 31 | 11 月上旬 | 0 支 |
+    | derek3411888/ok-ww-char-code（我们用·备用） | 7 | 10 | 2026-08-21 | 0 支 |
+  - 插件主页写的"主源约 50 队 / 72 份"是 11-08 的数字；仓库 11-23 又合并了 "+10 codes"（commit
+    `Merge XJTU-WW 1.3.0 offline workshop bundle`），所以实测是 54/82。主页说明比仓库旧。
+  - 按角色组合去重：两边共有 50 支；我们主源独有 4 支（`Hiyuki_Suisui_Verina` 奉眠、
+    `Aemeath_Denia_Mornye` 绯华永眠、`Hiyuki_Sanhua_Verina` 我不是懒狗、`Buling_Hsin_Suoming` 奉眠）；
+    coco 在线 0 支独家，即它是我们的子集。
+  - 版本数：8 支我们这边更多，coco 只有 `Hsin_Lily_Suoming` 多一版。更新时间：50 支共有里 39 支同日、
+    9 支我们新、2 支 coco 新。
+  - 结论：论覆盖，我们现在这套最全；论活跃，coco 的仓库今天还在自动提交（乐山是两边最大作者，
+    39 / 40 份）。我们的主源是个人抢救镜像，停更就停在 54/82；要跟 coco 的新配队，用
+    工坊「导入队伍」吃 ZIP 即可，不要改插件的 `WORKSHOP_INDEX_URLS`（那是失败切换，不是合并）。
+
+2026-12-11 15:22 动作
+  - 从 v1.6 取出唯一一支我们两个在线库都没有的配队 `Changli__Hiyuki__Jinhsi`（楽山 1.3.2，7 个文件），
+    原样放进 `configs/custom_teams/`。用插件自己的 `list_custom_teams()` 验证：非提权下只能看到这 1 支
+    （另外 4 支被 ACL 挡住），提权运行时应为 5 支。
+  - 新增 `tools/修复配队权限.cmd`：管理员双击一次，对 `configs/custom_teams` 下每个队伍目录
+    `takeown /r` + `icacls /reset /t`，把那 4 个"只有管理员能读"的目录修回继承权限。
+    .cmd 用 GBK + CRLF 存盘（UTF-8 的批处理在 936 代码页下会被拆行，实测报"不是内部或外部命令"）。
+
 2026-12-11 12:45 并入完整性核查 + 历次改动自查（用户问"更新到底有没有作用"）
   一、官方包有没有完整并进来（逐文件 sha1 对比，不是看目录）
     · 官方 `ok-ww/` 下 7344 个文件：**7307 个与本机逐字节相同**，缺失 2，不同 35。
