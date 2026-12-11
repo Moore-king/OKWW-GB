@@ -115,6 +115,21 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-11 17:23 整包搬到 `D:\automated software\OKWW-GB`（用户自己的操作，不是脚本）
+  - 搬完 17:24 双击启动器：影子里的 5 个联接**自动改指**到新路径，程序正常起来 ——
+    这就是 v3.8.25.8 修的那条（以前这种情况会报 mklink 183 + exit code 1）。
+  - 新路径带一个空格（`automated software`）。实测预检 11 项照常（仅 elevated 红，未提权），
+    说明空格不影响：`_junction` 用参数列表调用，不经过手工拼命令行。
+    面向用户仍建议纯英文无空格路径，但不再是硬限制。
+  - 旧路径 `D:\OKWW-GB` 被用户删进回收站、随后环境在原路径建了个空目录；文件没丢。
+
+2026-12-11 17:36 核对了"影子消失"这件事（15:38 那两份）
+  - 解析回收站全部 $I 记录：只有 17:27:46 删 `D:\OKWW-GB`（0.0 MB，空壳）一条。
+    `Packages\c041fe3b` 与 `Cache\ba9ab1f4` **没有回收站记录** → 不是资源管理器删的，
+    是被"不进回收站"的方式直接清掉的（清理/卸载残留类工具的特征）。
+  - 时序：两个父目录 mtime 15:38:53 / 15:38:54；我删包本体是 16:29，且脚本第一步就报"不存在"。
+  - 结论：包是本项目按用户要求删的；两份影子在之前就被别的程序清掉，具体程序无法指认。
+
 2026-12-11 15:20 搞清楚 v1.6 的「队伍工坊」到底是什么（用户问：是不是把插件换成了 coco 的仓库）
   - v1.6 里**没有** Ryshcyn 的 ok_team_workshop 1.1.4。它的 `ok_import/ok_team_code/` 只有两个
     小文件：`manifest.json` + 68 字节的 `CharacterCodeTab.py`（一行 `from src.gui.CharacterCodeTab import ...`）。

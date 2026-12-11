@@ -1,6 +1,6 @@
 # OKWW-GB 提交记录
 
-仓库位置：`D:\OKWW-GB`（原名 `D:\MCWW`，2026-12-11 改名）；远程 `https://github.com/Moore-king/OKWW-GB`。
+仓库位置：`D:\automated software\OKWW-GB`（原名 `D:\MCWW` → `D:\OKWW-GB` → 2026-12-11 17:23 挪到现在的路径）；远程 `https://github.com/Moore-king/OKWW-GB`。
 `git log --oneline` 可以直接对照。
 
 口径说明：
