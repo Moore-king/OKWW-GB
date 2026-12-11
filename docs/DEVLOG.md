@@ -115,6 +115,43 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-11 12:22 v3.8.26.0：跟上官方 3.8.26（本项目第一次随官方发版）
+  - 流程：`tools\upgrade_from_zip.py "<官方 full 包>"` 先预览 → `--apply` 执行。
+    计划是「新增 2 / 变更 11 / 删除 299」。删除项逐条核对过：**299 个全是 __pycache__ 的 .pyc**
+    （脚本把本地编译缓存当成"新版没有的文件"），没有删掉任何源码。
+  - 官方这版真实改动（自己 diff 出来的，不是抄更新日志）：代码只有 3 个文件
+      * `ok/device/DeviceManager.py`：`end_child_session` 增加 `_child_session_started` 判定，
+        只注销本程序启动的 Windows 子会话，OK-Manager 共用的那份（以及里面的游戏）不再被带走
+      * `ok/ui/qt/child_session/child_session_tab.py`：启动子会话时补 `mark_child_session_started()`
+      * `ok/ui/qt/kit/tabs.py`：重写 `_TabText`，放不下就 elide + tooltip（左右各留位避免错位）
+    其余是六份 CHANGELOG、README、`readme/demo.webp`、`readme/demo_en.webp`。
+    "ok-script 升到 3.0.26" 只能采信官方日志：仓库里是 vendored 源码，没有版本号可本地核对。
+  - 隐蔽层**不需要适配**：注入点（`ok.util.win32_window` / 日志页 / update_check / OpenVINO 遥测 /
+    工坊护栏）都不在这三个文件里。预检 11 项与升级前逐项一致，工坊 compatibility 不变。
+  - 升级脚本重打了 `config.py`（version=v3.8.26.0、plugin=True、去 mirrorchyan_rid）与
+    `app.json`（v3.8.26.0 + MANUAL_UPDATE）；`stealth_launch.cmd` 由 prepare 重新生成。
+  - 验证：`run.ps1 -NoLaunch` 11 项（仅 elevated 红，未提权）；实启动窗口
+    `Recorder v3.8.26.0 China`；日志 `ok:runtime init v3.8.26.0`，无 ERROR/Traceback。
+
+2026-12-11 12:20 分析原作者 luisy686 的收尾版 OKWW-GB v1.6 —— 结论：不合并任何代码
+  - v1.6 = 官方 ok-ww **v3.8.20** + 同一份 stealthfw 2.0.0（文件时间 12-05/12-07，与我们两版前的
+    起点同源）+ 作者自己加的一堆东西：
+      * `ok_import/ok_auto_farm` 1.0.0（自动打本：TowerTask / MatrixTask / WastesTask）
+      * `ok_import/ok_run_record` 1.0.1（跑轴记录）、`ok_run_replay` 1.0.0（跑轴复盘）
+      * `ok_import/ok_team_code` 1.0.0 —— 注意这是**旧版**工坊，我们用的是 ok_team_workshop 1.1.4
+      * `src/endgame` 15 个、`src/recorder` 13 个、`ok/ui` 13 个（配套界面与回放）
+      * `assets/char_heads` 70 张角色头像、`configs/custom_teams` 224 个配队、
+        `configs/custom_team_variants` 54 个
+  - 价值判断（写下来避免以后重复分析）：
+      * 隐蔽层：**0**。同源，而且我们这边多出日志页修复、遥测关闭、更新检查关闭、工坊护栏、
+        安全删队伍，以及 v3.8.25.8 的断链修复。
+      * 游戏本体：**负**。3.8.20 落后我们 6 个版本，合进来等于回退。
+      * 新功能：作者在 release 里自己写"完全没有经过测试，有很多未修复的 bug"；这批功能正是
+        coco-ww 那条线在做的事，按项目划分不并入本包。
+      * 唯一有残余价值的是**数据**：70 张角色头像（给 coco 侧的组队/打本界面用）、
+        224 个社区配队（工坊可直接导入，但配队是会执行的 Python，必须逐个看过再用）。
+  - 因此：okww-gb 不引入 v1.6 的任何代码；需要配队时按"单个导入 + 先读代码"处理。
+
 2026-12-11 01:00 v3.8.25.8：修「整包搬家后启动器直接 exit code 1」
   现象：把 D:\MCWW 改名成 D:\OKWW-GB 之后双击启动器，黑窗口走到
         「检查影子运行时」就停：

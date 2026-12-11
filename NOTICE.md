@@ -7,7 +7,7 @@
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.25 |
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.26 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
 | 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
@@ -18,14 +18,14 @@
 本项目未对本包内 ok-ww 的游戏逻辑、识别模型、任务流程做任何改动；所有行为差异都来自
 运行时补丁，进程退出即失效。
 
-## 二、修改记录（相对官方 ok-ww v3.8.25）
+## 二、修改记录（相对官方 ok-ww v3.8.26）
 
 改动时间：2026-12-09 至 2026-12-10。
 
 1. `ok-ww/data/apps/ok-ww/working/config.py`
    - `'plugin': False` 改为 `True`（加载队伍工坊插件）
    - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
-   - `version` 改为 `v3.8.25.x`（当前值见 config.py）
+   - `version` 改为 `v3.8.26.x`（当前值见 config.py）
 2. `ok-ww/data/apps/ok-ww/app.json`
    - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
 3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）

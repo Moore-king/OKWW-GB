@@ -12,11 +12,39 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - 官方版本不变、本项目又改了东西（修 bug、调开关、改文档）→ 修订位 +1，变成 **v3.8.26.1**、`v3.8.26.2`……
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v3.8.25.8**（上游基线 ok-ww v3.8.25，2026-12-11）
+当前版本：**v3.8.26.0**（上游基线 ok-ww v3.8.26，2026-12-11）
 
 ---
 
 
+
+## v3.8.26.0 — 2026-12-11
+
+上游基线升级：ok-ww **v3.8.25 → v3.8.26**，修订位归零。这是本项目第一次跟着官方发版走。
+
+**官方这一版到底改了什么（逐文件核对过，不是照抄更新日志）**
+
+代码只有 3 个文件：
+
+| 文件 | 改动 | 影响谁 |
+|---|---|---|
+| `ok/device/DeviceManager.py` | 关闭时只注销**由 ok-ww 自己启动**的 Windows 子会话；别的程序（例如 OK-Manager）起的子会话、以及里面跑的游戏，不再被一起结束 | 用云游戏 / 子会话的人 |
+| `ok/ui/qt/child_session/child_session_tab.py` | 启动子会话时打一个"是我起的"标记，配合上一条 | 同上 |
+| `ok/ui/qt/kit/tabs.py` | 标签栏放不下时用省略号截断、鼠标悬停显示全名，不再把字硬切掉 | 界面观感（英文界面任务筛选标签） |
+
+其余变化都是文档与素材：六份 CHANGELOG、`README.md`（改推荐用 OK-Manager 管理）、新增 `readme/demo.webp` 与 `demo_en.webp` 两张演示图；官方称 `ok-script` 升到 3.0.26（仓库里是 vendored 源码，没有单独的版本号可以本地核对）。
+
+**对本项目的影响**
+
+- 隐蔽层的注入点一个都没挪：`ok.util.win32_window`、日志页、自动更新检查、OpenVINO 遥测、工坊护栏全部照旧，**stealthfw 一行未改**；
+- 队伍工坊 1.1.4 未动，日志里 `compatibility` 仍是 `vendored / attached / wrapped`；
+- `config.py` 重新打上 `plugin=True`、去掉 `mirrorchyan_rid`，`version` 归到 `v3.8.26.0`；`app.json` 保持 `MANUAL_UPDATE`；
+- 升级过程删掉的 299 个文件全是 `__pycache__/*.pyc`（本地编译缓存），没有一个是源码。
+
+**验证**
+
+11 项预检只 `elevated` 红（未提权时按设计如此）；实启动窗口标题 `Recorder v3.8.26.0 China`，
+日志 `ok:runtime init v3.8.26.0`，除历史遗留的三个 `custom_teams` 目录权限告警外无 ERROR/Traceback。
 
 ## v3.8.25.8 — 2026-12-11
 
