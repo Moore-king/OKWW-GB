@@ -31,7 +31,7 @@
 2. 解压到**纯英文路径**，例如 `D:\OKWW-GB`；不要放桌面、中文路径、OneDrive 同步目录；
 3. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”。
 
-首次启动约 10–20 秒：部署运行时处理 → 在 `%LOCALAPPDATA%` 建一个影子运行时 → 跑 11 项预检。
+首次启动约 10–20 秒：部署运行时处理 → 在 `%LOCALAPPDATA%` 建一个影子运行时 → 跑 12 项预检。
 预检全绿后主窗口出现即可使用；以后每次启动都双击同一个 cmd（约 5–8 秒）。
 
 > 仓库里**不含** 724 MB 的 Python 运行时，clone 下来不能直接运行。要跑请用 Release 包。
@@ -67,27 +67,13 @@
 
 > ⚠️ 不要用官方更新器更新，也不要在程序运行时覆盖：官方更新器会覆盖 `config.py`，`plugin=True` 等改动当场丢失，队伍工坊直接不加载；运行时覆盖会撞上被占用的文件。
 
-**维护者（本仓库）的升级流程**
-
-```bat
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip"        :: 先预览
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip" --apply :: 再执行
-python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
-python tools\sync_framework.py             :: 部署源同步（CI 会检查）
-python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
-git push && git push --tags
-python tools\publish_release.py --tag v3.8.26.0   :: 说明取 CHANGELOG 对应小节，自动传资产
-```
-
-升级后必须用管理员跑一次 `OKWW-GB 启动.cmd -NoLaunch` 复验 11 项预检，再发 Release。
-`publish_release.py` 可重复执行（已存在的资产会跳过）；凭据直接用你 `git push` 时的那份，
-也可以给 `GITHUB_TOKEN` 环境变量。
+> 维护者用的升级与发版流程不放在首页，见仓库内 `docs/MAINTENANCE.md`。
 
 ## 与官方 ok-ww 的差别
 
 | 项 | 官方 ok-ww | 本整合包 |
 |---|---|---|
-| 安装 | 安装器 / 自行配置 Python | 解压即用，自带运行时 |
+| 安装 | 官方提供 setup 安装器和绿色 zip，均自带运行时 | 同样是解压即用的绿色包，自带运行时 |
 | 队伍工坊 | 需另装插件 | 已内置并默认加载 |
 | 进程与窗口 | 原名 | 中性名（由 seed 生成，每台机器不同） |
 | 输入方式 | 前台 / 后台常规 API | 后台私有 syscall + 随机抖动 |
@@ -105,7 +91,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - 上游发新版（如 v3.8.26）→ 本项目同步，版本变 **v3.8.26.0**，修订位归零；
 - 上游不变、本项目修改 → 修订位递增：**v3.8.26.1**、`v3.8.26.2`……
 
-当前：**v3.8.26.0**（上游基线 ok-ww v3.8.26）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.26.1**（上游基线 ok-ww v3.8.26，本修订位修正文档）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 为什么不做自动更新
 

@@ -38,8 +38,10 @@
    - 日志页指向改名后的日志文件
    - 停用 OpenVINO 遥测上报
    - 禁止自动创建快捷方式
-6. `ok-ww/data/apps/ok-ww/working/stealthfw/watchdog.py`（新增）
-   - 运行时替换工坊的“删除队伍”与“任务中重载角色”两个函数，不修改插件文件
+6. `ok-ww/data/apps/ok-ww/working/stealthfw/watchdog.py`（现为工坊护栏）
+   - 运行时替换工坊的"删除队伍"与"任务中重载角色"两个函数，不修改插件文件
+   - 早年的卡死看门狗（IsHungAppWindow + faulthandler 抓栈）已在 v3.8.25.1 移除，
+     本文件现在只做上面两项工坊护栏，不再是"看门狗"
 7. `ok-ww/data/apps/ok-ww/working/stealth.json`
    - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
 8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`首次使用.txt`

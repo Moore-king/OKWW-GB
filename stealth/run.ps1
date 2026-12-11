@@ -175,9 +175,8 @@ if ($ready) {
 
 if ($SkipCheck) {
     Write-Step '预检已跳过（-SkipCheck）'
-} elseif (-not $ready) {
-    Write-Step '预检跳过（无影子运行时）'
 } else {
+    # $ready 为 false 时上面已 exit 4，走到这里必然有可用影子运行时
     Write-Step '检测面预检'
     $reportFile = Join-Path $env:TEMP ('~' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
     try {
