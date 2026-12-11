@@ -18,8 +18,9 @@
 ------
 
 1. 从 CHANGELOG.md 找 `## <tag>` 开头的那一节，作为 Release 说明；
-2. 该 tag 没有 Release 就创建，已有就更新说明（可重复执行）；
-3. 上传 zip 与 .sha256（同名资产已存在则跳过）。
+2. 末尾追加固定的「下载与使用 / 关于 .sha256」提示（RELEASE_TIPS，{tag} 自动替换）；
+3. 该 tag 没有 Release 就创建，已有就更新说明（可重复执行）；
+4. 上传 zip 与 .sha256（同名资产已存在则跳过）。
 """
 
 from __future__ import annotations
@@ -37,6 +38,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.github.com"
+
+# 每个 Release 正文末尾固定附上的使用提示；{tag} 会替换成本次版本号。
+RELEASE_TIPS = """---
+
+## 下载与使用
+
+1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`。
+2. 解压后**请先仔细阅读 `首次使用.txt`**，再按里面的步骤启动（首次运行会自动提权、部署隐蔽层并跑一遍预检）。
+3. 本包**没有自动更新**，出新版本需要手动下载替换。如果某个 release 只是文档修正或小修补（版本号最后一位变化，例如 `v3.8.26.1 → v3.8.26.2`），可以不用急着更新，继续用当前的即可。
+
+## 关于 `.sha256` 文件
+
+`OKWW-GB_{tag}_share.zip.sha256` 是**校验文件**，里面记录着压缩包的标准 SHA256 值，用来确认你下载的文件完整、没损坏、也没被掉包。核对方法：在压缩包所在文件夹打开 PowerShell，执行
+
+```
+certutil -hashfile OKWW-GB_{tag}_share.zip SHA256
+```
+
+把输出的那串值和 `.sha256` 文件里的内容对比，一致就说明下载没问题。"""
 
 
 def token() -> str:
@@ -87,7 +107,8 @@ def release_body(tag: str, slug: str = "") -> str:
         # Release 页面里的相对链接会 404，换成仓库里的绝对地址
         text = re.sub(r"\]\((?!https?://)([^)]+)\)",
                       lambda m: f"](https://github.com/{slug}/blob/{tag}/{m.group(1)})", text)
-    return text
+    # 固定附上下载/使用提示，版本号按本次 tag 填
+    return text + "\n\n" + RELEASE_TIPS.replace("{tag}", tag)
 
 
 class Client:
