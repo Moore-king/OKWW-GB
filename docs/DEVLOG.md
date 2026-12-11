@@ -115,6 +115,60 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
+2026-12-11 12:45 并入完整性核查 + 历次改动自查（用户问"更新到底有没有作用"）
+  一、官方包有没有完整并进来（逐文件 sha1 对比，不是看目录）
+    · 官方 `ok-ww/` 下 7344 个文件：**7307 个与本机逐字节相同**，缺失 2，不同 35。
+    · 缺失的 2 个是**故意不带**的：`ok-ww-updater.cmd`、`data/apps/ok-ww/pyappify-package.json`。
+      pyappify 的 `find_app_dir()` 认的就是后者，带上就等于激活整包更新链路，跑一次就把
+      `config.py` 的 `plugin=True` 冲掉（工坊直接不加载）。所以本包永远不带这两个，
+      并在 `tools/upgrade_from_zip.py` 里写成 `ROOT_SKIP` 常量 + 注释，不是"漏了"。
+    · 35 个"不同"里：
+        - `app.json`、`config.py`：我们故意改的（版本 v3.8.26.0、MANUAL_UPDATE、plugin=True）
+        - `ok-ww.cmd`：**这是真漏洞**，之前一直没被升级脚本覆盖，里面还写着
+          `PYAPPIFY_APP_VERSION=v3.8.23`。已用官方 3.8.26 原样覆盖，并把 `ROOT_SYNC` 写进脚本
+        - 31 个 `python/Scripts/*.exe` 与 `*.dist-info/RECORD`：体积完全相同，差异只在
+          末尾追加的 zip 负载的条目时间戳；把负载拆出来比 `__main__.py` 内容**完全一致**
+        - `pip/_vendor/distlib/t32.exe`、`w32.exe`：本机是 859648 字节、尾部 `INGXXPADDING`，
+          是原作者包用 pyappify 补过填充字节的旧件（官方是干净的 97792）。本包不用 distlib
+          装包，留着不影响；没去换，避免动运行时的二进制。
+    · 结论：**应用代码层面是完整并入的**（working/ 全量替换 + 逐文件校验），差的是包根两个
+      更新器文件（刻意不带）和一个启动脚本（已补）。
+
+  二、历次本项目改动，到底哪些有作用（自查，按证据分三档）
+    A. 有实证：
+       · 关自动更新检查 → configure 返回 `update_check: startup-check-off`，
+         日志 `translation installed for zh_CN`（此前会被 gettext 污染回落英文）
+       · 日志页指向真实日志 → configure 返回 `log_page: service-78aa.log`
+       · 关 OpenVINO 遥测 → install 报 `telemetry: ga4-off`；`logs/shutdown_thread_dumps.txt`
+         停在 12-10 17:15（补丁之前），之后再没新增
+       · 禁止自动建快捷方式 → 桌面只有一个用户自建的 `OKWW-GB 启动.cmd - 快捷方式.lnk`，
+         没有任何 `AppService*.lnk`
+       · DeleteDC 兜底（v3.8.25.6）→ 已挂在 `apply()` 的 `dc_cleanup` 步骤里
+       · 断链修复（v3.8.25.8）、3.8.26 并入 → 本轮实测通过
+    B. 代码在、但无法证明效果（别当成果吹）：
+       · `guard_workshop_reload`（任务中不替换角色）——要"任务运行中删/存队伍"才触发，没场景
+       · `safe_team_delete`（删队伍改成 os.replace 到 .trash）——本机没有可用队伍，没验过
+       · `capture_jitter` / `mutex_owner` / `overlay_class` / identity 各层——属"降特征"，
+         只能证明预检里那几项收敛，证明不了"防不防封"
+    C. 已撤回/证明无效（grep 确认无残留）：
+       · 工坊 >800 行跳过语法高亮、`slow_ui_log`、`ui_lag_ms`、`IsHungAppWindow` 卡死取证
+         （watchdog.py 只剩一行注释提到）、`hide_from_capture=false` 对照实验、
+         `tools/patch_workshop_mirror.py`
+
+  三、原作者 v1.6 的配队 vs 我们的工坊（用户最在意的一条）
+    · v1.6 有 32 个配队；本机 `configs/custom_teams` 只有 5 个目录，其中 4 个是
+      **ACL 拒绝访问的空壳**（就是日志里常年报警的那四个），1 个 `_probe2` 是测试残留
+      → 也就是说本机工坊**实际可用配队是 0**。
+    · v1.6 与我们同名的 4 个（Aemeath__Linnai__Mornye / Hiyuki__Lucilla__Suisui /
+      Hsin__ShoreKeeper__Suoming / Phoebe__Verina__Zani）在 v1.6 里都是有 7 个文件的完整队伍。
+    · v1.6 比我们多 28 个完整队伍 + 4 个空壳的内容；作者分布：楽山 25、cm&01… 1、
+      我不是懒狗 1（Hiyuki__Sanhua__Verina，v1.6 独有）、无作者字段 4。
+    · 和本机 `D:\coco-ww\configs\custom_teams`（31 个）比对：**同名 31 个、文件清单几乎一致**
+      （coco 多一个 `dryrun.py.tool`）；`.py` 去掉 CRLF/LF 差异后内容相同，
+      `team.json` 只差一个 `members` 字段。→ 这批配队两边同源，作者确实是从 coco-ww 那边搬的。
+    · 处置建议：这些是会执行的 Python，按"单个导入 + 先读代码"来处理；
+      4 个 ACL 空壳可以清掉后重导（需要管理员，可在启动器里做一次性修复）。
+
 2026-12-11 12:22 v3.8.26.0：跟上官方 3.8.26（本项目第一次随官方发版）
   - 流程：`tools\upgrade_from_zip.py "<官方 full 包>"` 先预览 → `--apply` 执行。
     计划是「新增 2 / 变更 11 / 删除 299」。删除项逐条核对过：**299 个全是 __pycache__ 的 .pyc**

@@ -41,6 +41,15 @@ PRESERVE = {
     "configs", "logs", "cache", "screenshots", "__pycache__",
 }
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
+ROOT_PREFIX = "ok-ww/"
+# 官方包根下的启动脚本也要跟着换。以前只换 working/，导致 ok-ww.cmd 一直停在
+# v3.8.23 的 PYAPPIFY_APP_VERSION（2026-12-11 逐文件核对时才发现）。
+ROOT_SYNC = ("ok-ww.cmd",)
+# 这两个官方有、本包刻意不带：
+#   pyappify-package.json 一放进去，pyappify 的整包更新链路就被激活
+#   （find_app_dir 认的就是这个文件），跑一次就把 config.py 的 plugin=True 冲掉；
+#   ok-ww-updater.cmd 正是这套更新的入口。本包是手动更新，所以两者都不带。
+ROOT_SKIP = ("ok-ww-updater.cmd", "pyappify-package.json")
 UI_CONFIG = {
     "language": "zh_CN",
     "theme": "auto",
@@ -134,6 +143,23 @@ def patch_app_json(path: Path) -> str:
     return document.get("current_version", "?")
 
 
+def sync_root_files(zf: zipfile.ZipFile, root: Path) -> list:
+    """把官方包根下的启动脚本换成新版（内容相同就跳过）。"""
+    done = []
+    for rel in ROOT_SYNC:
+        member = ROOT_PREFIX + rel
+        if member not in zf.namelist():
+            continue
+        data = zf.read(member)
+        target = root / rel
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        done.append(rel)
+    return done
+
+
 def copy_tree_safe(src: Path, dst: Path, skipped: list) -> None:
     """复制目录，遇到读不了的子项就跳过（工坊导入的队伍目录偶尔带拒绝访问 ACL）。"""
     dst.mkdir(parents=True, exist_ok=True)
@@ -217,6 +243,9 @@ def main() -> int:
             shutil.rmtree(temp, ignore_errors=True)
         if new_app_json:
             (app / "app.json").write_bytes(new_app_json)
+        synced = sync_root_files(zf, root)
+        print("包根同步：" + (", ".join(synced) if synced else "无需修改")
+              + "；刻意不带 " + " / ".join(ROOT_SKIP) + "（整包更新链路，本包手动更新）")
 
     version = patch_app_json(app / "app.json")
     notes = patch_config(working / "config.py", version)

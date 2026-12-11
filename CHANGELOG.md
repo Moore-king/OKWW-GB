@@ -41,6 +41,18 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 - `config.py` 重新打上 `plugin=True`、去掉 `mirrorchyan_rid`，`version` 归到 `v3.8.26.0`；`app.json` 保持 `MANUAL_UPDATE`；
 - 升级过程删掉的 299 个文件全是 `__pycache__/*.pyc`（本地编译缓存），没有一个是源码。
 
+**并入完整性（逐文件 sha1 核对官方包，不是看目录）**
+
+官方 `ok-ww/` 下 7344 个文件：7307 个与本机逐字节相同。差的两类都在下面写清楚了：
+
+- `ok-ww.cmd` 以前一直没被升级脚本覆盖，里面还写着 `PYAPPIFY_APP_VERSION=v3.8.23`。
+  这次用官方原样覆盖，并把"包根启动脚本"加进升级脚本的同步清单；
+- `ok-ww-updater.cmd` 与 `data/apps/ok-ww/pyappify-package.json` **刻意不带**：
+  pyappify 认的就是后者，带上等于激活整包更新，跑一次就把 `config.py` 的 `plugin=True` 冲掉。
+  现在这两个名字以 `ROOT_SKIP` 常量的形式写在升级脚本里，不再靠"漏"来实现；
+- 另有 31 个 `python/Scripts/*.exe` 与 `*.dist-info/RECORD` 体积相同、字节不同：
+  差异只在追加 zip 负载的条目时间戳，拆出来比 `__main__.py` 内容完全一致。
+
 **验证**
 
 11 项预检只 `elevated` 红（未提权时按设计如此）；实启动窗口标题 `Recorder v3.8.26.0 China`，
