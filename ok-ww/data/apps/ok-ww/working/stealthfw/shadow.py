@@ -528,13 +528,20 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
             if not _looks_like_shadow(path):
                 continue
             target = _app_target(path)
-            orphan = bool(target) and not os.path.isdir(target)
-            duplicate = bool(current and target) and \
-                os.path.normcase(os.path.realpath(target)) == current
-            if not (orphan or duplicate):
-                continue
-            if not force and not _belongs_to_us(path, target, current_app):
-                continue
+            owned = _belongs_to_us(path, target, current_app)
+            if target is None:
+                # 复制型/老格式影子读不出目标。能确认是本项目、又不是当前影子时也删：
+                # 正在运行的会因 exe 被占用而失败退出；旧包下次启动会重建。
+                if not owned:
+                    continue
+            else:
+                orphan = not os.path.isdir(target)
+                duplicate = bool(current) and \
+                    os.path.normcase(os.path.realpath(target)) == current
+                if not (orphan or duplicate):
+                    continue
+                if not force and not owned:
+                    continue
             if dry_run:
                 removed.append(path)
                 continue
