@@ -393,14 +393,20 @@ def install_window_sweep() -> str:
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
 def patch_update_check() -> str:
-    """把主窗口启动时的自动更新检查变成空操作。
+    """彻底关掉「应用更新」：启动不查、关于页也不再出现更新卡片。
 
     本包是手动更新（app.json ``MANUAL_UPDATE`` + ``PYAPPIFY_UPGRADEABLE=0``），
-    影子运行时的 ``app`` 是 junction 不是 git checkout，自动检查只会：
-    1) 在 About 页弹一条 ``StandaloneUpdateError``；
-    2) 在界面语言还没落到 zh_CN 前先调一次 ``tr()``，把 gettext 的
-       ``po_translation`` 永久置成 ``Failed``，整个 UI 退回英文。
-    只关“自动”这一路，About 里手动点「检查更新」仍然可用（它会如实报错）。
+    上游/在线更新会把 ``config.py`` 的本地改动冲掉、工坊直接不加载，所以三处一起断：
+
+    1. ``MainWindow._startup_update_check`` 置空（启动不查）；
+    2. ``UpdateCard.check_for_updates`` 置空（任何路径的检查都不联网）；
+    3. ``pyappify.get_version_list`` 设为 ``None``（AboutTab 判断不可调用，
+       直接不建「应用更新」整块卡片）。
+
+    以前只断第 1 处、保留手动入口，理由是"在 zip 安装的机器上它会如实报错"；
+    但只要有人从 git 仓库运行（包括本机源码目录），手动检查就会真的联网拉版本
+    列表、甚至能点"更新"把运行中的工作树切到别的 tag——对开发者是破坏性的。
+    统一关死，更新方式只有手动下载整包。全部是运行时替换，退出即失效。
     """
     if not enabled("artifacts.disable_update", True):
         return "off"
@@ -410,18 +416,42 @@ def patch_update_check() -> str:
         return f"missing({type(error).__name__})"
 
     current = getattr(MainWindow, "_startup_update_check", None)
-    if current is None:
-        return "missing"
-    if getattr(current, "_sfw", False):
-        return "already"
+    if current is not None and not getattr(current, "_sfw", False):
+        def _startup_update_check(self):
+            logger.info("startup update check skipped: this build is updated by hand")
 
-    def _startup_update_check(self):
-        logger.info("startup update check skipped: this build is updated by hand")
+        _startup_update_check._sfw = True
+        _startup_update_check._sfw_original = current
+        MainWindow._startup_update_check = _startup_update_check
 
-    _startup_update_check._sfw = True
-    _startup_update_check._sfw_original = current
-    MainWindow._startup_update_check = _startup_update_check
-    return "startup-check-off"
+    # 卡片层兜底：任何路径调 check_for_updates 都不发请求。
+    try:
+        from ok.ui.qt.about.UpdateCard import UpdateCard  # noqa: PLC0415
+
+        card_current = getattr(UpdateCard, "check_for_updates", None)
+        if card_current is not None and not getattr(card_current, "_sfw", False):
+            def _no_check(self, *args, **kwargs):
+                logger.info("update check disabled (manual downloads only)")
+                return None
+
+            _no_check._sfw = True
+            _no_check._sfw_original = card_current
+            UpdateCard.check_for_updates = _no_check
+    except Exception:  # noqa: BLE001 - 不同版本 UI 结构可能不同，缺了就跳过
+        logger.debug("update card not patchable", exc_info=True)
+
+    # 让 AboutTab 认为在线版本接口不存在，从而不创建「应用更新」整块。
+    try:
+        import pyappify  # noqa: PLC0415
+
+        original = getattr(pyappify, "get_version_list", None)
+        if callable(original):
+            pyappify._sfw_get_version_list_original = original
+            pyappify.get_version_list = None
+    except Exception:  # noqa: BLE001
+        logger.debug("pyappify not patchable", exc_info=True)
+
+    return "disabled(ui+startup)" if current is not None else "ui-only"
 
 
 # --------------------------------------------------------------------------
