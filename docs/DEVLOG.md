@@ -4,6 +4,10 @@
     （boot/entry/session/launch/startup/host.py），coco 的影子更是从来没有 app.json，
     于是**任何 seed 下都认不出影子，删 0 个**。用已发布的 HEAD 代码跑合成影子实测确认。
     现在改成与 seed 无关的结构判断（`python312.dll` + `app` 入口 + owner.txt/app.json/顶层 .py）。
+  - 补上最后一个真实漏洞：最早期影子没有 owner.txt、coco 影子从来没有 app.json，安装目录一改名
+    上面所有线索全断。新增 `_has_shadow_signature()`（解释器核心 + app 入口 + 宿主 exe +
+    六选一加载器 .py），仅当 target 指向的安装已不存在（孤儿）时兜底认领；有明确外部版本号的一律
+    保留，绝不误删另一项目正在用的影子。三处副本（working / 部署源 / coco）同改。
   - 归属判定补 `LEGACY_PATH_HINTS`（okww / ok-ww / mcww），老包改名也认得出来；
     新增 `_is_in_use()`：正在运行的影子跳过并如实报在 `cleanup_skipped_running`。
   - 版本号规则：上游 v3.8.28 → `.00`，本项目改动递增 `.01`…`.99`；避免字符串排序 `.9` > `.10`。
