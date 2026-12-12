@@ -57,7 +57,8 @@ def cmd_repair(argv: list[str]) -> int:
         return 2
     ready = shadow.is_ready(root)
     layout = shadow.paths(root)
-    orphans = shadow.cleanup_orphans(layout["root"], current_app=root)
+    # 每次启动都清掉“除当前外、本项目”的旧影子，旧包还在也清；旧包下次启动会重建。
+    orphans = shadow.cleanup_others(layout["root"])
     print(json.dumps({"report": report, "ready": ready, "orphans_removed": orphans,
                       **layout}, indent=2, ensure_ascii=False))
     return 0 if ready else 1
