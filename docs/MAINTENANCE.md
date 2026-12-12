@@ -6,13 +6,13 @@
 ## 从官方整包升级
 
 ```bat
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip"        :: 先预览
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.26.zip" --apply :: 再执行
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip"        :: 先预览
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip" --apply :: 再执行
 python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
 python tools\sync_framework.py             :: 部署源同步（CI 会检查）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
 git push && git push --tags
-python tools\publish_release.py --tag v3.8.26.1   :: 说明取 CHANGELOG 对应小节，自动传资产
+python tools\publish_release.py --tag v3.8.28.0   :: 说明取 CHANGELOG 对应小节，自动传资产
 ```
 
 ## 发版前必须复验

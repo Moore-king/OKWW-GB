@@ -15,9 +15,9 @@
   · NOTICE.md         组件来源、许可证、修改记录、源码提供方式
   · 本文件            逐次升级的技术记录、各开关含义、踩过的坑
 
-本体版本：ok-ww 本体 v3.8.26（2026-12-11 由 v3.8.25.8 合入官方 release），
+本体版本：ok-ww 本体 v3.8.28（2026-12-12 由 v3.8.26.2 合入官方 release），
 stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
-当前集成版本：v3.8.26.2
+当前集成版本：v3.8.28.0
 
 双击：OKWW-GB 启动.cmd
   ├─ 自动提权（ok-ww 注入输入必须是管理员）
@@ -224,6 +224,19 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
       `team.json` 只差一个 `members` 字段。→ 这批配队两边同源，作者确实是从 coco-ww 那边搬的。
     · 处置建议：这些是会执行的 Python，按"单个导入 + 先读代码"来处理；
       4 个 ACL 空壳可以清掉后重导（需要管理员，可在启动器里做一次性修复）。
+
+2026-12-12 v3.8.28.0：跟上官方 3.8.28
+  - 用 tools/upgrade_from_zip.py 合入官方包：新增 4 / 变更 42 / 清理 302 个 __pycache__。
+  - 官方新增「4.0 前瞻兑换码」任务（12-14 到期）、ok-script 3.0.27b1、云游戏改 CDP 直控
+    Chrome/Edge、精简 OpenCV/OpenVINO。
+  - 踩坑 1：官方包不带 tests，升级脚本按“非官方文件”删除，实际本来就没有 tests；OKWW 的
+    CI 也不跑单元测试，只做编译/双份一致/版本/卫生四项检查。
+  - 踩坑 2：新任务浏览器控制懒加载 websockets，旧运行时没有。python312.dll 与官方一致，
+    因此只从官方包补入 websockets 17.4，不整目录替换 python。
+  - 踩坑 3：官方包根新增 ok-ww-updater.cmd / pyappify-package.json，必须继续排除，
+    否则 pyappify 整包更新会覆盖 config.py 的 plugin=True。
+  - 验证：CI 四项通过；隐蔽层自检 11/12（elevated 未提权）；实启动标题
+    Recorder v3.8.28.0 China、日志 runtime init v3.8.28.0、关闭正常、无更新检查记录。
 
 2026-12-11 12:22 v3.8.26.0：跟上官方 3.8.26（本项目第一次随官方发版）
   - 流程：`tools\upgrade_from_zip.py "<官方 full 包>"` 先预览 → `--apply` 执行。

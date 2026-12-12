@@ -21,6 +21,20 @@
 | 8 | `329d45c` | 12-10 18:24 | 新增 `.gitattributes` 并 `git add --renormalize`：py/md/json 用 LF，cmd/bat/ps1 用 CRLF，二进制不做转换 | 之前几次提交的 diff 被行尾变化淹没（如 `__init__.py` 显示改了 684 行，实际只改十几行） |
 | 9 | `a05312d` | 12-10 18:30 | 版本体系：`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一为 `v3.8.25.0`；升级工具改为“官方版本 + `.0`”；新增 `CHANGELOG.md`、`docs/`；重写 `首次使用.txt` | 项目要有自己的版本线，修订位跟随本项目改动 |
 
+## v3.8.28.0（2026-12-12）：跟随官方 3.8.28
+
+| 改了什么 | 为什么 |
+|---|---|
+| 官方应用文件整体替换：新增 4 / 变更 42 / 清理 302 个 `__pycache__` | 官方新增兑换码任务、ok-script 3.0.27b1、云游戏 CDP、精简 OpenCV/OpenVINO |
+| `config.py` 重打：`version=v3.8.28.0`、`plugin=True`、去 `mirrorchyan_rid` | 与历次升级一致，官方更新器会覆盖这些 |
+| `app.json` → `v3.8.28.0` + `MANUAL_UPDATE`；`ok-ww.cmd` 同步官方新版 | 版本号一致；启动脚本里的版本号要跟着走 |
+| 官方包根新增 `ok-ww-updater.cmd` / `pyappify-package.json`，继续排除 | 会激活整包自动更新，覆盖 `config.py` 的本地改动 |
+| python 运行时只补 `websockets 17.4`，其余不动 | 新任务浏览器控制懒加载 websockets；`python312.dll` 与官方一致 |
+| 隐蔽层双份一致；`stealth.json`、工坊、`configs`、`ok_import` 未动 | 升级只换官方应用代码，本地层保持原样 |
+
+验证：CI 四项通过；自检 11/12（`elevated` 未提权为红）；实启动 `Recorder v3.8.28.0 China`、
+日志 `runtime init v3.8.28.0`、关闭正常、无更新检查记录。
+
 ## 以后每次升级会看到什么
 
 `python tools\upgrade_from_zip.py "<官方包>" --apply` 会：

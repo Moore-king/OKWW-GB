@@ -7,7 +7,7 @@
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.26 |
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.28 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
 | 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
@@ -18,14 +18,17 @@
 本项目未对本包内 ok-ww 的游戏逻辑、识别模型、任务流程做任何改动；所有行为差异都来自
 运行时补丁，进程退出即失效。
 
-## 二、修改记录（相对官方 ok-ww v3.8.26）
+## 二、修改记录（相对官方 ok-ww v3.8.28）
 
-改动时间：2026-12-09 至 2026-12-10。
+改动时间：2026-12-09 至 2026-12-12。
 
+0. 应用代码同步到官方 v3.8.28：新增 4 个文件、变更 42 个文件（含 ok-script 3.0.27b1、
+   「4.0 前瞻兑换码」任务、云游戏 DevTools 控制）。官方新增的 `ok-ww-updater.cmd`、
+   `pyappify-package.json` **不带入**，避免激活整包自动更新。
 1. `ok-ww/data/apps/ok-ww/working/config.py`
    - `'plugin': False` 改为 `True`（加载队伍工坊插件）
    - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
-   - `version` 改为 `v3.8.26.x`（当前值见 config.py）
+   - `version` 改为 `v3.8.28.x`（当前值见 config.py）
 2. `ok-ww/data/apps/ok-ww/app.json`
    - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
 3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）
@@ -46,12 +49,15 @@
    - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
 8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`首次使用.txt`
    等文档；开发记录自 v3.8.25.8 起放在 `docs/DEVLOG.md`（原名 `README.txt`，不随包分发）
+9. `python/Lib/site-packages/websockets`（新增 17.4）
+   - 从官方 v3.8.28 包补入，云游戏 DevTools 任务需要；`python312.dll` 与官方一致，
+     python 目录其余部分未动
 
 stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，
 本项目只在其上新增补丁文件与开关。
 
-除上述文件外，`ok-ww/data/apps/ok-ww/working/` 下的文件均为官方原件。2026-12-09 曾对
-v3.8.23 做逐字节校验：788 个文件中 787 个完全一致，唯一差异为 `config.py`。
+应用文件由官方 v3.8.28 包整体替换；除 `config.py` 的本地开关与版本号、`app.json` 的更新
+方式、`stealth*` 相关文件与本文档外，其余均为官方原件。
 
 ## 三、对应源码
 
