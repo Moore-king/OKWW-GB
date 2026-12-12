@@ -68,7 +68,7 @@ def read_tokens() -> dict[str, str]:
 def request(method: str, url: str, *, token: str = "", headers: dict | None = None,
             payload: dict | None = None, data: bytes | None = None,
             content_type: str = "application/json") -> tuple[int, bytes]:
-    head = {"User-Agent": "OKWW-GB-mirror-sync", "Accept": "application/json"}
+    head = {"User-Agent": "OKWW-GB-mirror-sync", "Accept": "application/vnd.cnb.api+json"}
     if token:
         head["Authorization"] = f"Bearer {token}"
     if headers:
@@ -76,7 +76,8 @@ def request(method: str, url: str, *, token: str = "", headers: dict | None = No
     body = data
     if payload is not None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    if body is not None:
+    # OBS 等对象存储会用回调头里的 Content-Type 参与签名，不能被默认值覆盖
+    if body is not None and "Content-Type" not in head:
         head["Content-Type"] = content_type
     req = urllib.request.Request(url, data=body, headers=head, method=method)
     try:
@@ -114,14 +115,13 @@ def cnb_release(token: str, tag: str) -> dict | None:
 def cnb_upload_asset(token: str, release_id: str, path: Path) -> bool:
     status, body = request(
         "POST", f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-url", token=token,
-        payload={"asset_name": path.name, "overwrite": True, "size": path.stat().st_size, "ttl": 3600})
-    if status != 200:
+        payload={"asset_name": path.name, "overwrite": True, "size": path.stat().st_size, "ttl": 180})
+    if status not in (200, 201):  # CNB 成功创建上传会话时返回 201
         print(f"  [FAIL] CNB 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
         return False
     info = json.loads(body)
     upload_url = info.get("upload_url") or info.get("url")
-    upload_token_value = info.get("upload_token") or ""
-    asset_path = info.get("asset_path") or path.name
+    verify_url = info.get("verify_url") or ""
     headers = {"Content-Type": mimetypes.guess_type(path.name)[0] or "application/octet-stream"}
     if info.get("headers"):
         headers.update(info["headers"])
@@ -129,10 +129,11 @@ def cnb_upload_asset(token: str, release_id: str, path: Path) -> bool:
     if status not in (200, 201):
         print(f"  [FAIL] CNB PUT {path.name}: HTTP {status}")
         return False
-    if upload_token_value:
-        sep = "&" if "?" in f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-confirmation/{upload_token_value}/{asset_path}" else "?"
-        request("POST", f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-confirmation/"
-                        f"{upload_token_value}/{asset_path}{sep}ttl=3600", token=token)
+    if verify_url:
+        s3, b3 = request("POST", verify_url, token=token)  # CNB 确认必须 POST，GET 404
+        if s3 not in (200, 201):
+            print(f"  [FAIL] CNB 确认 {path.name}: HTTP {s3} {b3[:150]!r}")
+            return False
     return True
 
 
@@ -140,8 +141,11 @@ def cnb_ensure_stable(token: str) -> str | None:
     release = cnb_release(token, STABLE_TAG)
     if release:
         return str(release["id"])
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                          cwd=str(ROOT)).stdout.strip()
     status, body = request("POST", f"{CNB_API}/{CNB_REPO}/-/releases", token=token,
-                           payload={"tag_name": STABLE_TAG, "name": STABLE_TAG, "body": STABLE_BODY})
+                           payload={"tag_name": STABLE_TAG, "name": STABLE_TAG,
+                                    "body": STABLE_BODY, "target_commitish": head})
     if status not in (200, 201):
         print(f"  [FAIL] CNB 创建 stable Release: HTTP {status} {body[:200]!r}")
         return None
@@ -158,21 +162,39 @@ def atomgit_release(token: str, tag: str) -> dict | None:
     return json.loads(body) if status == 200 else None
 
 
-def atomgit_upload_asset(token: str, tag: str, path: Path) -> bool:
+def _atomgit_assets(token: str, tag: str) -> dict[str, int]:
     repo = GITHUB_REPO.split("/")[-1]
-    status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases/{tag}/upload_url"
-                                  f"?access_token={token}&file_name={path.name}")
+    status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases/tags/{tag}"
+                                  f"?access_token={token}")
     if status != 200:
-        print(f"  [FAIL] AtomGit 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
-        return False
-    info = json.loads(body)
-    headers = info.get("headers") or {}
-    url = info.get("url")
-    status, resp = request("PUT", url, headers=headers, data=path.read_bytes())
-    if status not in (200, 201):
-        print(f"  [FAIL] AtomGit PUT {path.name}: HTTP {status} {resp[:150]!r}")
-        return False
-    return True
+        return {}
+    return {a.get("name", ""): int(a.get("size") or 0)
+            for a in json.loads(body).get("assets", []) if isinstance(a, dict)}
+
+
+def atomgit_upload_asset(token: str, tag: str, path: Path, retries: int = 3) -> bool:
+    repo = GITHUB_REPO.split("/")[-1]
+    # 幂等：同名且同大小的附件已在 → 跳过（AtomGit 对"覆盖已有附件"的 PUT 回调
+    # 会返回 203，传是传上去了但状态码不可靠，不如直接不复传）
+    assets = _atomgit_assets(token, tag)
+    if assets.get(path.name) == path.stat().st_size:
+        return True
+    for attempt in range(1, retries + 1):
+        status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases/{tag}/upload_url"
+                                      f"?access_token={token}&file_name={path.name}")
+        if status != 200:
+            print(f"  [FAIL] AtomGit 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
+            return False
+        info = json.loads(body)
+        headers = info.get("headers") or {}
+        url = info.get("url")
+        status, resp = request("PUT", url, headers=headers, data=path.read_bytes())
+        # 203 = OBS 已收到、平台回调确认失败：以资产列表实查为准
+        if status in (200, 201, 203):
+            if _atomgit_assets(token, tag).get(path.name) == path.stat().st_size:
+                return True
+        print(f"  [重试 {attempt}/{retries}] AtomGit PUT {path.name}: HTTP {status} {resp[:120]!r}")
+    return False
 
 
 def atomgit_ensure_stable(token: str) -> bool:
