@@ -39,6 +39,8 @@ PRESERVE = {
     "stealthfw", "stealth_main.py", "stealth.json", "stealth_shadow.txt",
     "stealth_launch.cmd", "ok_import", "ok_tasks", "ok_templates",
     "configs", "logs", "cache", "screenshots", "__pycache__",
+    # 测试若以后加回仓库，升级时不能被“官方没有就删”清掉
+    "tests",
 }
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
 ROOT_PREFIX = "ok-ww/"
@@ -182,6 +184,8 @@ def main() -> int:
     parser.add_argument("--apply", action="store_true", help="真正执行；不带就是预览")
     parser.add_argument("--no-backup", action="store_true")
     parser.add_argument("--no-git", action="store_true", help="升级后不自动提交")
+    parser.add_argument("--allow-delete", action="store_true",
+                        help="允许删除官方包里没有的非缓存文件（默认拦截）")
     args = parser.parse_args()
 
     root = find_root()
@@ -229,6 +233,19 @@ def main() -> int:
             fresh = temp / "ok-ww" / "data" / "apps" / "ok-ww"
             if (fresh / "app.json").is_file():
                 new_app_json = (fresh / "app.json").read_bytes()
+            fresh_working = fresh / "working"
+            extras = [
+                entry.name for entry in working.iterdir()
+                if entry.name not in PRESERVE
+                and entry.name != "__pycache__"
+                and not (fresh_working / entry.name).exists()
+            ]
+            if extras and not args.allow_delete:
+                print("以下文件/目录官方包里没有，默认不删除（避免误删本地文件）：")
+                for name in extras:
+                    print("  -", name)
+                print("确认要删请重跑并加 --allow-delete。")
+                raise SystemExit(2)
             for entry in list(working.iterdir()):
                 if entry.name in PRESERVE:
                     continue

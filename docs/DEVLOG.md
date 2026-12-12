@@ -237,6 +237,9 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     否则 pyappify 整包更新会覆盖 config.py 的 plugin=True。
   - 验证：CI 四项通过；隐蔽层自检 11/12（elevated 未提权）；实启动标题
     Recorder v3.8.28.0 China、日志 runtime init v3.8.28.0、关闭正常、无更新检查记录。
+  - 事后加固：新增 tools/check_runtime_deps.py（打包前查 websockets，缺库直接中止）；
+    upgrade_from_zip 默认拦截“官方没有的非缓存文件”删除（--allow-delete 才放行），
+    PRESERVE 增加 tests。
 
 2026-12-11 12:22 v3.8.26.0：跟上官方 3.8.26（本项目第一次随官方发版）
   - 流程：`tools\upgrade_from_zip.py "<官方 full 包>"` 先预览 → `--apply` 执行。

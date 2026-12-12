@@ -87,6 +87,12 @@ def main() -> int:
     if not (WORK / "stealthfw").is_dir():
         raise SystemExit("这不是 OKWW-GB 根目录")
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_runtime_deps import main as check_runtime_deps
+
+    if check_runtime_deps() != 0:
+        raise SystemExit("运行时依赖不全，已中止打包（见上方 [FAIL]）")
+
     version = json.loads((APP / "app.json").read_text(encoding="utf-8-sig")).get("current_version", "?")
     out = Path(args.out) if args.out else ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
