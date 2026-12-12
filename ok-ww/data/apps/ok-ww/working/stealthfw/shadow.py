@@ -255,6 +255,11 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     if not os.path.isdir(runtime):
         raise OSError(f"runtime directory not found: {runtime}")
     os.makedirs(layout["root"], exist_ok=True)
+    try:
+        with open(os.path.join(layout["root"], _OWNER_FILE), "w", encoding="utf-8") as handle:
+            handle.write(SHADOW_OWNER + "\n")
+    except OSError as error:
+        logger.debug("cannot write shadow owner: %s", error)
 
     report = {}
     # pythonw.exe keeps the app console-less, exactly like the shipped launcher.
@@ -408,60 +413,91 @@ def is_ready(app_dir: str | None = None) -> bool:
 
 _ORPHAN_MARKERS = ("startup.py", "app.json", "python312.dll")
 _LINK_DIRS = ("app", "Lib", "DLLs", "Scripts", "tcl")
+_OWNER_FILE = "owner.txt"
+SHADOW_OWNER = "OKWW-GB"
 
 
 def _looks_like_shadow(path: str) -> bool:
-    """结构上像不像我们建的影子：宿主脚本 + 应用联接 + 运行时文件。"""
+    """结构上像不像影子：宿主脚本 + 应用联接 + 运行时文件。"""
     return all(os.path.exists(os.path.join(path, name)) for name in _ORPHAN_MARKERS)
 
 
-def _app_target_missing(path: str) -> bool:
-    """影子的 app 是否指向一个已经不存在 / 断掉的安装。"""
+def _app_target(path: str) -> str | None:
+    """影子 app 联接指向的安装路径；断链也能读出来，不是联接则返回 None。"""
     app = os.path.join(path, "app")
     if not os.path.lexists(app):
-        return False
+        return None
     if _is_reparse(app) or os.path.islink(app):
-        return not os.path.isdir(os.path.realpath(app))
+        return os.path.realpath(app)
     try:
         with open(os.path.join(app, _COPY_MARK), "r", encoding="utf-8") as handle:
-            target = handle.read().strip()
-        return not os.path.isdir(target)
+            return handle.read().strip()
     except OSError:
-        return False
+        return None
+
+
+def _owner(path: str) -> str:
+    """影子建的时候写入的项目标识；老影子没有这个文件。"""
+    try:
+        with open(os.path.join(path, _OWNER_FILE), "r", encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+
+
+def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bool:
+    """避免跨项目误删：优先看 owner；老影子按指向路径里的项目名判断。"""
+    owner = _owner(path)
+    if owner:
+        return owner == SHADOW_OWNER
+    if current_app and target:
+        if os.path.normcase(os.path.realpath(target)) == os.path.normcase(os.path.realpath(current_app)):
+            return True
+    return SHADOW_OWNER.lower() in (target or "").lower()
 
 
 def _remove_shadow(path: str) -> bool:
-    """只删影子目录本身，不跟随 junction（rmdir 删链接，不删目标）。"""
+    """只删影子目录本身，不跟随 junction（rmdir 删链接，不删目标）。
+
+    先删文件再摘联接：如果宿主 exe 还在运行，第一步就会失败并原样退出，
+    不会出现“门摘了、房间还在跑”的半残状态。
+    """
     try:
-        for name in _LINK_DIRS:
-            entry = os.path.join(path, name)
-            if not os.path.lexists(entry):
-                continue
-            if _is_reparse(entry) or os.path.islink(entry):
-                os.rmdir(entry)
-            else:
-                shutil.rmtree(entry)  # mklink 不可用时的复制副本，删了无影响
         for entry in os.scandir(path):
             if entry.is_file(follow_symlinks=False):
                 os.unlink(entry.path)
+        for name in _LINK_DIRS:
+            entry = os.path.join(path, name)
+            if os.path.lexists(entry):
+                _drop_entry(entry)
+        for entry in os.scandir(path):
+            if entry.is_dir(follow_symlinks=False):
+                _drop_entry(entry.path)
         os.rmdir(path)
         return True
     except OSError as error:
-        logger.debug("cannot remove orphan shadow %s: %s", path, error)
+        logger.debug("cannot remove shadow %s: %s", path, error)
         return False
 
 
-def cleanup_orphans(current_root: str | None = None, parents=None, dry_run: bool = False) -> list[str]:
-    """清理“指向的安装已经不在了”的旧影子。
+def cleanup_orphans(current_root: str | None = None, current_app: str | None = None,
+                    parents=None, dry_run: bool = False) -> list[str]:
+    """清理两类旧影子，且只动确定属于本项目的。
 
-    只动确定不可用的：结构完整（startup.py/app.json/python312.dll），且 app 联接的目标
-    目录不存在。指向仍在的安装一律跳过——两个版本可能同时在用，不能抢链接。
+    1. 孤儿：app 联接指向的安装已不存在；
+    2. 同名安装的旧替身：app 指向当前安装，但不是当前 seed 那个（覆盖安装后常见）。
+
+    指向其他仍在安装的影子一律跳过；owner.txt 不是本项目的跳过，避免 OKWW-GB 与
+    coco-ww-GB 共存时互删。
     """
     from stealthfw import naming
 
     keep = ""
     if current_root:
         keep = os.path.normcase(os.path.realpath(current_root))
+    current = ""
+    if current_app:
+        current = os.path.normcase(os.path.realpath(current_app))
     removed: list[str] = []
     for parent in (parents or naming.shadow_parents()):
         if not os.path.isdir(parent):
@@ -472,7 +508,15 @@ def cleanup_orphans(current_root: str | None = None, parents=None, dry_run: bool
             path = entry.path
             if keep and os.path.normcase(os.path.realpath(path)) == keep:
                 continue
-            if not _looks_like_shadow(path) or not _app_target_missing(path):
+            if not _looks_like_shadow(path):
+                continue
+            target = _app_target(path)
+            orphan = bool(target) and not os.path.isdir(target)
+            duplicate = bool(current and target) and \
+                os.path.normcase(os.path.realpath(target)) == current
+            if not (orphan or duplicate):
+                continue
+            if not _belongs_to_us(path, target, current_app):
                 continue
             if dry_run:
                 removed.append(path)

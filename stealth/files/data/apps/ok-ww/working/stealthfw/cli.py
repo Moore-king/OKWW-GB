@@ -57,7 +57,7 @@ def cmd_repair(argv: list[str]) -> int:
         return 2
     ready = shadow.is_ready(root)
     layout = shadow.paths(root)
-    orphans = shadow.cleanup_orphans(layout["root"])
+    orphans = shadow.cleanup_orphans(layout["root"], current_app=root)
     print(json.dumps({"report": report, "ready": ready, "orphans_removed": orphans,
                       **layout}, indent=2, ensure_ascii=False))
     return 0 if ready else 1
@@ -72,7 +72,7 @@ def cmd_cleanup(argv: list[str]) -> int:
     naming.install(settings.get("seed"))
     layout = shadow.paths(root)
     dry_run = "--dry-run" in argv
-    removed = shadow.cleanup_orphans(layout["root"], dry_run=dry_run)
+    removed = shadow.cleanup_orphans(layout["root"], current_app=root, dry_run=dry_run)
     print(json.dumps({"dry_run": dry_run, "removed": removed}, indent=2, ensure_ascii=False))
     return 0
 
