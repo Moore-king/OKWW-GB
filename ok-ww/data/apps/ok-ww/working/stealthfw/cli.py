@@ -70,7 +70,12 @@ def cmd_repair(argv: list[str]) -> int:
 
 
 def cmd_cleanup(argv: list[str]) -> int:
-    """手动清理旧影子（默认只删除指向的安装已不存在的）。"""
+    """手动清理旧影子。
+
+    默认删两类：指向的安装已不存在的**孤儿**、指向当前安装的**旧替身**；
+    `--force-orphans` 连认不出归属的孤儿也删；`--purge-others` 删本项目除当前外全部。
+    `--dry-run` 只列出不删除。
+    """
     from stealthfw import app_dir, load_settings, naming, shadow
 
     root = app_dir()

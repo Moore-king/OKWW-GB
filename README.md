@@ -139,8 +139,8 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 自动清理在**启动器启动时**执行，每次启动都会清。手动兜底（在 `working` 目录下运行）：
 
 ```bat
-python -m stealthfw cleanup --purge-others --dry-run   :: 先看列表，确认无误后去掉 --dry-run
-python -m stealthfw cleanup --dry-run                  :: 只清「指向的安装已不存在」的孤儿（含无标识老影子）
+python -m stealthfw cleanup --purge-others --dry-run   :: 先看列表，确认无误后去掉 --dry-run（删本项目除当前外全部）
+python -m stealthfw cleanup --dry-run                  :: 清「孤儿 + 指向当前安装的旧替身」（--force-orphans 连认不出归属的孤儿也删）
 ```
 
 输出里的 `skipped_running` 是**正在运行、被占用而跳过**的影子，`failed` 是删不掉的，

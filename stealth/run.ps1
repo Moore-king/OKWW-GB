@@ -165,7 +165,7 @@ if ($ready) {
     Write-Host '   排查顺序（按可能性从高到低）：' -ForegroundColor White
     Write-Host '   1. 杀毒软件/安全卫士拦了创建链接或写 %LOCALAPPDATA%，把整个目录加排除项再双击'
     Write-Host '   2. 路径里有中文或空格 —— 换到纯英文无空格路径（例如 D:\OKWW-GB）'
-    Write-Host '   3. 硬盘满了或者只剩很少空间（影子要占约 700MB）'
+    Write-Host '   3. 硬盘满了或者只剩很少空间（链接布局几乎不占空间；链接建不出来退化成真复制时需要约 700MB）'
     Write-Host '   4. 之前手工改过 %LOCALAPPDATA% 里的影子目录 —— 直接删掉它再双击'
     Write-Host "   完整日志：$buildLog" -ForegroundColor DarkGray
     Write-Host ''
