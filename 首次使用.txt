@@ -75,6 +75,8 @@
 想手动清理：在 working 目录运行  python -m stealthfw cleanup --dry-run  先看列表，
 确认后去掉 --dry-run。老包改过名也能认（按老影子记录的版本线 v3.x）；
 实在认不出，可加 --force-orphans 强制清理孤儿。
+想一次清掉除当前外所有旧影子（旧包还在也行）：把 --force-orphans 换成
+--purge-others（先加 --dry-run 看列表）。只清本项目的，当前和 coco 的影子不动。
 
 ════════════════════════════════════════
 六、常见问题

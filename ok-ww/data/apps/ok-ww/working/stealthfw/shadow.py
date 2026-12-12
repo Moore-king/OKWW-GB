@@ -543,6 +543,37 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
     return removed
 
 
+def cleanup_others(current_root: str, dry_run: bool = False, parents=None) -> list[str]:
+    """删除除当前影子外、属于本项目的所有影子（旧包还在也删）。
+
+    只给手动命令用：旧包下次启动会按自己的 seed 重建，不影响程序；正在运行的影子
+    会因文件被占用而跳过。
+    """
+    from stealthfw import naming
+
+    keep = os.path.normcase(os.path.realpath(current_root))
+    removed: list[str] = []
+    for parent in (parents or naming.shadow_parents()):
+        if not os.path.isdir(parent):
+            continue
+        for entry in os.scandir(parent):
+            if not entry.is_dir(follow_symlinks=False):
+                continue
+            path = entry.path
+            if os.path.normcase(os.path.realpath(path)) == keep:
+                continue
+            if not _looks_like_shadow(path):
+                continue
+            if not _belongs_to_us(path, _app_target(path), None):
+                continue
+            if dry_run:
+                removed.append(path)
+                continue
+            if _remove_shadow(path):
+                removed.append(path)
+    return removed
+
+
 def launch(app_dir: str | None = None, extra_args: list[str] | None = None) -> list[str]:
     layout = paths(app_dir)
     return [layout["exe"], layout["loader"], *(extra_args or [])]

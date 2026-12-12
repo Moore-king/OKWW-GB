@@ -134,6 +134,10 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
 （如 `MCWW_v3.8.25.0`）也能识别：没有 owner 时按老影子 `app.json` 的版本线判断（v3.x）。
 实在判断不了，可加 `--force-orphans` 强制清理所有孤儿。
 
+想一次清掉除当前外所有旧影子（旧包还在也行）：在 `working` 下运行
+`python -m stealthfw cleanup --purge-others --dry-run` 看列表，确认后去掉 `--dry-run`。
+只处理本项目，正在运行的影子会跳过；旧包下次启动会重建它自己的影子。
+
 以后升级到 v4 也不受影响：v4 起的新影子都带 `owner.txt`，靠 owner 认领；版本线只用于
 “加 owner 之前”的老 v3.8 影子，是冻结值，不会随主线改成 v4。
 
