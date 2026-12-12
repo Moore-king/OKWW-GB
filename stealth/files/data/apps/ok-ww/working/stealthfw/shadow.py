@@ -499,8 +499,32 @@ def _owner(path: str) -> str:
         return ""
 
 
+# 两个项目共用同一套 stealthfw：加载器按 seed 从固定六选一池里取。
+# 在 shadow_parents() 限定的那几个 LOCALAPPDATA 目录里，同时具备
+# python312.dll + app 入口 + 宿主 exe + 池内加载器 .py 的目录，只可能是
+# 本框架建的影子，无关软件不会碰巧长成这样。用它兜底认领"标识引入之前"的老影子。
+_LOADER_POOL = {name.lower() for name in (
+    "boot", "entry", "session", "launch", "startup", "host")}
+
+
+def _has_shadow_signature(path: str) -> bool:
+    """结构指纹确认：不依赖 owner / 版本 / 路径，专治标识引入前的老影子。"""
+    if not os.path.isfile(os.path.join(path, _RUNTIME_MARKER)):
+        return False
+    if not os.path.lexists(os.path.join(path, "app")):
+        return False
+    try:
+        names = [entry.name for entry in os.scandir(path)]
+    except OSError:
+        return False
+    exe = any(name.lower().endswith(".exe") for name in names)
+    loader = any(name.lower().endswith(".py") and name[:-3].lower() in _LOADER_POOL
+                 for name in names)
+    return exe and loader
+
+
 def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bool:
-    """避免跨项目误删：优先看 owner；老影子按指向路径和版本线判断。"""
+    """避免跨项目误删：先看 owner，再看目标路径/版本线，最后看结构指纹。"""
     owner = _owner(path)
     if owner:
         return owner == SHADOW_OWNER
@@ -513,7 +537,16 @@ def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bo
     if any(hint in lowered for hint in LEGACY_PATH_HINTS):
         return True
     version = _legacy_version(path)
-    return bool(version) and any(version.startswith(prefix) for prefix in LEGACY_PREFIXES)
+    if version:
+        # 有明确版本号但对不上本项目版本线 → 是别的项目的影子，保留。
+        return any(version.startswith(prefix) for prefix in LEGACY_PREFIXES)
+    # v3.8.28.2 / v2.0.2.9 之前建的影子没有 owner.txt；coco 还从来没有 app.json。
+    # 安装目录被改名时上面线索都会失效。最后一道保险只用于**指向已消失安装**的孤儿：
+    # 没有活着的安装依赖它，删掉绝不会误伤另一项目正在用的影子；正在运行的另有
+    # _is_in_use 兜底。覆盖安装（目标就是当前安装）已由上面的 current_app 分支认领。
+    if target and not os.path.isdir(target):
+        return _has_shadow_signature(path)
+    return False
 
 
 def _is_in_use(path: str) -> bool:
