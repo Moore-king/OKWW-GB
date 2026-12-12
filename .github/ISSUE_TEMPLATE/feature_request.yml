@@ -6,7 +6,7 @@ body:
     id: upstream
     attributes:
       label: 相关上游版本（如果是同步请求）
-      placeholder: ok-ww v3.8.26
+      placeholder: ok-ww v3.8.28
     validations:
       required: false
 
