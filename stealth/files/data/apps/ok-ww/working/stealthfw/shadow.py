@@ -20,6 +20,7 @@ working directory all resolve inside an unremarkable directory.
 from __future__ import annotations
 
 import logging
+import json
 import os
 import shutil
 import subprocess
@@ -415,6 +416,8 @@ _ORPHAN_MARKERS = ("startup.py", "app.json", "python312.dll")
 _LINK_DIRS = ("app", "Lib", "DLLs", "Scripts", "tcl")
 _OWNER_FILE = "owner.txt"
 SHADOW_OWNER = "OKWW-GB"
+# 老影子没有 owner.txt 时，用它 app.json 里的版本线辨认；ok-ww 主线是 v3.x
+LEGACY_MAJOR = "v3"
 
 
 def _looks_like_shadow(path: str) -> bool:
@@ -436,6 +439,15 @@ def _app_target(path: str) -> str | None:
         return None
 
 
+def _legacy_version(path: str) -> str:
+    """老影子 app.json 里记录的上一个版本，用来辨认项目（OKWW v3.x / coco v2.x）。"""
+    try:
+        with open(os.path.join(path, "app.json"), "r", encoding="utf-8-sig") as handle:
+            return str(json.load(handle).get("current_version") or "")
+    except (OSError, ValueError):
+        return ""
+
+
 def _owner(path: str) -> str:
     """影子建的时候写入的项目标识；老影子没有这个文件。"""
     try:
@@ -453,7 +465,10 @@ def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bo
     if current_app and target:
         if os.path.normcase(os.path.realpath(target)) == os.path.normcase(os.path.realpath(current_app)):
             return True
-    return SHADOW_OWNER.lower() in (target or "").lower()
+    if SHADOW_OWNER.lower() in (target or "").lower():
+        return True
+    version = _legacy_version(path)
+    return bool(version) and version.startswith(LEGACY_MAJOR + ".")
 
 
 def _remove_shadow(path: str) -> bool:
@@ -481,7 +496,7 @@ def _remove_shadow(path: str) -> bool:
 
 
 def cleanup_orphans(current_root: str | None = None, current_app: str | None = None,
-                    parents=None, dry_run: bool = False) -> list[str]:
+                    parents=None, dry_run: bool = False, force: bool = False) -> list[str]:
     """清理两类旧影子，且只动确定属于本项目的。
 
     1. 孤儿：app 联接指向的安装已不存在；
@@ -516,7 +531,7 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
                 os.path.normcase(os.path.realpath(target)) == current
             if not (orphan or duplicate):
                 continue
-            if not _belongs_to_us(path, target, current_app):
+            if not force and not _belongs_to_us(path, target, current_app):
                 continue
             if dry_run:
                 removed.append(path)

@@ -72,7 +72,9 @@ def cmd_cleanup(argv: list[str]) -> int:
     naming.install(settings.get("seed"))
     layout = shadow.paths(root)
     dry_run = "--dry-run" in argv
-    removed = shadow.cleanup_orphans(layout["root"], current_app=root, dry_run=dry_run)
+    force = "--force-orphans" in argv
+    removed = shadow.cleanup_orphans(layout["root"], current_app=root,
+                                     dry_run=dry_run, force=force)
     print(json.dumps({"dry_run": dry_run, "removed": removed}, indent=2, ensure_ascii=False))
     return 0
 
