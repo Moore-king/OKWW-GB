@@ -416,8 +416,10 @@ _ORPHAN_MARKERS = ("startup.py", "app.json", "python312.dll")
 _LINK_DIRS = ("app", "Lib", "DLLs", "Scripts", "tcl")
 _OWNER_FILE = "owner.txt"
 SHADOW_OWNER = "OKWW-GB"
-# 老影子没有 owner.txt 时，用它 app.json 里的版本线辨认；ok-ww 主线是 v3.x
-LEGACY_MAJOR = "v3"
+# 只用于“加 owner.txt 之前”的老影子，是冻结值，**不要随主线升级改成 v4**：
+# 新影子从 v3.8.28.2 起都带 owner.txt，升到 v4 后仍靠 owner 认领；老 v3.8 影子
+# 还要靠这条继续认。改成 v4 会让老影子重新变成“无主”，反而清不掉。
+LEGACY_PREFIXES = ("v3.8.",)
 
 
 def _looks_like_shadow(path: str) -> bool:
@@ -468,7 +470,7 @@ def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bo
     if SHADOW_OWNER.lower() in (target or "").lower():
         return True
     version = _legacy_version(path)
-    return bool(version) and version.startswith(LEGACY_MAJOR + ".")
+    return bool(version) and any(version.startswith(prefix) for prefix in LEGACY_PREFIXES)
 
 
 def _remove_shadow(path: str) -> bool:

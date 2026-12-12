@@ -231,6 +231,8 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
   - 修复：_legacy_version 读影子 app.json 的 current_version，按版本线（OKWW v3 / coco v2）认领；
     仍认不出就保留。手动 cleanup 增加 --force-orphans。
   - 测试：MCWW v3 老影子 OKWW 删/coco 留；coco v2 老影子 coco 删/OKWW 留。
+  - 未来版本：LEGACY_PREFIXES 冻结为 ("v3.8.",)，**主线升 v4 时不改**；v4 新影子靠 owner.txt。
+    验证：v4+owner 孤儿删；v4 无 owner（异常）保留；coco v2 老目录保留。
 
 2026-12-12 v3.8.28.2：覆盖安装与双项目共存
   - 覆盖安装：路径不变 → 旧影子不是孤儿，之前清不到。新增 duplicate 判定：
