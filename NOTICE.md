@@ -23,8 +23,10 @@
 改动时间：2026-12-09 至 2026-12-12。
 
 0. 应用代码同步到官方 v3.8.28：新增 4 个文件、变更 42 个文件（含 ok-script 3.0.27b1、
-   「4.0 前瞻兑换码」任务、云游戏 DevTools 控制）。官方新增的 `ok-ww-updater.cmd`、
-   `pyappify-package.json` **不带入**，避免激活整包自动更新。
+   「4.0 前瞻兑换码」任务、云游戏 DevTools 控制）。官方新增的 `ok-ww-updater.cmd` 不带入
+   （包根只保留唯一启动器）；自 v3.8.28.10 起打包时**重新生成** `pyappify-package.json`
+   （清单由 build_share_zip.py 计算，`update.sources` 指向本仓库与 CNB/AtomGit 镜像），
+   用于软件内增量更新；官方清单里的 mirrorchyan 源不带入。
 1. `ok-ww/data/apps/ok-ww/working/config.py`
    - `'plugin': False` 改为 `True`（加载队伍工坊插件）
    - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
@@ -37,7 +39,15 @@
    - 关闭“自动创建桌面/开始菜单快捷方式”
 5. `ok-ww/data/apps/ok-ww/working/stealthfw/adapters.py`（新增运行时补丁）
    - 进程探测改挂 `ok.util.win32_window`（3.8.23 起原位置失效）
-   - 关闭主窗口启动时的自动更新检查
+   - 更新入口按安装形态分流（v3.8.28.10 起）：zip 安装（带清单）保留「关于」页更新卡片，
+     只关启动自动检查；git 源码运行则三处全断（启动检查 / UpdateCard.check_for_updates /
+     pyappify.get_version_list），防止开发机工作树被切到别的 tag
+   - `pyappify/package_apply.py`（v3.8.28.10 起）：全量包改为按清单写入——zip 里没进
+     清单的文件（stealth.json/seed、configs 个人设置）更新时一律不碰；兼容本项目
+     zip 的多层外壳目录（OKWW-GB/ok-ww/data/apps/ok-ww）
+   - 打包剔除 `pip/_vendor/distlib/t32.exe`、`w32.exe`（v3.8.28.10 起）：Windows Defender
+     对这两个 pip 自带启动器有长期误报并实时隔离，留着会导致首装缺文件、更新后校验
+     回滚；运行时不使用（distlib 仅在 pip 生成 exe 启动器时用到）
    - 日志页指向改名后的日志文件
    - 停用 OpenVINO 遥测上报
    - 禁止自动创建快捷方式

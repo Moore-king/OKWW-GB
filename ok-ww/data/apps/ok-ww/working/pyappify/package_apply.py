@@ -275,7 +275,10 @@ def _zip_name(name):
 def _is_package_file(name):
     parts = name.split("/")
     # data/apps/<name>/pyappify-package.json, optionally in one top folder.
-    return parts[-1] == PACKAGE_FILE and len(parts) in (4, 5) and parts[-4:-2] == ["data", "apps"]
+    # OKWW-GB 的发行 zip 在官方外壳之外再多一层项目目录（OKWW-GB/ok-ww/...），
+    # 所以这里不限定总层数，只要求 pyappify-package.json 前面正好是 data/apps/。
+    return (parts[-1] == PACKAGE_FILE and len(parts) >= 4
+            and parts[-4:-2] == ["data", "apps"])
 
 
 def app_prefix(names):
@@ -289,7 +292,9 @@ def app_prefix(names):
 
 def _top_folder(prefix):
     """The top folder of ``prefix`` with its slash, or ''."""
-    return prefix.split("/", 1)[0] + "/" if prefix.count("/") == 4 else ""
+    # 官方布局 prefix 正好 4 层斜杠；OKWW-GB 布局是 OKWW-GB/ok-ww/data/apps/ok-ww/
+    # （5 层），顶层同样是包根外壳，取第一段即可。
+    return prefix.split("/", 1)[0] + "/" if prefix.count("/") >= 4 else ""
 
 
 def app_relative(name, prefix):
@@ -347,8 +352,13 @@ def plan_changes(zip_file, old_package):
         if PACKAGE_FILE not in writes:
             writes.append(PACKAGE_FILE)
         return writes, rels("deleted"), rels("deleted_dir"), new_package, True
-    writes = [safe_relative(rel) for rel in members]
+    # OKWW-GB 补丁：全量包只写**清单里列出的**文件。zip 里没进清单的条目
+    # （stealth.json/seed、configs 个人设置等用户数据）一律不碰——更新永不覆盖
+    # 用户数据。官方清单本来就覆盖全部打包文件，所以对官方包行为不变。
     new_files = set(manifest_files(new_package))
+    writes = [rel for rel in (safe_relative(rel) for rel in members) if rel in new_files]
+    if PACKAGE_FILE not in writes:
+        writes.append(PACKAGE_FILE)
     deletes = [safe_relative(rel) for rel in manifest_files(old_package) if rel not in new_files]
     return writes, deletes, [], new_package, False
 

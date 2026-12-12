@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -28,13 +29,34 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "ok-ww" / "data" / "apps" / "ok-ww"
 WORK = APP / "working"
 
+# ---- 自动更新（pyappify package_update）------------------------------------
+# zip 内会带上 pyappify-package.json（全量文件清单 sha256），让用户的 zip 安装
+# 能在「关于」页检查更新并增量升级。三处更新源：GitHub 为主，CNB/AtomGit 镜像。
+# 清单只覆盖代码与运行时；用户数据（seed、configs、app.json、日志）一律不进清单，
+# 更新器永远不碰。包根仍然只有唯一启动器，不会多出第二个可双击文件。
+GITHUB_REPO = "Moore-king/OKWW-GB"
+CNB_BASE = "https://cnb.cool/Moore-king/OKWW-GB/-/releases/download/stable/"
+ATOMGIT_BASE = "https://atomgit.com/2501_92161420/OKWW-GB/releases/download/stable/"
+INDEX_NAME = "okww-gb-win32-update.json"
+APP_PREFIX = "ok-ww/data/apps/ok-ww/"  # 清单相对此目录（= python/ 的上一层）
+# 用户数据：更新器不清单、不覆盖（seed/个人设置/状态文件）
+MANIFEST_EXCLUDE = {
+    APP_PREFIX + "working/stealth.json",
+    APP_PREFIX + "app.json",
+    APP_PREFIX + "working/update-settings.json",
+}
+
 SKIP_DIRS = {
     "logs", "screenshots", "cache", "__pycache__", ".git", ".cache",
     ".workbuddy", "dist", "tools", "docs", ".github",
 }
 SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
               "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes",
-              "CONTRIBUTING.md", "README.md"}
+              "CONTRIBUTING.md", "README.md",
+              # Windows Defender 对 pip 自带的这两个启动器 exe 有长期误报、会实时隔离，
+              # 留在包里会导致首装缺文件、更新校验回滚（verify 要求清单文件全部存在）。
+              # 本应用运行时用不到它们（distlib 只在 pip 生成 exe 启动器时使用）。
+              "t32.exe", "w32.exe"}
 SKIP_SUFFIX = {".pyc", ".pyo"}
 KEEP_CONFIGS = {"ui_config.json", "Basic Options.json"}
 EMPTY_DIRS = ["ok-ww/data/apps/ok-ww/working/logs",
@@ -79,6 +101,37 @@ def override(full: Path) -> bytes | None:
     return None
 
 
+def in_manifest(rel_str: str) -> bool:
+    """该文件是否进入更新清单（代码与运行时进，用户数据不进）。"""
+    if not rel_str.startswith(APP_PREFIX):
+        return False  # 启动器等包根文件不在 app 目录里，更新不覆盖
+    rel = rel_str[len(APP_PREFIX):]
+    if rel_str in MANIFEST_EXCLUDE:
+        return False
+    if rel.startswith(("working/configs/", "working/logs/", "working/screenshots/",
+                       "working/cache/", "working/ok_tasks/", "working/ok_templates/",
+                       "working/ok_import/", "working/.update/")):
+        return False
+    return True
+
+
+def changelog_notes(version: str) -> str:
+    """从 CHANGELOG.md 提取本版小节正文，作为更新说明。"""
+    try:
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    marker = f"## {version}"
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    nxt = text.find("\n## ", start + len(marker))
+    section = text[start + len(marker):nxt if nxt >= 0 else len(text)]
+    lines = [ln.strip() for ln in section.splitlines()]
+    body = [ln for ln in lines if ln and not set(ln) == {"-"}]
+    return "\n".join(body).strip()[:2000]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="")
@@ -106,6 +159,7 @@ def main() -> int:
     print(f"输出   : {out}")
 
     total_in = 0
+    manifest: dict[str, dict] = {}
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for rel_dir in EMPTY_DIRS:
             if (ROOT / rel_dir).is_dir():
@@ -115,14 +169,51 @@ def main() -> int:
             arc = "OKWW-GB/" + full.relative_to(ROOT).as_posix()
             if data is None:
                 zf.write(full, arc)
+                payload = full.read_bytes()
                 total_in += full.stat().st_size
             else:
                 zf.writestr(arc, data)
+                payload = data
                 total_in += len(data)
+            rel_str = full.relative_to(ROOT).as_posix()
+            if in_manifest(rel_str):
+                key = rel_str[len(APP_PREFIX):]
+                manifest[key] = {"size": len(payload),
+                                 "sha256": hashlib.sha256(payload).hexdigest()}
             if index % 500 == 0:
                 print(f"  ... {index}/{len(files)}")
+        # 更新清单：官方 package_update 依赖它做增量对比与校验
+        package = {
+            "format": 1,
+            "app": "ok-ww",
+            "profile": "GB",
+            "platform": "win32",
+            "version": version,
+            "repository": GITHUB_REPO,
+            "index_name": INDEX_NAME,
+            "python": "",
+            "update": {"sources": [
+                {"type": "github", "repo": GITHUB_REPO},
+                {"type": "http", "url": CNB_BASE},
+                {"type": "http", "url": ATOMGIT_BASE},
+            ]},
+            "files": dict(sorted(manifest.items())),
+        }
+        pkg_json = (json.dumps(package, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+        zf.writestr("OKWW-GB/" + APP_PREFIX + "pyappify-package.json", pkg_json)
     size = out.stat().st_size
     print(f"完成：原始 {total_in/1024/1024:.0f} MB -> 压缩 {size/1024/1024:.0f} MB")
+    print(f"更新清单: {len(manifest)} 个文件（用户数据已排除）")
+    # 更新索引：发 Release 时作为附件上传（GitHub 按 tag；CNB/AtomGit 放 stable）
+    index_path = out.parent / INDEX_NAME
+    index_path.write_text(json.dumps({
+        "version": version,
+        "notes": changelog_notes(version),
+        "deltas": [],
+        "full": {"file": out.name, "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+                 "size": size},
+    }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"更新索引: {index_path}")
     with zipfile.ZipFile(out) as zf:
         bad = zf.testzip()
         print("完整性检查:", "OK" if bad is None else f"损坏 {bad}")

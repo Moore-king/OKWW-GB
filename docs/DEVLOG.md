@@ -1,3 +1,18 @@
+2026-12-13 v3.8.28.10：软件内自动更新（pyappify package_update）
+  - 打包时生成官方格式 `pyappify-package.json`（全量文件 sha256 清单）与
+    `dist/okww-gb-win32-update.json` 索引；清单排除用户数据（stealth.json/seed、
+    configs、app.json、logs）——更新器永远不碰。
+  - 更新源三处：GitHub（主）→ CNB → AtomGit；CNB/AtomGit 各建 stable Release，
+    `tools/sync_mirrors.py` 推源码并覆盖上传索引+zip+sha256。
+  - adapters 更新补丁按安装形态分流：zip 安装保留「关于」页更新卡片（只关启动
+    自动检查防 gettext 污染）；git 开发机三处全断。两条路径均实测。
+  - **package_apply 两处补丁**：① 全量包按清单写入——首测实测发现官方逻辑会把 zip 里的
+    默认 stealth.json/configs 覆盖用户数据（seed 丢失），改为清单驱动后用户数据永不碰；
+    ② _is_package_file/_top_folder 放行多层外壳目录（OKWW-GB/ok-ww/data/apps/ok-ww）。
+  - 端到端实测：解压装机 → 本地 http 源 → update_to_version 真实下载并应用，校验
+    代码升级、seed/个人设置保留、清单逐文件 sha256 一致。
+  - 包根仍只有唯一启动器（用户要求，避免乱点）；救急命令写进 首次使用.txt。
+
 2026-12-12 v3.8.28.07：修好「影子清理从来没生效过」+ 版本号两位修订位
   - **清理此前是空转的**：v3.8.28.1～.6 的 `_looks_like_shadow` 要求 `startup.py` +
     `app.json` + `python312.dll` 三者同时存在才算影子，而加载器名是按 seed 六选一

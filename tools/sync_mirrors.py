@@ -1,0 +1,261 @@
+"""把源码与更新产物同步到国内镜像（CNB / AtomGit），供软件内自动更新使用。
+
+用法
+----
+
+    python tools\\sync_mirrors.py                    # 推 git + 上传 dist 里当前版本的产物
+    python tools\\sync_mirrors.py --git-only         # 只推源码，不动 Release 附件
+    python tools\\sync_mirrors.py --assets-only      # 只传附件
+    python tools\\sync_mirrors.py --dry-run          # 只打印将要做的事
+
+做三件事：
+
+1. 把 master 与当前版本 tag 推到 CNB、AtomGit 的同名镜像仓库；
+2. 确保两镜像各有一个 ``stable`` 标签的 Release（更新器的 http 源固定指向它）；
+3. 把 dist 里的更新索引（okww-gb-win32-update.json）、发行 zip 与 .sha256
+   传到该 stable Release（同名覆盖，永远指向最新版）。
+
+凭据读工作区根的 ``.tokens/令牌填这里.txt``（不入库、不打印）。
+GitHub 主仓由 publish_release.py 负责，这里只管镜像。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import re
+import ssl
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOKEN_FILE = ROOT.parent / ".tokens" / "令牌填这里.txt"
+
+GITHUB_REPO = "Moore-king/OKWW-GB"
+CNB_REPO = "Moore-king/OKWW-GB"
+CNB_WEB = "https://cnb.cool"
+CNB_API = "https://api.cnb.cool"
+ATOMGIT_NS = "2501_92161420"
+ATOMGIT_WEB = "https://atomgit.com"
+ATOMGIT_API = "https://api.atomgit.com/api/v5"
+
+STABLE_TAG = "stable"
+INDEX_NAME = "okww-gb-win32-update.json"
+APP = ROOT / "ok-ww" / "data" / "apps" / "ok-ww"
+STABLE_BODY = "软件内自动更新专用源：此处附件永远指向最新版，请勿手动下载本页，去 Releases 列表挑版本。"
+
+ctx = ssl._create_unverified_context()
+
+
+def read_tokens() -> dict[str, str]:
+    if not TOKEN_FILE.is_file():
+        raise SystemExit(f"找不到令牌文件：{TOKEN_FILE}")
+    tokens: dict[str, str] = {}
+    for line in TOKEN_FILE.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^(CNB_TOKEN|CNB_USER|ATOMGIT_TOKEN|ATOMGIT_USER)=(\S+)", line.strip())
+        if m:
+            tokens[m.group(1)] = m.group(2)
+    missing = [k for k in ("CNB_TOKEN", "CNB_USER", "ATOMGIT_TOKEN", "ATOMGIT_USER") if k not in tokens]
+    if missing:
+        raise SystemExit(f"令牌文件缺 {missing}")
+    return tokens
+
+
+def request(method: str, url: str, *, token: str = "", headers: dict | None = None,
+            payload: dict | None = None, data: bytes | None = None,
+            content_type: str = "application/json") -> tuple[int, bytes]:
+    head = {"User-Agent": "OKWW-GB-mirror-sync", "Accept": "application/json"}
+    if token:
+        head["Authorization"] = f"Bearer {token}"
+    if headers:
+        head.update(headers)
+    body = data
+    if payload is not None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    if body is not None:
+        head["Content-Type"] = content_type
+    req = urllib.request.Request(url, data=body, headers=head, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=1800, context=ctx) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8", "replace").encode("utf-8", "replace")
+    except OSError as error:
+        return 0, str(error).encode()
+
+
+def current_version() -> str:
+    return json.loads((APP / "app.json").read_text(encoding="utf-8-sig"))["current_version"]
+
+
+def git_push(url: str, what: list[str], label: str) -> bool:
+    proc = subprocess.run(["git", "push", url, *what], capture_output=True, text=True,
+                          cwd=str(ROOT), env={**__import__("os").environ,
+                                              "GIT_TERMINAL_PROMPT": "0"})
+    ok = proc.returncode == 0
+    print(f"  [{'OK' if ok else 'FAIL'}] {label}")
+    if not ok:
+        print("    " + (proc.stderr or proc.stdout).strip()[-400:])
+    return ok
+
+
+# ------------------------------- CNB ---------------------------------------
+
+
+def cnb_release(token: str, tag: str) -> dict | None:
+    status, body = request("GET", f"{CNB_API}/{CNB_REPO}/-/releases/tags/{tag}", token=token)
+    return json.loads(body) if status == 200 else None
+
+
+def cnb_upload_asset(token: str, release_id: str, path: Path) -> bool:
+    status, body = request(
+        "POST", f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-url", token=token,
+        payload={"asset_name": path.name, "overwrite": True, "size": path.stat().st_size, "ttl": 3600})
+    if status != 200:
+        print(f"  [FAIL] CNB 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
+        return False
+    info = json.loads(body)
+    upload_url = info.get("upload_url") or info.get("url")
+    upload_token_value = info.get("upload_token") or ""
+    asset_path = info.get("asset_path") or path.name
+    headers = {"Content-Type": mimetypes.guess_type(path.name)[0] or "application/octet-stream"}
+    if info.get("headers"):
+        headers.update(info["headers"])
+    status, _ = request("PUT", upload_url, headers=headers, data=path.read_bytes())
+    if status not in (200, 201):
+        print(f"  [FAIL] CNB PUT {path.name}: HTTP {status}")
+        return False
+    if upload_token_value:
+        sep = "&" if "?" in f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-confirmation/{upload_token_value}/{asset_path}" else "?"
+        request("POST", f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-confirmation/"
+                        f"{upload_token_value}/{asset_path}{sep}ttl=3600", token=token)
+    return True
+
+
+def cnb_ensure_stable(token: str) -> str | None:
+    release = cnb_release(token, STABLE_TAG)
+    if release:
+        return str(release["id"])
+    status, body = request("POST", f"{CNB_API}/{CNB_REPO}/-/releases", token=token,
+                           payload={"tag_name": STABLE_TAG, "name": STABLE_TAG, "body": STABLE_BODY})
+    if status not in (200, 201):
+        print(f"  [FAIL] CNB 创建 stable Release: HTTP {status} {body[:200]!r}")
+        return None
+    release = json.loads(body)
+    return str(release["id"])
+
+
+# ------------------------------ AtomGit ------------------------------------
+
+
+def atomgit_release(token: str, tag: str) -> dict | None:
+    status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{GITHUB_REPO.split('/')[-1]}"
+                                  f"/releases/tags/{tag}?access_token={token}")
+    return json.loads(body) if status == 200 else None
+
+
+def atomgit_upload_asset(token: str, tag: str, path: Path) -> bool:
+    repo = GITHUB_REPO.split("/")[-1]
+    status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases/{tag}/upload_url"
+                                  f"?access_token={token}&file_name={path.name}")
+    if status != 200:
+        print(f"  [FAIL] AtomGit 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
+        return False
+    info = json.loads(body)
+    headers = info.get("headers") or {}
+    url = info.get("url")
+    status, resp = request("PUT", url, headers=headers, data=path.read_bytes())
+    if status not in (200, 201):
+        print(f"  [FAIL] AtomGit PUT {path.name}: HTTP {status} {resp[:150]!r}")
+        return False
+    return True
+
+
+def atomgit_ensure_stable(token: str) -> bool:
+    repo = GITHUB_REPO.split("/")[-1]
+    if atomgit_release(token, STABLE_TAG):
+        return True
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                          cwd=str(ROOT)).stdout.strip()
+    status, body = request("POST", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases?access_token={token}",
+                           payload={"tag_name": STABLE_TAG, "name": STABLE_TAG, "body": STABLE_BODY,
+                                    "target_commitish": head, "release_status": "latest"})
+    if status not in (200, 201):
+        print(f"  [FAIL] AtomGit 创建 stable Release: HTTP {status} {body[:200]!r}")
+        return False
+    return True
+
+
+# -------------------------------- main --------------------------------------
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="同步源码与更新产物到 CNB / AtomGit")
+    parser.add_argument("--git-only", action="store_true")
+    parser.add_argument("--assets-only", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    tokens = read_tokens()
+    version = current_version()
+    zip_path = ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
+    assets = [ROOT / "dist" / INDEX_NAME]
+    if zip_path.is_file():
+        assets.append(zip_path)
+        sha = zip_path.with_suffix(zip_path.suffix + ".sha256")
+        if sha.is_file():
+            assets.append(sha)
+    else:
+        print(f"注意：{zip_path.name} 不存在，只同步索引文件")
+
+    git_url_cnb = f"https://cnb:{tokens['CNB_TOKEN']}@cnb.cool/{CNB_REPO}.git"
+    git_url_ag = (f"https://{ATOMGIT_NS}:{tokens['ATOMGIT_TOKEN']}"
+                  f"@atomgit.com/{ATOMGIT_NS}/{GITHUB_REPO.split('/')[-1]}.git")
+    tag = version
+    plan_git = [f"push master 与 {tag} -> CNB {CNB_REPO}",
+                f"push master 与 {tag} -> AtomGit {ATOMGIT_NS}/{GITHUB_REPO.split('/')[-1]}"]
+    plan_assets = [f"上传 {a.name} ({a.stat().st_size/1024/1024:.1f} MB) -> 两镜像 stable Release"
+                   for a in assets]
+    print("计划：")
+    for line in plan_git + plan_assets:
+        print("  -", line)
+    if args.dry_run:
+        print("\n--dry-run：没有执行")
+        return 0
+
+    rc = 0
+    if not args.assets_only:
+        print("\n== 推送源码 ==")
+        for url, label in [(git_url_cnb, "CNB"), (git_url_ag, "AtomGit")]:
+            if not git_push(url, ["master", tag], label):
+                rc = 1
+
+    if not args.git_only:
+        print("\n== 上传更新产物到 stable ==")
+        print("-- CNB --")
+        release_id = cnb_ensure_stable(tokens["CNB_TOKEN"])
+        if release_id:
+            for path in assets:
+                ok = cnb_upload_asset(tokens["CNB_TOKEN"], release_id, path)
+                print(f"  [{'OK' if ok else 'FAIL'}] {path.name}")
+                rc = rc or (0 if ok else 1)
+        else:
+            rc = 1
+        print("-- AtomGit --")
+        if atomgit_ensure_stable(tokens["ATOMGIT_TOKEN"]):
+            for path in assets:
+                ok = atomgit_upload_asset(tokens["ATOMGIT_TOKEN"], STABLE_TAG, path)
+                print(f"  [{'OK' if ok else 'FAIL'}] {path.name}")
+                rc = rc or (0 if ok else 1)
+        else:
+            rc = 1
+    print("\n完成" if rc == 0 else "\n有失败项，请检查上面的 FAIL")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

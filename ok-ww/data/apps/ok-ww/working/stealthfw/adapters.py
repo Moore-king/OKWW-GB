@@ -393,25 +393,49 @@ def install_window_sweep() -> str:
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
 def patch_update_check() -> str:
-    """彻底关掉「应用更新」：启动不查、关于页也不再出现更新卡片。
+    """按安装形态分流的更新入口控制。
 
-    本包是手动更新（app.json ``MANUAL_UPDATE`` + ``PYAPPIFY_UPGRADEABLE=0``），
-    上游/在线更新会把 ``config.py`` 的本地改动冲掉、工坊直接不加载，所以三处一起断：
+    - **zip 安装**（app 目录带 ``pyappify-package.json`` 清单）：更新源已指向
+      本项目仓库，包内代码/补丁/工坊插件都在清单里，软件内更新只会把它们换成
+      我们发布的新版，**保留**「关于」页更新卡片供用户增量更新；只把启动时的
+      自动检查关掉（避免 gettext 在 UI 语言未落定时被置成 Failed）。
+    - **git 仓库运行**（开发机/源码目录，无清单）：更新器会把工作树切到别的
+      tag，对开发是破坏性的——三处全断：启动检查、``UpdateCard.check_for_updates``、
+      ``pyappify.get_version_list``（AboutTab 不再建更新卡片）。
 
-    1. ``MainWindow._startup_update_check`` 置空（启动不查）；
-    2. ``UpdateCard.check_for_updates`` 置空（任何路径的检查都不联网）；
-    3. ``pyappify.get_version_list`` 设为 ``None``（AboutTab 判断不可调用，
-       直接不建「应用更新」整块卡片）。
-
-    以前只断第 1 处、保留手动入口，理由是"在 zip 安装的机器上它会如实报错"；
-    但只要有人从 git 仓库运行（包括本机源码目录），手动检查就会真的联网拉版本
-    列表、甚至能点"更新"把运行中的工作树切到别的 tag——对开发者是破坏性的。
-    统一关死，更新方式只有手动下载整包。全部是运行时替换，退出即失效。
+    全部是运行时替换，退出即失效。
     """
     if not enabled("artifacts.disable_update", True):
         return "off"
+
+    package_install = False
     try:
-        from ok.ui.qt.MainWindow import MainWindow  # noqa: PLC0415 - 延迟到 Qt 可导入时
+        from pyappify import package_update  # noqa: PLC0415
+
+        package_install = package_update.is_package_install()
+    except Exception:  # noqa: BLE001 - 无 pyappify 或无 package_update 视为非包安装
+        package_install = False
+
+    if package_install:
+        # zip 安装：保留卡片与手动检查，只关启动自动检查。
+        try:
+            from ok.ui.qt.MainWindow import MainWindow  # noqa: PLC0415
+
+            current = getattr(MainWindow, "_startup_update_check", None)
+            if current is not None and not getattr(current, "_sfw", False):
+                def _startup_update_check(self):
+                    logger.info("startup update check deferred to the About page")
+
+                _startup_update_check._sfw = True
+                _startup_update_check._sfw_original = current
+                MainWindow._startup_update_check = _startup_update_check
+            return "zip-update-card-on(startup-off)"
+        except Exception as error:  # noqa: BLE001
+            return f"zip-partial({type(error).__name__})"
+
+    # 非 zip 安装（git 开发机）：三处全断。
+    try:
+        from ok.ui.qt.MainWindow import MainWindow  # noqa: PLC0415
     except Exception as error:  # noqa: BLE001
         return f"missing({type(error).__name__})"
 

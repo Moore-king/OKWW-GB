@@ -58,7 +58,8 @@ RELEASE_TIPS = """---
 
 1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`。
 2. 解压后**请先仔细阅读 `首次使用.txt`**，再按里面的步骤启动（首次运行会自动提权、部署隐蔽层并跑一遍预检）。
-3. 本包**没有自动更新**，出新版本需要手动下载替换。如果某个 release 只是文档修正或小修补（版本号最后两位变化，例如 `v3.8.28.06 → v3.8.28.07`），可以不用急着更新，继续用当前的即可。
+3. **软件内更新**：从 `v3.8.28.10` 起，zip 安装的用户可以在「关于」页直接检查并增量更新（一般只下载变化的几 MB），更新源依次尝试 GitHub → CNB → AtomGit，国内连不上会自动换下一个。旧版本（.09 及更早）仍需手动下载本包更换一次，之后就能软件内更新了。
+4. 如果某个 release 只是文档修正（版本号最后两位变化，例如 `v3.8.28.06 → v3.8.28.07`），可以不用急着更新。
 
 ## 关于 `.sha256` 文件
 
@@ -184,6 +185,9 @@ def main() -> int:
     sha = zip_path.with_suffix(zip_path.suffix + ".sha256")
     if sha.is_file():
         assets.append(sha)
+    index = ROOT / "dist" / "okww-gb-win32-update.json"
+    if index.is_file():
+        assets.append(index)
 
     slug = repo()
     name = args.name or f"OKWW-GB {tag}"
