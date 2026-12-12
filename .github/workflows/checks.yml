@@ -25,20 +25,11 @@ jobs:
       - name: 部署源与运行副本一致（stealth\files 不能落后于 working\stealthfw）
         run: python tools/sync_framework.py --check
 
-      - name: 版本号一致性（config.py == app.json）
-        run: |
-          python - <<'PY'
-          import json, re, sys
-          from pathlib import Path
-          cfg = Path("ok-ww/data/apps/ok-ww/working/config.py").read_text(encoding="utf-8")
-          ver = re.search(r'^version\s*=\s*"([^"]+)"', cfg, re.M).group(1)
-          app = json.loads(Path("ok-ww/data/apps/ok-ww/app.json").read_text(encoding="utf-8-sig"))
-          print("config.py:", ver, "| app.json:", app["current_version"])
-          if ver != app["current_version"]:
-              sys.exit("版本号不一致：config.py 与 app.json 必须相同")
-          if not re.fullmatch(r"v\d+\.\d+\.\d+\.\d+", ver):
-              sys.exit(f"版本号格式应为 v<官方>.<修订位>，当前 {ver}")
-          PY
+      - name: 版本号一致性（config.py == app.json == CHANGELOG == README，且修订位固定两位）
+        run: python tools/check_version.py
+
+      - name: 版本号规则自检（tools/version_rule.py 的 doctest）
+        run: python -m doctest tools/version_rule.py
 
       - name: 仓库卫生（不应跟踪运行时与日志）
         run: |

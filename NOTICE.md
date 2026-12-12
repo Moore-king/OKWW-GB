@@ -28,7 +28,7 @@
 1. `ok-ww/data/apps/ok-ww/working/config.py`
    - `'plugin': False` 改为 `True`（加载队伍工坊插件）
    - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
-   - `version` 改为 `v3.8.28.x`（当前值见 config.py）
+   - `version` 改为 `v3.8.28.NN`（两位修订位，当前值见 config.py）
 2. `ok-ww/data/apps/ok-ww/app.json`
    - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
 3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）

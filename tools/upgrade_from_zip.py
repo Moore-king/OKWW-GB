@@ -8,7 +8,8 @@
 过程：
   1. 读 zip 里 data/apps/ok-ww/app.json 的 current_version；
   2. 对比 working 目录，列出要新增/替换/删除的文件（--apply 才执行）；
-  3. 有 .git 时不再复制整目录备份（默认），改为提交 + 打 tag；无 git 时才备份到 OKWW-GB 同级目录；
+  3. 有 .git 时不再复制整目录备份（默认），改为只提交源码（**不打 tag、不推送、不发 Release**）；
+     无 git 时才备份到 OKWW-GB 同级目录；
   4. 保留 stealthfw、stealth_main.py、stealth.json、stealth_shadow.txt、
      stealth_launch.cmd、ok_import、ok_tasks、ok_templates、configs、logs、
      cache、screenshots，其余全部换成官方新版；
@@ -34,6 +35,9 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import version_rule  # noqa: E402  版本号规则的唯一实现
 
 PRESERVE = {
     "stealthfw", "stealth_main.py", "stealth.json", "stealth_shadow.txt",
@@ -128,15 +132,22 @@ def patch_config(path: Path, version: str) -> list:
     return notes
 
 
-def project_version(upstream: str) -> str:
-    """OKWW-GB 的版本号 = 官方版本 + 修订位：v3.8.26 -> v3.8.26.0。"""
-    upstream = (upstream or "v0.0.0").lstrip("v")
-    return "v" + (upstream if upstream.count(".") >= 3 else upstream + ".0")
+def project_version(upstream: str, current: str | None = None) -> str:
+    """OKWW-GB 的版本号 = 官方版本 + 两位修订位。
+
+    上游版本变了 -> 修订位归零（v3.8.28 -> v3.8.28.00）；
+    上游版本没变 -> 保持当前修订位（重跑同一份官方包不该白白 +1）。
+    规则只有一份：tools/version_rule.py。
+    """
+    try:
+        return version_rule.on_upstream_sync(current, upstream or "v0.0.0")
+    except version_rule.VersionError as error:
+        raise SystemExit(f"版本号不符合规则：{error}") from error
 
 
-def patch_app_json(path: Path) -> str:
+def patch_app_json(path: Path, current: str | None = None) -> str:
     document = json.loads(path.read_text(encoding="utf-8-sig"))
-    document["current_version"] = project_version(document.get("current_version"))
+    document["current_version"] = project_version(document.get("current_version"), current)
     document["update_method"] = "MANUAL_UPDATE"
     document["installed"] = True
     document["current_profile"] = "China"
@@ -197,10 +208,15 @@ def main() -> int:
     with zipfile.ZipFile(zip_path) as zf:
         target_version = read_zip_version(zf)
         old_version = json.loads((app / "app.json").read_text(encoding="utf-8-sig")).get("current_version")
+        new_version = project_version(target_version, old_version)
         print(f"OKWW-GB : {root}")
-        print(f"当前版本: {old_version}   包内版本: {target_version} -> {project_version(target_version)}")
-        if str(old_version or "").startswith(str(target_version or "")):
-            print("版本相同，仍然可以重跑（幂等）。")
+        print(f"当前版本: {old_version}   包内版本: {target_version} -> {new_version}")
+        if new_version == old_version:
+            print("上游版本没变，保持当前修订位（重跑同一份官方包是幂等的）。")
+        elif version_rule.upstream_of(new_version) != version_rule.upstream_of(old_version or "v0.0.0.00"):
+            print("上游发了新版，修订位归零。")
+        else:
+            print("上游版本相同但修订位变化，请确认是否符合预期。")
 
         added, changed, removed = build_plan(zf, working)
         print(f"新增 {len(added)} / 变更 {len(changed)} / 删除 {len(removed)} 个文件")
@@ -264,7 +280,7 @@ def main() -> int:
         print("包根同步：" + (", ".join(synced) if synced else "无需修改")
               + "；刻意不带 " + " / ".join(ROOT_SKIP) + "（整包更新链路，本包手动更新）")
 
-    version = patch_app_json(app / "app.json")
+    version = patch_app_json(app / "app.json", old_version)
     notes = patch_config(working / "config.py", version)
     print("config.py: " + (", ".join(notes) if notes else "无需修改"))
 
@@ -285,12 +301,15 @@ def main() -> int:
                 subprocess.run(["git",
                                 "commit", "-m", f"upgrade: {old_version} -> {version}"],
                                cwd=str(root), check=True)
-            subprocess.run(["git", "tag", "-f", version], cwd=str(root), check=True)
-            print("已提交到 git，并打标签", version)
+                print("已提交到 git（只提交源码，未推送、未打 tag）。")
+            else:
+                print("git 无改动可提交。")
         except Exception as error:  # noqa: BLE001
             print(f"git 提交失败（不影响文件）：{error}")
 
     print(f"\n完成：{old_version} -> {version}。请用管理员运行 OKWW-GB 启动.cmd 复验预检。")
+    print("注意：本脚本**不会**打 tag、不会发 Release。验证通过并得到维护者同意后，")
+    print(f"      再手动执行 git tag {version} && python tools\\publish_release.py --tag {version}")
     return 0
 
 

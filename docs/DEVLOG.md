@@ -1,3 +1,18 @@
+2026-12-12 v3.8.28.07：修好「影子清理从来没生效过」+ 版本号两位修订位
+  - **清理此前是空转的**：v3.8.28.1～.6 的 `_looks_like_shadow` 要求 `startup.py` +
+    `app.json` + `python312.dll` 三者同时存在才算影子，而加载器名是按 seed 六选一
+    （boot/entry/session/launch/startup/host.py），coco 的影子更是从来没有 app.json，
+    于是**任何 seed 下都认不出影子，删 0 个**。用已发布的 HEAD 代码跑合成影子实测确认。
+    现在改成与 seed 无关的结构判断（`python312.dll` + `app` 入口 + owner.txt/app.json/顶层 .py）。
+  - 归属判定补 `LEGACY_PATH_HINTS`（okww / ok-ww / mcww），老包改名也认得出来；
+    新增 `_is_in_use()`：正在运行的影子跳过并如实报在 `cleanup_skipped_running`。
+  - 版本号规则：上游 v3.8.28 → `.00`，本项目改动递增 `.01`…`.99`；避免字符串排序 `.9` > `.10`。
+    唯一实现在 `tools/version_rule.py`，`check_version.py`（CI）与 `upgrade_from_zip.py`、
+    `publish_release.py` 都走它。
+  - 发布纪律：`upgrade_from_zip.py` 不再自动打 tag；`publish_release.py` 要求原样输入 tag
+    才发，且拒绝非两位修订位的 tag。
+  - 文档全量扫描：删除“只删孤儿/旧包保留”等过时表述，修掉 README 自相矛盾的版本号与清理说明。
+
 注：本文件是**开发记录**（技术细节、踩过的坑、每个开关的含义），不随发行包分发。
     面向使用者的说明在 首次使用.txt；版本历史在 CHANGELOG.md。
     早期把发行包叫 MCWW，自 v3.8.25.5 起统一为 OKWW-GB；文中出现的 MCWW 均指同一个项目。
@@ -8,7 +23,7 @@
 
 文档索引
   · 首次使用.txt      给拿到压缩包的人：三步上手、快捷方式、更新、常见问题、还原
-  · CHANGELOG.md      版本号规则（v<官方>.<修订位>）与完整更新日志
+  · CHANGELOG.md      版本号规则（v<官方>.<两位修订位>）与完整更新日志
   · docs/GIT-LOG.md   每次 git 提交改了什么、为什么
   · docs/PACKAGE.md   分享包里到底有哪些文件、排除了什么
   · docs/KNOWN-ISSUES.md  已知问题与限制
@@ -17,7 +32,7 @@
 
 本体版本：ok-ww 本体 v3.8.28（2026-12-12 由 v3.8.26.2 合入官方 release），
 stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
-当前集成版本：v3.8.28.6
+当前集成版本：v3.8.28.07
 
 双击：OKWW-GB 启动.cmd
   ├─ 自动提权（ok-ww 注入输入必须是管理员）

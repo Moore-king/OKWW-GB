@@ -19,7 +19,8 @@
 **框架零侵入**：`ok` 包、`config.py`、`main.py`、`ok-ww.cmd` 一个字节都没有被修改。
 所有隐蔽化能力都在新增的 `stealthfw` 包里，通过"运行时属性替换 + 配置注入"生效。
 
-- 本包共 **31 个文件**：`files\` 17 个（新增，部署用）+ `restore\` 14 个（原版备份，还原用）
+- 本包共 **37 个文件**：`files\` 18 个（新增，部署用）+ `restore\` 14 个（原版备份，还原用）
+  + 包根 5 个（`README.md` / `STEALTH.md` / `Run-OkWW.cmd` / `apply.ps1` / `run.ps1`）
 - 任务逻辑（日常 / 自动战斗 / 刷本 / 合成）**一行未改**
 - 删掉 `working\stealthfw\`、`working\stealth_main.py`、`working\stealth*.cmd/json` 就完全回到原版
 

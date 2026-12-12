@@ -58,9 +58,9 @@ OKWW-GB\
 | 影子运行时 | 在对方自己的 `%LOCALAPPDATA%` 下新建 |
 | 日志 | 从零开始 |
 
-程序本身（ok-ww v3.8.26、stealthfw 2.0.0、工坊 1.1.4）与发布者逐字节相同。
+程序本身（ok-ww v3.8.28、stealthfw 2.0.0、工坊 1.1.4）与发布者逐字节相同。
 
 ## 文件名与校验
 
-- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v3.8.25.5_share.zip`
+- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v3.8.28.07_share.zip`
 - 同目录会生成 `.sha256`，接收方可用 `certutil -hashfile <文件> SHA256` 比对

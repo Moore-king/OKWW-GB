@@ -4,9 +4,18 @@
 ----
 
     python tools\\publish_release.py                      # 用当前 tag 与 dist 里对应的 zip
-    python tools\\publish_release.py --tag v3.8.26.0 --zip dist\\OKWW-GB_v3.8.26.0_share.zip
+    python tools\\publish_release.py --tag v3.8.28.07 --zip dist\\OKWW-GB_v3.8.28.07_share.zip
     python tools\\publish_release.py --dry-run            # 只打印将要提交的内容
     python tools\\publish_release.py --insecure           # 公司/家用代理做 TLS 中间人时用
+
+发布纪律
+--------
+
+**发 Release 是公开且难以收回的动作，必须由维护者明确同意。** 所以本脚本：
+
+* 默认会停下来要求你**原样输入一次 tag** 才继续；自动化场景才用 `--yes` 跳过；
+* 拒绝发布修订位不是两位的 tag（例如 `v3.8.28.7`），版本号规则见 `tools/version_rule.py`；
+* `--dry-run` 不发任何请求，可以随便跑。
 
 凭据
 ----
@@ -36,6 +45,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import version_rule  # noqa: E402  版本号规则的唯一实现
+
 ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.github.com"
 
@@ -46,7 +58,7 @@ RELEASE_TIPS = """---
 
 1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`。
 2. 解压后**请先仔细阅读 `首次使用.txt`**，再按里面的步骤启动（首次运行会自动提权、部署隐蔽层并跑一遍预检）。
-3. 本包**没有自动更新**，出新版本需要手动下载替换。如果某个 release 只是文档修正或小修补（版本号最后一位变化，例如 `v3.8.26.1 → v3.8.26.2`），可以不用急着更新，继续用当前的即可。
+3. 本包**没有自动更新**，出新版本需要手动下载替换。如果某个 release 只是文档修正或小修补（版本号最后两位变化，例如 `v3.8.28.06 → v3.8.28.07`），可以不用急着更新，继续用当前的即可。
 
 ## 关于 `.sha256` 文件
 
@@ -150,13 +162,20 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--replace", action="store_true", help="同名资产已存在时先删再传")
     parser.add_argument("--insecure", action="store_true")
+    parser.add_argument("--yes", action="store_true",
+                        help="跳过交互确认（只在已经得到维护者同意的自动化场景用）")
     args = parser.parse_args()
 
     tag = args.tag or subprocess.run(
         ["git", "describe", "--tags", "--abbrev=0"], capture_output=True, text=True, cwd=str(ROOT)
     ).stdout.strip()
     if not tag:
-        raise SystemExit("没有 tag：先 git tag vX.Y.Z")
+        raise SystemExit("没有 tag：先 git tag vX.Y.Z.NN")
+
+    if not version_rule.is_two_digit_revision(tag):
+        raise SystemExit(
+            f"tag {tag} 的修订位不是固定两位，按版本号规则不能发布。"
+            f"正确写法：{version_rule.normalize(tag) if version_rule.is_valid(tag) else 'v<上游三段>.<两位修订位>'}")
 
     zip_path = Path(args.zip) if args.zip else ROOT / "dist" / f"OKWW-GB_{tag}_share.zip"
     if not zip_path.is_file():
@@ -178,6 +197,16 @@ def main() -> int:
     if args.dry_run:
         print("\n--dry-run：没有发送任何请求")
         return 0
+
+    if not args.yes:
+        print("\n发布 Release 会立刻对外公开，且很难干净地收回。")
+        print("确认已经本地验证无误、并得到维护者同意后，原样输入下面的标签：")
+        try:
+            answer = input(f"  {tag} > ").strip()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer != tag:
+            raise SystemExit("输入不一致，已取消发布（没有发送任何请求）。")
 
     client = Client(token(), args.insecure)
     endpoint = f"{API}/repos/{slug}/releases"

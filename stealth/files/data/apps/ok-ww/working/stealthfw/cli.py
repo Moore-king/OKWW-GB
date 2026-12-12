@@ -58,8 +58,13 @@ def cmd_repair(argv: list[str]) -> int:
     ready = shadow.is_ready(root)
     layout = shadow.paths(root)
     # 每次启动都清掉“除当前外、本项目”的旧影子，旧包还在也清；旧包下次启动会重建。
-    orphans = shadow.cleanup_others(layout["root"])
+    # skipped = 正在运行的；failed = 删不掉的。两者都不算成功，必须让用户看见。
+    skipped: list[str] = []
+    failed: list[str] = []
+    orphans = shadow.cleanup_others(layout["root"], current_app=root,
+                                    skipped=skipped, failed=failed)
     print(json.dumps({"report": report, "ready": ready, "orphans_removed": orphans,
+                      "cleanup_skipped_running": skipped, "cleanup_failed": failed,
                       **layout}, indent=2, ensure_ascii=False))
     return 0 if ready else 1
 
@@ -73,13 +78,18 @@ def cmd_cleanup(argv: list[str]) -> int:
     naming.install(settings.get("seed"))
     layout = shadow.paths(root)
     dry_run = "--dry-run" in argv
+    skipped: list[str] = []
+    failed: list[str] = []
     if "--purge-others" in argv:
-        removed = shadow.cleanup_others(layout["root"], dry_run=dry_run)
+        removed = shadow.cleanup_others(layout["root"], current_app=root, dry_run=dry_run,
+                                        skipped=skipped, failed=failed)
     else:
         force = "--force-orphans" in argv
         removed = shadow.cleanup_orphans(layout["root"], current_app=root,
                                          dry_run=dry_run, force=force)
-    print(json.dumps({"dry_run": dry_run, "removed": removed}, indent=2, ensure_ascii=False))
+    print(json.dumps({"dry_run": dry_run, "removed": removed,
+                      "skipped_running": skipped, "failed": failed},
+                     indent=2, ensure_ascii=False))
     return 0
 
 

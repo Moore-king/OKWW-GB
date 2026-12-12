@@ -11,11 +11,11 @@ python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip" --apply ::
 :: 若包内没有官方已删的本地文件，脚本会拦截；确认要删再加 --allow-delete
 python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
 python tools\sync_framework.py             :: 部署源同步（CI 会检查）
-:: 影子：启动时自动清理孤儿；手动检查用 python -m stealthfw cleanup --dry-run
+:: 影子：启动时自动清掉除当前外的本项目旧影子；手动检查用 python -m stealthfw cleanup --purge-others --dry-run
 python tools\check_runtime_deps.py         :: 新增功能依赖是否齐（缺库拒绝打包）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
-git push && git push --tags
-python tools\publish_release.py --tag v3.8.28.0   :: 说明取 CHANGELOG 对应小节，自动传资产
+git push                                   :: 源码先推 master；Release 要等维护者确认
+python tools\publish_release.py --tag v3.8.28.07  :: 说明取 CHANGELOG 对应小节，自动传资产
 ```
 
 ## 升级时容易漏的两件事
@@ -37,13 +37,24 @@ python tools\publish_release.py --tag v3.8.28.0   :: 说明取 CHANGELOG 对应�
 ## 版本号规则
 
 ```
-OKWW-GB 版本 = <ok-ww 官方版本>.<修订位>
+OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 ```
 
-- 上游发新版 → 本项目同步，版本变 `v<官方>.0`，修订位归零；
-- 上游不变、本项目修改 → 修订位 +1。
+- 上游发新版 → 本项目同步，版本变 `v<官方>.00`，修订位归零；
+- 上游不变、本项目修改 → 修订位 +1：`v3.8.28.01`、`v3.8.28.02`……上限 `.99`，
+  到上限必须升上游版本，**不允许**出现第三位修订（字符串序会再次错乱）。
+
+规则的唯一实现在 `tools/version_rule.py`，`upgrade_from_zip.py` 与 CI 都走它；
+不要在别处再手写一份版本号拼接逻辑。
 
 改版本时同步这几个位置：`config.py` 的 `version`、`app.json` 的 `current_version`、
 `CHANGELOG.md` 顶部当前版本与新增小节、`README.md` 的"当前"说明。
 然后用 `build_share_zip.py` 重新打包（包名取 `config.py` 的版本），
 `sha256sum` 生成同名 `.sha256`，最后 `publish_release.py` 发版。
+
+## 发布纪律
+
+**源码可以随时推 master；发 Release / 打 tag 必须先在本地验证并得到维护者同意。**
+开发期间难免有错，把没验证的东西挂到 Releases 上，下载的人拿到的就是坏的。
+流程固定为：改代码 → 本地验证（预检 12 项 + 实启动）→ 提交推送源码 → 维护者确认
+→ 才执行 `build_share_zip.py` + `publish_release.py`。

@@ -21,6 +21,22 @@
 | 8 | `329d45c` | 12-10 18:24 | 新增 `.gitattributes` 并 `git add --renormalize`：py/md/json 用 LF，cmd/bat/ps1 用 CRLF，二进制不做转换 | 之前几次提交的 diff 被行尾变化淹没（如 `__init__.py` 显示改了 684 行，实际只改十几行） |
 | 9 | `a05312d` | 12-10 18:30 | 版本体系：`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一为 `v3.8.25.0`；升级工具改为“官方版本 + `.0`”；新增 `CHANGELOG.md`、`docs/`；重写 `首次使用.txt` | 项目要有自己的版本线，修订位跟随本项目改动 |
 
+## v3.8.28.07（2026-12-12）：修好影子清理 + 两位修订位
+
+| 改了什么 | 为什么 |
+|---|---|
+| `stealthfw/shadow.py`：`_looks_like_shadow` 改为结构判断（`python312.dll` + `app` 入口 + owner/app.json/顶层 `.py`），不再要求 `startup.py` 与 `app.json` 同时存在 | 加载器名按 seed 六选一、coco 影子没有 app.json，旧条件在任何 seed 下都认不出影子，v3.8.28.1～.6 的“清理”删了 0 个 |
+| 同上：新增 `LEGACY_PATH_HINTS`、`_is_in_use()`；`cleanup_others` 增加 `current_app` / `skipped` / `failed` | 老包改名后也要认得出来；正在运行的影子必须跳过并如实报告，不能假装清干净 |
+| `stealthfw/cli.py`：`repair` 与 `cleanup --purge-others` 传出 `skipped` / `failed` | 同上，让使用者看得见没清掉的部分 |
+| 新增 `tools/version_rule.py`、`tools/check_version.py`；CI 改用后者 | 版本号规则此前散落各处、写法不统一；CI 旧正则 `v\d+\.\d+\.\d+\.\d+` 不强制两位修订位 |
+| `tools/upgrade_from_zip.py`：改用 `version_rule`，上游不变时保留修订位；**不再自动打 tag** | 重跑同一份官方包不该白白 +1；打 tag 属于发版动作，要维护者同意 |
+| `tools/publish_release.py`：要求原样输入 tag 确认；拒绝非两位修订位的 tag | 发 Release 是公开且难收回的动作，不能误触 |
+| 文档：README / CHANGELOG / CONTRIBUTING / MAINTENANCE / DEVLOG / PACKAGE / 模板统一口径 | 之前 README 写 `.0`/`.1` 与 CHANGELOG 的 `.07` 自相矛盾，清理说明重复且互相打架 |
+| `tools/sync_framework.py` 同步部署源 | `stealth\files` 里的 `cli.py` / `shadow.py` 落后于运行副本，CI 会挂 |
+
+验证：`tools/check_version.py` 通过；`sync_framework.py --check` 一致；合成影子端到端 17 项全过
+（已发布的 HEAD 代码对照：识别 0 个、删除 0 个）。
+
 ## v3.8.28.1（2026-12-12）：清理孤儿影子
 
 | 改了什么 | 为什么 |
