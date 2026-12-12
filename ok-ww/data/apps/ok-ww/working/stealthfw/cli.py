@@ -56,9 +56,25 @@ def cmd_repair(argv: list[str]) -> int:
         print(f"shadow build failed: {error}", file=sys.stderr)
         return 2
     ready = shadow.is_ready(root)
-    print(json.dumps({"report": report, "ready": ready, **shadow.paths(root)},
-                     indent=2, ensure_ascii=False))
+    layout = shadow.paths(root)
+    orphans = shadow.cleanup_orphans(layout["root"])
+    print(json.dumps({"report": report, "ready": ready, "orphans_removed": orphans,
+                      **layout}, indent=2, ensure_ascii=False))
     return 0 if ready else 1
+
+
+def cmd_cleanup(argv: list[str]) -> int:
+    """手动清理旧影子（默认只删除指向的安装已不存在的）。"""
+    from stealthfw import app_dir, load_settings, naming, shadow
+
+    root = app_dir()
+    settings = load_settings(root)
+    naming.install(settings.get("seed"))
+    layout = shadow.paths(root)
+    dry_run = "--dry-run" in argv
+    removed = shadow.cleanup_orphans(layout["root"], dry_run=dry_run)
+    print(json.dumps({"dry_run": dry_run, "removed": removed}, indent=2, ensure_ascii=False))
+    return 0
 
 
 def cmd_status(argv: list[str]) -> int:
@@ -105,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     table = {
         "prepare": cmd_prepare,
         "repair": cmd_repair,
+        "cleanup": cmd_cleanup,
         "status": cmd_status,
         "selfcheck": cmd_selfcheck,
         "verify": cmd_verify,

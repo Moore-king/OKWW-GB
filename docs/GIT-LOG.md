@@ -21,6 +21,14 @@
 | 8 | `329d45c` | 12-10 18:24 | 新增 `.gitattributes` 并 `git add --renormalize`：py/md/json 用 LF，cmd/bat/ps1 用 CRLF，二进制不做转换 | 之前几次提交的 diff 被行尾变化淹没（如 `__init__.py` 显示改了 684 行，实际只改十几行） |
 | 9 | `a05312d` | 12-10 18:30 | 版本体系：`config.py`、`app.json`、`stealth_launch.cmd`、`ok-ww.cmd` 统一为 `v3.8.25.0`；升级工具改为“官方版本 + `.0`”；新增 `CHANGELOG.md`、`docs/`；重写 `首次使用.txt` | 项目要有自己的版本线，修订位跟随本项目改动 |
 
+## v3.8.28.1（2026-12-12）：清理孤儿影子
+
+| 改了什么 | 为什么 |
+|---|---|
+| `stealthfw/shadow.py` 新增 `cleanup_orphans`；`cli.py` 的 `repair` 每次启动调用，并新增 `cleanup` 命令 | 换包会生成新影子，旧影子指向的安装删掉后不应永久残留 |
+| 只删 `app` 联接目标缺失的孤儿；目标仍在的跳过 | 两个版本可能并存，不能抢正在用的影子 |
+| README / 首次使用 / MAINTENANCE / CHANGELOG 写清规则与手动清理 | 使用者需要知道旧影子去哪了、怎么处理 |
+
 ## v3.8.28.0（2026-12-12）：跟随官方 3.8.28
 
 | 改了什么 | 为什么 |

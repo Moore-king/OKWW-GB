@@ -406,6 +406,82 @@ def is_ready(app_dir: str | None = None) -> bool:
             and os.path.isdir(os.path.join(layout["root"], "DLLs")))
 
 
+_ORPHAN_MARKERS = ("startup.py", "app.json", "python312.dll")
+_LINK_DIRS = ("app", "Lib", "DLLs", "Scripts", "tcl")
+
+
+def _looks_like_shadow(path: str) -> bool:
+    """结构上像不像我们建的影子：宿主脚本 + 应用联接 + 运行时文件。"""
+    return all(os.path.exists(os.path.join(path, name)) for name in _ORPHAN_MARKERS)
+
+
+def _app_target_missing(path: str) -> bool:
+    """影子的 app 是否指向一个已经不存在 / 断掉的安装。"""
+    app = os.path.join(path, "app")
+    if not os.path.lexists(app):
+        return False
+    if _is_reparse(app) or os.path.islink(app):
+        return not os.path.isdir(os.path.realpath(app))
+    try:
+        with open(os.path.join(app, _COPY_MARK), "r", encoding="utf-8") as handle:
+            target = handle.read().strip()
+        return not os.path.isdir(target)
+    except OSError:
+        return False
+
+
+def _remove_shadow(path: str) -> bool:
+    """只删影子目录本身，不跟随 junction（rmdir 删链接，不删目标）。"""
+    try:
+        for name in _LINK_DIRS:
+            entry = os.path.join(path, name)
+            if not os.path.lexists(entry):
+                continue
+            if _is_reparse(entry) or os.path.islink(entry):
+                os.rmdir(entry)
+            else:
+                shutil.rmtree(entry)  # mklink 不可用时的复制副本，删了无影响
+        for entry in os.scandir(path):
+            if entry.is_file(follow_symlinks=False):
+                os.unlink(entry.path)
+        os.rmdir(path)
+        return True
+    except OSError as error:
+        logger.debug("cannot remove orphan shadow %s: %s", path, error)
+        return False
+
+
+def cleanup_orphans(current_root: str | None = None, parents=None, dry_run: bool = False) -> list[str]:
+    """清理“指向的安装已经不在了”的旧影子。
+
+    只动确定不可用的：结构完整（startup.py/app.json/python312.dll），且 app 联接的目标
+    目录不存在。指向仍在的安装一律跳过——两个版本可能同时在用，不能抢链接。
+    """
+    from stealthfw import naming
+
+    keep = ""
+    if current_root:
+        keep = os.path.normcase(os.path.realpath(current_root))
+    removed: list[str] = []
+    for parent in (parents or naming.shadow_parents()):
+        if not os.path.isdir(parent):
+            continue
+        for entry in os.scandir(parent):
+            if not entry.is_dir(follow_symlinks=False):
+                continue
+            path = entry.path
+            if keep and os.path.normcase(os.path.realpath(path)) == keep:
+                continue
+            if not _looks_like_shadow(path) or not _app_target_missing(path):
+                continue
+            if dry_run:
+                removed.append(path)
+                continue
+            if _remove_shadow(path):
+                removed.append(path)
+    return removed
+
+
 def launch(app_dir: str | None = None, extra_args: list[str] | None = None) -> list[str]:
     layout = paths(app_dir)
     return [layout["exe"], layout["loader"], *(extra_args or [])]

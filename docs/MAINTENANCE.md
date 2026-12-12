@@ -11,6 +11,7 @@ python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip" --apply ::
 :: 若包内没有官方已删的本地文件，脚本会拦截；确认要删再加 --allow-delete
 python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
 python tools\sync_framework.py             :: 部署源同步（CI 会检查）
+:: 影子：启动时自动清理孤儿；手动检查用 python -m stealthfw cleanup --dry-run
 python tools\check_runtime_deps.py         :: 新增功能依赖是否齐（缺库拒绝打包）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
 git push && git push --tags

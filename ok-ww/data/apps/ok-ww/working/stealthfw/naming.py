@@ -67,6 +67,12 @@ def install(seed: str | None = None) -> dict:
     return dict(_state)
 
 
+def shadow_parents() -> list[str]:
+    """可能存放影子运行时的父目录（历史 seed 可能落在不同池里）。"""
+    base = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
+    return [os.path.join(base, name) for name in _POOLS["folder"]]
+
+
 def get(key: str, default=None):
     return _state.get(key, default)
 
