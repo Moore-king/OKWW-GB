@@ -240,6 +240,10 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
   - 事后加固：新增 tools/check_runtime_deps.py（打包前查 websockets，缺库直接中止）；
     upgrade_from_zip 默认拦截“官方没有的非缓存文件”删除（--allow-delete 才放行），
     PRESERVE 增加 tests。
+  - 更新与影子的关系（2026-12-12 核对代码后确认）：换包不会删除旧影子；新包 `stealth.json`
+    去 seed，首次启动生成新 seed → 新影子，旧影子弃用但不自动清理。若复制旧
+    `working\stealth.json` 到新包，同 seed 会复用同一影子，`shadow.build` 发现 app 联接
+    指向旧路径会自动摘掉并改指新包。README 原先“会沿用原 seed”的说法不准确，已修正。
 
 2026-12-11 12:22 v3.8.26.0：跟上官方 3.8.26（本项目第一次随官方发版）
   - 流程：`tools\upgrade_from_zip.py "<官方 full 包>"` 先预览 → `--apply` 执行。
