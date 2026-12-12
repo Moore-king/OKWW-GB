@@ -15,6 +15,14 @@ git push && git push --tags
 python tools\publish_release.py --tag v3.8.28.0   :: 说明取 CHANGELOG 对应小节，自动传资产
 ```
 
+## 升级时容易漏的两件事
+
+1. **官方包根新增的 `ok-ww-updater.cmd` / `pyappify-package.json` 不要带**：它们会激活
+   pyappify 的整包自动更新，第一次运行就把 `config.py` 的 `plugin=True` 冲掉。
+2. **新功能可能引入运行时缺的库**：例如 v3.8.28 的云游戏 DevTools 任务懒加载
+   `websockets`。先比对官方包与本地 `python312.dll` 的哈希；一致就只把缺的
+   `site-packages/<库>` 补进本地运行时，不要整目录替换 python。
+
 ## 发版前必须复验
 
 升级后必须用管理员跑一次 `OKWW-GB 启动.cmd -NoLaunch` 复验 12 项预检，再发 Release。
