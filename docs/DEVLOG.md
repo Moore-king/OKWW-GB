@@ -10,7 +10,7 @@
     保留，绝不误删另一项目正在用的影子。三处副本（working / 部署源 / coco）同改。
   - 归属判定补 `LEGACY_PATH_HINTS`（okww / ok-ww / mcww），老包改名也认得出来；
     新增 `_is_in_use()`：正在运行的影子跳过并如实报在 `cleanup_skipped_running`。
-  - 版本号规则：上游 v3.8.28 → `.00`，本项目改动递增 `.01`…`.99`；避免字符串排序 `.9` > `.10`。
+  - 版本号规则：上游 v3.8.28 → `.00`，本项目改动递增 `.01`…`.99`；避免字符串排序时 `.10` 排到 `.9` 前面。
     唯一实现在 `tools/version_rule.py`，`check_version.py`（CI）与 `upgrade_from_zip.py`、
     `publish_release.py` 都走它。
   - 发布纪律：`upgrade_from_zip.py` 不再自动打 tag；`publish_release.py` 要求原样输入 tag
