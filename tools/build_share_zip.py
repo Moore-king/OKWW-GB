@@ -195,13 +195,11 @@ def main() -> int:
                       "首次使用.txt", "CHANGELOG.md", "NOTICE.md", "LICENSE")
         root_files = {}
         for rn in root_names:
-            entry = "OKWW-GB/" + rn
-            try:
-                data_root = zf.read(entry)
-            except KeyError:
-                continue
-            root_files[rn] = {"size": len(data_root),
-                              "sha256": hashlib.sha256(data_root).hexdigest()}
+            source = ROOT / rn
+            if source.is_file():
+                data_root = source.read_bytes()
+                root_files[rn] = {"size": len(data_root),
+                                  "sha256": hashlib.sha256(data_root).hexdigest()}
         package = {
             "format": 1,
             "app": "ok-ww",
