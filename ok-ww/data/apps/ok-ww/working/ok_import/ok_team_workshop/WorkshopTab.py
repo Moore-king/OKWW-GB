@@ -11,7 +11,10 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
-from PySide6.QtCore import QPointF, Qt, QSize, QUrl, Signal
+import concurrent.futures
+import threading
+
+from PySide6.QtCore import QPointF, Qt, QSize, QUrl, Signal, QTimer
 from PySide6.QtGui import (
     QColor, QDesktopServices, QFontMetricsF, QPainter, QPixmap, QTextCursor, QTextFormat, QTextLayout,
 )
@@ -838,54 +841,88 @@ def fetch_workshop_json(urls, limit):
         "Workshop data source is unavailable. The original repository is offline and no mirror responded."))
 
 
+MERGED_CACHE_KEY = "merged-teams-v1"
+
+
+def _merged_cache_read():
+    if WORKSHOP_NET is not None:
+        try:
+            return WORKSHOP_NET._cache_read(MERGED_CACHE_KEY)
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _merged_cache_write(codes):
+    if WORKSHOP_NET is not None:
+        try:
+            WORKSHOP_NET._cache_write(MERGED_CACHE_KEY, codes)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def fetch_all_workshop_teams():
-    """拉取全部索引源并做**并集合并**。
+    """拉取全部索引源并做**并集合并**（三源**并发**请求，总耗时≈单源）。
 
     三个源格式完全一致（都是 ok-ww char-code CI 的 teams.json），但覆盖不同：
     coco-ww-char-code 持续更新（主源），社区快照里有 4 个队伍 / 10 份代码是
     coco 仓库没有的——按 slug 合并队伍、按文件名合并代码，谁都不丢。
-    某个源失败不影响其余源；全部失败才报错（fetch_workshop_json 的行为）。
+    某个源失败不影响其余源；全部失败才报错。
     """
+    cached = _merged_cache_read()
+    if isinstance(cached, list):
+        return cached
+
+    def fetch_one(index_url):
+        payload = fetch_workshop_json((index_url,), 5_000_000)
+        teams = payload.get("teams") if isinstance(payload, dict) else None
+        return index_url, (teams if isinstance(teams, list) else [])
+
     merged_codes = {}
     merged_members = {}
     failures = []
     got_any = False
-    for index_url in WORKSHOP_INDEX_URLS:
-        try:
-            payload = fetch_workshop_json((index_url,), 5_000_000)
-        except Exception as error:  # noqa: BLE001 - 单源失败换下一个
-            logger.warning(f"char code workshop index failed: {index_url}: {error}")
-            failures.append(f"{index_url}: {error}")
-            continue
-        got_any = True
-        if not isinstance(payload, dict) or not isinstance(payload.get("teams"), list):
-            continue
-        for team_entry in payload["teams"]:
-            if not isinstance(team_entry, dict):
+    # 三个源并发抓取（v1.2.0 曾串行循环，主线程被堵 3 倍时间——实测界面未响应）
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(WORKSHOP_INDEX_URLS),
+                                               thread_name_prefix="workshop-idx") as pool:
+        futures = {pool.submit(fetch_one, url): url for url in WORKSHOP_INDEX_URLS}
+        for future in concurrent.futures.as_completed(futures, timeout=30):
+            index_url = futures[future]
+            try:
+                index_url, teams = future.result()
+            except Exception as error:  # noqa: BLE001 - 单源失败换下一个
+                logger.warning(f"char code workshop index failed: {index_url}: {error}")
+                failures.append(f"{index_url}: {error}")
                 continue
-            slug = team_entry.get("slug") or team_entry.get("team", "")
-            team_str = team_entry.get("team", "")
-            members = team_entry.get("members", [])
-            if slug and slug not in merged_members:
-                merged_members[slug] = members or team_str
-            for code in team_entry.get("codes", []):
-                if not isinstance(code, dict):
+            got_any = True
+            for team_entry in teams:
+                if not isinstance(team_entry, dict):
                     continue
-                item = dict(code)
-                if not item.get("team"):
-                    item["team"] = team_str
-                if not item.get("members"):
-                    item["members"] = merged_members.get(slug, members)
-                key = (slug, item.get("filename") or item.get("rawUrl") or item.get("downloadUrl"))
-                # 同名代码多源都在时优先 coco 主源（持续更新、URL 最可能有效）
-                if key not in merged_codes or index_url == WORKSHOP_INDEX_URLS[0]:
-                    merged_codes[key] = item
+                slug = team_entry.get("slug") or team_entry.get("team", "")
+                team_str = team_entry.get("team", "")
+                members = team_entry.get("members", [])
+                if slug and slug not in merged_members:
+                    merged_members[slug] = members or team_str
+                for code in team_entry.get("codes", []):
+                    if not isinstance(code, dict):
+                        continue
+                    item = dict(code)
+                    if not item.get("team"):
+                        item["team"] = team_str
+                    if not item.get("members"):
+                        item["members"] = merged_members.get(slug, members)
+                    key = (slug, item.get("filename") or item.get("rawUrl") or item.get("downloadUrl"))
+                    # 同名代码多源都在时优先 coco 主源（持续更新、URL 最可能有效）
+                    if key not in merged_codes or index_url == WORKSHOP_INDEX_URLS[0]:
+                        merged_codes[key] = item
     if not got_any:
         raise ValueError(failures[0] if failures else translate_ui(
             "Workshop data source is unavailable. The original repository is offline and no mirror responded."))
 
     all_codes = list(merged_codes.values())
-    return sorted(all_codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
+    all_codes.sort(key=lambda code: int(code.get("timestamp") or 0), reverse=True)
+    _merged_cache_write(all_codes)
+    return all_codes
 
 
 def fetch_workshop_codes(team):
@@ -1925,11 +1962,37 @@ class CharacterCodeTab(CustomTab):
         # An import selects the imported team, so ask before anything is downloaded.
         if not self._guard_unsaved_changes():
             return
+        if getattr(self, "_workshop_loading", False):
+            return
+        # 缓存命中（12 小时内加载过）→ 毫秒级直接弹窗
+        cached = _merged_cache_read()
+        if isinstance(cached, list):
+            self._show_workshop_dialog(cached)
+            return
+        # 否则后台线程拉取（v1.2.0 在主线程同步拉三源，界面直接未响应——实测）
+        self._workshop_loading = True
+        show_info_bar(self.window(),
+                      self.tr("Loading workshop from multiple sources (first time takes a few seconds)..."),
+                      title=self.tr("Workshop"))
+        threading.Thread(target=self._load_workshop_async, daemon=True).start()
+
+    def _load_workshop_async(self):
+        codes = None
+        error = ""
         try:
             codes = fetch_all_workshop_teams()
-        except Exception as e:
-            show_info_bar(self.window(), str(e), title=self.tr("Workshop Error"), error=True)
+        except Exception as e:  # noqa: BLE001
+            error = str(e)
+        QTimer.singleShot(0, lambda: self._finish_open_workshop(codes, error))
+
+    def _finish_open_workshop(self, codes, error):
+        self._workshop_loading = False
+        if error or not isinstance(codes, list):
+            show_info_bar(self.window(), str(error), title=self.tr("Workshop Error"), error=True)
             return
+        self._show_workshop_dialog(codes)
+
+    def _show_workshop_dialog(self, codes):
         dialog = WorkshopDialog(codes, parent=self.window())
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
         dialog.exec()
