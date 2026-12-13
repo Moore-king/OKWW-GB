@@ -27,6 +27,15 @@
 **适合**：想开箱即用、不想自己配 Python 环境的人。
 **不适合**：想改游戏逻辑或加新功能的人——那应该直接用上游 ok-ww。
 
+## 队伍工坊插件
+
+本包内置 **[ok-team-workshop-GB](https://github.com/Moore-king/ok-team-workshop-GB)**
+队伍工坊插件（浏览社区配队 / 一键导入 / 角色代码编辑 / 内置与导入切换）。数据源为
+**多源并集**：[coco-ww-char-code](https://github.com/wk321425/coco-ww-char-code)
+（coco-ww 官方工坊数据源，持续更新）为主源，旧 ok-ww 配队仓库的社区快照为备源——
+上游更新新队伍后，工坊 12 小时缓存刷新内自动收到。插件随发行包内置更新，
+不再提供单独的插件更新入口。
+
 ## 下载与首次启动
 
 1. 到 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `OKWW-GB_v<版本>_share.zip`（约 300 MB）；
@@ -121,7 +130,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 前面，看起来像版本乱序；两位之后 `.09` 在 `.10` 前面，字符串序与数值序一致。到 `.99` 就
 不允许再往上加，必须升上游版本（规则实现在 `tools/version_rule.py`，CI 会校验写法）。
 
-当前：**v3.8.30.07**（上游基线 ok-ww v3.8.30，2026-12-13 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.30.08**（上游基线 ok-ww v3.8.30，2026-12-13 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 软件内自动更新（v3.8.28.11 起）
 
