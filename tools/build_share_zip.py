@@ -56,11 +56,13 @@ SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
               # 官方裸启动器：不带隐蔽层直接跑 main.py，双击等于绕过整个隐蔽层，
               # 绝不进发行包（包根只保留「OKWW-GB 启动.cmd」一个入口）。
               "ok-ww.cmd",
+              # 工具日志/临时文件（_ghzip_backfill.log 曾混进 .07/.08 发行包）
+              "_ghzip_backfill.log", "_updtest", "_shadowtest", "_wtest", "_hist",
               # Windows Defender 对 pip 自带的这两个启动器 exe 有长期误报、会实时隔离，
               # 留在包里会导致首装缺文件、更新校验回滚（verify 要求清单文件全部存在）。
               # 本应用运行时用不到它们（distlib 只在 pip 生成 exe 启动器时使用）。
               "t32.exe", "w32.exe"}
-SKIP_SUFFIX = {".pyc", ".pyo"}
+SKIP_SUFFIX = {".pyc", ".pyo", ".log"}  # 工具日志绝不进发行包（_ghzip_backfill.log 曾混入 .07/.08）
 KEEP_CONFIGS = {"ui_config.json", "Basic Options.json"}
 EMPTY_DIRS = ["ok-ww/data/apps/ok-ww/working/logs",
               "ok-ww/data/apps/ok-ww/working/screenshots",
