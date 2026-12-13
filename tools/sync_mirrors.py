@@ -39,7 +39,7 @@ GITHUB_REPO = "Moore-king/OKWW-GB"
 CNB_REPO = "Moore-king/OKWW-GB"
 CNB_WEB = "https://cnb.cool"
 CNB_API = "https://api.cnb.cool"
-ATOMGIT_NS = "2501_92161420"
+ATOMGIT_NS = "Moore-king"
 ATOMGIT_WEB = "https://atomgit.com"
 ATOMGIT_API = "https://api.atomgit.com/api/v5"
 

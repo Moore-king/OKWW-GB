@@ -36,7 +36,7 @@ WORK = APP / "working"
 # 更新器永远不碰。包根仍然只有唯一启动器，不会多出第二个可双击文件。
 GITHUB_REPO = "Moore-king/OKWW-GB"
 CNB_BASE = "https://cnb.cool/Moore-king/OKWW-GB/-/releases/download/stable/"
-ATOMGIT_BASE = "https://atomgit.com/2501_92161420/OKWW-GB/releases/download/stable/"
+ATOMGIT_BASE = "https://atomgit.com/Moore-king/OKWW-GB/releases/download/stable/"
 INDEX_NAME = "okww-gb-win32-update.json"
 APP_PREFIX = "ok-ww/data/apps/ok-ww/"  # 清单相对此目录（= python/ 的上一层）
 # 用户数据：更新器不清单、不覆盖（seed/个人设置/状态文件）
