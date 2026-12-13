@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v3.8.30（游戏逻辑、识别模型、任务流程一行未改） |
-| **附带** | 队伍工坊插件 1.2.x（多源并集：coco-ww-char-code 主源持续更新 + 快照备源）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
+| **附带** | 队伍工坊插件 [1.2.x](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
 | **形态** | 便携目录，解压即用；自带 Python 3.12 运行时，不需要装环境 |
 | **更新** | 软件内一键更新（v3.8.28.11 起，GitHub → CNB → AtomGit 三源自动切换）；手动整包保留为兜底 |
 
@@ -121,7 +121,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 前面，看起来像版本乱序；两位之后 `.09` 在 `.10` 前面，字符串序与数值序一致。到 `.99` 就
 不允许再往上加，必须升上游版本（规则实现在 `tools/version_rule.py`，CI 会校验写法）。
 
-当前：**v3.8.30.06**（上游基线 ok-ww v3.8.30，2026-12-13 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.30.07**（上游基线 ok-ww v3.8.30，2026-12-13 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 软件内自动更新（v3.8.28.11 起）
 
@@ -130,6 +130,9 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 - 「关于」页的更新卡片带**更新源下拉框**（自动 / GitHub / 国内镜像），选择写进
   配置、重启仍生效；下载按所选源优先、其余源自动兜底；
+- 队伍工坊插件随发行包内置更新，插件独立仓库见
+  [ok-team-workshop-GB](https://github.com/Moore-king/ok-team-workshop-GB)；
+  救急更新器是包根的「OKWW-GB 救急更新.cmd」（主程序打不开时用）；
 - 你的 `stealth.json`（伪装名 seed）、`configs` 配队、日志不在更新范围里；
 - 影子运行时在 `%LOCALAPPDATA%` 下，靠 `app` 联接指向安装目录：软件内更新替换的
   是安装目录里的文件，**当前影子无需重建**（联接看过去就是新文件）；下次双击

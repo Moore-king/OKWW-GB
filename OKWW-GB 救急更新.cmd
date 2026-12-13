@@ -3,9 +3,9 @@ chcp 65001 >nul
 setlocal EnableExtensions
 rem Emergency updater: run the in-app update engine directly.
 rem Use this when the app itself cannot start. ASCII only (cmd mis-parses CJK).
-rem Layout note: this script lives in ok-ww\, the app dir is ok-ww\data\apps\ok-ww\.
+rem Layout note: this script lives in the package root; the app dir is ok-ww\data\apps\ok-ww\.
 rem Line endings MUST be CRLF: convert if git shows LF (eol=crlf in .gitattributes).
-set "APPDIR=%~dp0data\apps\ok-ww"
+set "APPDIR=%~dp0ok-ww\data\apps\ok-ww"
 fltmc >nul 2>&1
 if errorlevel 1 (
     set "SELF=%~f0"
@@ -40,7 +40,7 @@ if "%SRC%"=="1" set "PYAPPIFY_UPDATE_SOURCE=github"
 if "%SRC%"=="2" set "PYAPPIFY_UPDATE_SOURCE=http"
 
 cd /d "%APPDIR%\working"
-"%APPDIR%\python\python.exe" -m pyappify.package_update --run-cmd "%~dp0..\OKWW-GB 启动.cmd" %*
+"%APPDIR%\python\python.exe" -m pyappify.package_update --run-cmd "%~dp0OKWW-GB 启动.cmd" %*
 set "RC=%ERRORLEVEL%"
 echo.
 if not "%RC%"=="0" (
