@@ -72,8 +72,11 @@ BASE_CHAR_URL = "https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves
 # These public snapshots are used in order, and the first one that answers wins.
 UPLOAD_TEAM_URL = "https://github.com/yamadafz/ok-ww-char-code"
 WORKSHOP_INDEX_URLS = (
-    "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams.json",
+    # 主源：coco-ww 官方工坊仓库，GitHub Actions 随 PR 自动重建（持续更新、队伍最活跃）
+    "https://raw.githubusercontent.com/wk321425/coco-ww-char-code/main/teams.json",
+    # 备源：旧 ok-ww 配队仓库的社区快照（有 4 个队伍 / 10 份代码是 coco 仓库没有的）
     "https://raw.githubusercontent.com/derek3411888/ok-ww-char-code/main/teams.json",
+    "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams.json",
 )
 WORKSHOP_TEAM_URLS = tuple(
     url.replace("/teams.json", "/teams/{slug}.json") for url in WORKSHOP_INDEX_URLS)
@@ -836,27 +839,52 @@ def fetch_workshop_json(urls, limit):
 
 
 def fetch_all_workshop_teams():
-    payload = fetch_workshop_json(WORKSHOP_INDEX_URLS, 5_000_000)
-    if not isinstance(payload, dict) or not isinstance(payload.get("teams"), list):
-        raise ValueError(translate_ui("Workshop response is invalid."))
+    """拉取全部索引源并做**并集合并**。
 
-    all_codes = []
-    for team_entry in payload["teams"]:
-        if not isinstance(team_entry, dict):
+    三个源格式完全一致（都是 ok-ww char-code CI 的 teams.json），但覆盖不同：
+    coco-ww-char-code 持续更新（主源），社区快照里有 4 个队伍 / 10 份代码是
+    coco 仓库没有的——按 slug 合并队伍、按文件名合并代码，谁都不丢。
+    某个源失败不影响其余源；全部失败才报错（fetch_workshop_json 的行为）。
+    """
+    merged_codes = {}
+    merged_members = {}
+    failures = []
+    got_any = False
+    for index_url in WORKSHOP_INDEX_URLS:
+        try:
+            payload = fetch_workshop_json((index_url,), 5_000_000)
+        except Exception as error:  # noqa: BLE001 - 单源失败换下一个
+            logger.warning(f"char code workshop index failed: {index_url}: {error}")
+            failures.append(f"{index_url}: {error}")
             continue
-        team_str = team_entry.get("team", "")
-        members = team_entry.get("members", [])
-        codes = team_entry.get("codes", [])
-        for code in codes:
-            if not isinstance(code, dict):
+        got_any = True
+        if not isinstance(payload, dict) or not isinstance(payload.get("teams"), list):
+            continue
+        for team_entry in payload["teams"]:
+            if not isinstance(team_entry, dict):
                 continue
-            item = dict(code)
-            if "team" not in item or not item["team"]:
-                item["team"] = team_str
-            if "members" not in item or not item["members"]:
-                item["members"] = members
-            all_codes.append(item)
+            slug = team_entry.get("slug") or team_entry.get("team", "")
+            team_str = team_entry.get("team", "")
+            members = team_entry.get("members", [])
+            if slug and slug not in merged_members:
+                merged_members[slug] = members or team_str
+            for code in team_entry.get("codes", []):
+                if not isinstance(code, dict):
+                    continue
+                item = dict(code)
+                if not item.get("team"):
+                    item["team"] = team_str
+                if not item.get("members"):
+                    item["members"] = merged_members.get(slug, members)
+                key = (slug, item.get("filename") or item.get("rawUrl") or item.get("downloadUrl"))
+                # 同名代码多源都在时优先 coco 主源（持续更新、URL 最可能有效）
+                if key not in merged_codes or index_url == WORKSHOP_INDEX_URLS[0]:
+                    merged_codes[key] = item
+    if not got_any:
+        raise ValueError(failures[0] if failures else translate_ui(
+            "Workshop data source is unavailable. The original repository is offline and no mirror responded."))
 
+    all_codes = list(merged_codes.values())
     return sorted(all_codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
 
 

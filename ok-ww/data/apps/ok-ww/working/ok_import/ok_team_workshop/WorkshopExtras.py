@@ -38,7 +38,7 @@ LOCAL_FILES = (
 ATOM_FEED = 'https://github.com/{repository}/releases.atom'
 EXPANDED_ASSETS = 'https://github.com/{repository}/releases/expanded_assets/{tag}'
 RELEASES_PAGE = 'https://github.com/{repository}/releases'
-FALLBACK_REPOSITORY = 'Ryshcyn/ok-team-workshop'
+FALLBACK_REPOSITORY = 'Moore-king/ok-team-workshop-GB'
 PLUGIN_DIR = Path(__file__).resolve().parent
 PLUGIN_NAMESPACE = PLUGIN_DIR.name
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -262,6 +263,15 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     except OSError as error:
         logger.debug("cannot write shadow owner: %s", error)
 
+    # 版本对账（v3.8.30.03 实测的自愈）：app.json 的 current_version 是影子版本线与
+    # 界面版本徽标的依据。旧版更新器（.30.02 及更早）替换了文件却没人推进它，导致
+    # "软件内更新成功 → 重启 → 显示旧版本"。每次启动器跑 build 时把 app.json 对齐到
+    # working/config.py 的真实版本——已经停在旧徽标的安装，双击一次启动器即自愈。
+    try:
+        _reconcile_app_version(layout)
+    except Exception as error:
+        logger.debug("app version reconcile skipped: %s", error)
+
     report = {}
     # pythonw.exe keeps the app console-less, exactly like the shipped launcher.
     console_free = os.path.join(runtime, "pythonw.exe")
@@ -488,6 +498,36 @@ def _legacy_version(path: str) -> str:
         if version:
             return version
     return ""
+
+
+def _reconcile_app_version(layout) -> None:
+    """把安装目录 app.json 的 current_version 对齐到 working/config.py 的真实版本。
+
+    版本不一致 = 旧更新器（.30.02 及更早）替换了文件但没推进 app.json。只改
+    版本相关键，running/last_start 等运行状态原样保留；config.py 读不到就跳过。
+    """
+    app_dir = layout.get("app_dir") if isinstance(layout, dict) else None
+    if not app_dir:
+        return
+    app_json = os.path.join(os.path.dirname(app_dir), "app.json")
+    if not os.path.isfile(app_json):
+        return
+    config_py = os.path.join(app_dir, "working", "config.py")
+    if not os.path.isfile(config_py):
+        return
+    match = re.search(r'version\s*=\s*"(v[0-9.]+)"',
+                      open(config_py, encoding="utf-8", errors="replace").read())
+    if not match:
+        return
+    real_version = match.group(1)
+    with open(app_json, encoding="utf-8-sig") as handle:
+        document = json.load(handle)
+    if not isinstance(document, dict) or document.get("current_version") == real_version:
+        return
+    document["current_version"] = real_version
+    with open(app_json, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, ensure_ascii=False, indent=4)
+    logger.info("app.json current_version reconciled -> %s", real_version)
 
 
 def _owner(path: str) -> str:
