@@ -188,11 +188,26 @@ def main() -> int:
             if index % 500 == 0:
                 print(f"  ... {index}/{len(files)}")
         # 更新清单：官方 package_update 依赖它做增量对比与校验
+        # 根级文件（启动器/一键更新器/文档）单独登记为 root_files——它们在
+        # app 目录之外，官方机制不覆盖；我们的 applier 补丁会把它们同步到
+        # 安装根（v3.8.30.10，修群友 .06→.08 缺救急更新器的问题）。
+        root_names = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd",
+                      "首次使用.txt", "CHANGELOG.md", "NOTICE.md", "LICENSE")
+        root_files = {}
+        for rn in root_names:
+            entry = "OKWW-GB/" + rn
+            try:
+                data_root = zf.read(entry)
+            except KeyError:
+                continue
+            root_files[rn] = {"size": len(data_root),
+                              "sha256": hashlib.sha256(data_root).hexdigest()}
         package = {
             "format": 1,
             "app": "ok-ww",
             "profile": "GB",
             "platform": "win32",
+            "root_files": root_files,
             "version": version,
             "repository": GITHUB_REPO,
             "index_name": INDEX_NAME,

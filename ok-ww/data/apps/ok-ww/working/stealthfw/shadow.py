@@ -280,6 +280,11 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
         if os.path.isfile(junk):
             os.remove(junk)
             logger.info("removed stray tool log: %s", junk)
+        # 救急更新器已改名「OKWW-GB一键更新.cmd」，旧名文件由根级同步写入新文件后清理
+        old_junk = os.path.join(install_root, "OKWW-GB 救急更新.cmd")
+        if os.path.isfile(old_junk) and os.path.isfile(os.path.join(install_root, "OKWW-GB一键更新.cmd")):
+            os.remove(old_junk)
+            logger.info("removed renamed rescue updater: %s", old_junk)
     except Exception as error:
         logger.debug("stray log cleanup skipped: %s", error)
 

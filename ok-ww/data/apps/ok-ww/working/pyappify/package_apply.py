@@ -364,6 +364,33 @@ def plan_changes(zip_file, old_package):
     return writes, deletes, [], new_package, False
 
 
+def _root_writes(zip_file, names, prefix, new_package, old_package):
+    """(zip_entry, disk_name) 列表：发行包根级文件的写入计划（OKWW-GB 补丁）。
+
+    根级文件（启动器/一键更新器/文档）在 app 目录之外，官方机制不覆盖；
+    v3.8.30.06→.08 的群友目录缺「一键更新器」就是根级文件无法随更到达。
+    清单的 ``root_files`` 登记 sha256：与包内字节校验一致才写，写不进不回滚
+    app 目录（根级写入独立进行，失败只记日志）。
+    """
+    root_files = new_package.get("root_files") or {}
+    if not root_files:
+        return []
+    top = prefix.split("/", 1)[0] + "/" if prefix.count("/") >= 4 else ""
+    if not top:
+        return []
+    out = []
+    for name, meta in root_files.items():
+        entry = top + name
+        if entry not in names:
+            continue
+        if old_package:
+            old_meta = (old_package.get("root_files") or {}).get(name)
+            if old_meta and old_meta.get("sha256") == meta.get("sha256"):
+                continue  # 根级文件没变，不重写
+        out.append((entry, name))
+    return out
+
+
 def unchanged_files(app_dir, new_package, writes, old_package=None):
     """The files of ``writes`` already on disk as the new version has them.
 
@@ -439,13 +466,33 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True):
             writes = [rel for rel in writes if rel not in same]
             log.info("%d files are already up to date; writing %d.", len(same), len(writes))
         members = _zip_members(zip_file)
+        raw_names = {_zip_name(i.filename): i for i in zip_file.infolist() if not i.is_dir()}
+        prefix = app_prefix(raw_names)
         transaction = Transaction(app_dir, backup_dir, log)
+        root_writes = _root_writes(zip_file, raw_names, prefix, new_package, old_package)
         try:
             for rel in deletes:
                 transaction.move_aside(rel)
             for rel in writes:
                 transaction.write(rel, zip_file, members[rel])
             verify(app_dir, new_package, writes)
+            # 根级文件：写到安装根（app 目录外，独立于事务；先校验 sha 再原子替换）
+            import hashlib as _hashlib
+            install_root = app_dir
+            for _ in range(4):
+                install_root = os.path.dirname(install_root)
+            for entry, name in root_writes:
+                data = zip_file.read(entry)
+                meta = (new_package.get("root_files") or {}).get(name) or {}
+                if meta.get("sha256") and _hashlib.sha256(data).hexdigest() != meta["sha256"]:
+                    log.info("root file %s sha mismatch; skipped", name)
+                    continue
+                target = os.path.join(install_root, name)
+                tmp = target + ".sfw-tmp"
+                with open(tmp, "wb") as handle:
+                    handle.write(data)
+                os.replace(tmp, target)
+                log.info("root file updated: %s", name)
         except Exception:
             log.info("Restoring the previous version's files...")
             if transaction.rollback():
