@@ -148,25 +148,9 @@ def install(tab_cls):
 
 
 def attach(tab):
-    if getattr(tab, '_ok_workshop_update_button', None) is not None:
-        return
-    splitter = tab.findChild(QSplitter)
-    left = splitter.widget(0) if splitter is not None and splitter.count() else None
-    layout = left.layout() if left is not None else None
-    if layout is None:
-        return
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 4, 0, 0)
-    button = Button('更新插件', icon='refresh')
-    button.setToolTip('从 GitHub 检查新版本，下载后重启 ok-ww 生效')
-    label = QLabel('')
-    row.addWidget(button, 1)
-    row.addWidget(label)
-    layout.addLayout(row)
-    button.clicked.connect(lambda: _start_update(tab, button, label))
-    tab._ok_workshop_update_button = button
-    tab._ok_workshop_update_label = label
-    _refresh(button, label)
+    # v1.2.2 起插件随 OKWW-GB 发行包内置更新（v3.8.30.05+），独立更新入口按
+    # 维护者要求移除——避免"内置了又有单独更新"的版本混乱。
+    return
 
 
 def _refresh(button, label):

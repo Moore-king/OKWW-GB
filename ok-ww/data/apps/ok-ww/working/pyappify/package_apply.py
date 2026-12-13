@@ -275,12 +275,14 @@ def _zip_name(name):
 def _is_package_file(name):
     parts = name.split("/")
     # data/apps/<name>/pyappify-package.json, optionally in one top folder.
-    return parts[-1] == PACKAGE_FILE and len(parts) in (4, 5) and parts[-4:-2] == ["data", "apps"]
+    # OKWW-GB 发行包顶层是两级（OKWW-GB/ok-ww/...），所以 6 级也认——
+    # 6 级时 parts[-4:-2] 仍是 [data, apps]（v3.8.30.06 实测修复增量更新报错）。
+    return parts[-1] == PACKAGE_FILE and len(parts) in (4, 5, 6) and parts[-4:-2] == ["data", "apps"]
 
 
 def app_prefix(names):
-    """``data/apps/<name>/`` or ``<top>/data/apps/<name>/``: the folder of the
-    package's ``pyappify-package.json``."""
+    """``data/apps/<name>/``、``<top>/data/apps/<name>/`` 或 ``<top>/<top2>/data/apps/<name>/``:
+    the folder of the package's ``pyappify-package.json``."""
     prefixes = {name[:-len(PACKAGE_FILE)] for name in map(_zip_name, names) if _is_package_file(name)}
     if len(prefixes) != 1:
         raise ApplyError("The update package has no data/apps/<name>/{}".format(PACKAGE_FILE))
@@ -288,8 +290,17 @@ def app_prefix(names):
 
 
 def _top_folder(prefix):
-    """The top folder of ``prefix`` with its slash, or ''."""
-    return prefix.split("/", 1)[0] + "/" if prefix.count("/") == 4 else ""
+    """The top folder(s) of ``prefix`` with their slash, or ''.
+
+    官方布局 prefix 含 4 个斜杠（可选 1 级顶层）；OKWW-GB 是 5 个（两级顶层
+    OKWW-GB/ok-ww/），两级都剥掉，增量包里的路径才能对齐 app 目录。
+    """
+    count = prefix.count("/")
+    if count == 4:
+        return ""
+    if count == 5:
+        return prefix.split("/", 2)[0] + "/" + prefix.split("/", 2)[1] + "/"
+    return prefix
 
 
 def app_relative(name, prefix):

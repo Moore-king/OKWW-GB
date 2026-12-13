@@ -1266,6 +1266,8 @@ class WorkshopDialog(TranslatedDialog):
 
 
 class CharacterCodeTab(CustomTab):
+    # 工坊数据后台加载完成 → 主线程弹窗（跨线程直接建对话框会不显示/崩）
+    workshop_loaded = Signal(object, str)
     current_team_loaded = Signal(object)
 
     def tr(self, message):
@@ -1276,6 +1278,7 @@ class CharacterCodeTab(CustomTab):
     def __init__(self):
         super().__init__()
         self.current_team_loaded.connect(self._on_current_team_loaded)
+        self.workshop_loaded.connect(self._finish_open_workshop)
         self.characters = self._unique_characters()
         self.char_by_name = {char_cls.__name__: char_cls for char_cls in self.characters}
         self.current_team = None
@@ -1972,8 +1975,8 @@ class CharacterCodeTab(CustomTab):
         # 否则后台线程拉取（v1.2.0 在主线程同步拉三源，界面直接未响应——实测）
         self._workshop_loading = True
         show_info_bar(self.window(),
-                      self.tr("Loading workshop from multiple sources (first time takes a few seconds)..."),
-                      title=self.tr("Workshop"))
+                      "正在从多个数据源加载工坊列表（首次约需 10 秒，之后走缓存秒开）……",
+                      title="队伍工坊")
         threading.Thread(target=self._load_workshop_async, daemon=True).start()
 
     def _load_workshop_async(self):
@@ -1983,7 +1986,9 @@ class CharacterCodeTab(CustomTab):
             codes = fetch_all_workshop_teams()
         except Exception as e:  # noqa: BLE001
             error = str(e)
-        QTimer.singleShot(0, lambda: self._finish_open_workshop(codes, error))
+        # 用 Signal 回主线程——QTimer.singleShot 在无事件循环的线程里不可靠，
+        # 1.2.1 的"首次点击不弹窗"就是它
+        self.workshop_loaded.emit(codes, error)
 
     def _finish_open_workshop(self, codes, error):
         self._workshop_loading = False
