@@ -24,6 +24,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %*
 set "RC=%ERRORLEVEL%"
 
 echo.
-if not "%RC%"=="0" echo [exit code %RC%]
-pause
+if not "%RC%"=="0" (
+    echo [exit code %RC%]
+    pause
+)
+rem 检测全部收敛（RC=0）时自动关窗，与 coco-ww-GB 行为一致
 exit /b %RC%

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import json
 import os
+import urllib.parse
 import re
 import shutil
 import subprocess
@@ -288,6 +289,15 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     except Exception as error:
         logger.debug("stray log cleanup skipped: %s", error)
 
+    # 根级文件对账（v3.8.30.11 自愈）：v3.8.30.09 及更早的更新器不认识清单的
+    # root_files——.08→.10 的软件内更新会漏掉全部根级文件（群友实测：没有
+    # 一键更新器、启动器停在新版之前）。启动器启动时对账：sha 不匹配/缺失的
+    # 根级文件从镜像重新拉取。只对账清单里登记的文件，别的绝不碰。
+    try:
+        _reconcile_root_files(layout)
+    except Exception as error:
+        logger.debug("root files reconcile skipped: %s", error)
+
     report = {}
     # pythonw.exe keeps the app console-less, exactly like the shipped launcher.
     console_free = os.path.join(runtime, "pythonw.exe")
@@ -514,6 +524,81 @@ def _legacy_version(path: str) -> str:
         if version:
             return version
     return ""
+
+
+_ROOT_SOURCE_HOSTS = (
+    "https://cnb.cool/Moore-king/OKWW-GB/-/git/raw/master/",
+    "https://raw.githubusercontent.com/Moore-king/OKWW-GB/master/",
+    "https://raw.atomgit.com/Moore-king/OKWW-GB/raw/master/",
+)
+
+
+def _reconcile_root_files(layout) -> None:
+    """对账安装根的根级文件：清单 root_files 登记 sha256，不匹配就重新拉取。
+
+    只处理清单里登记的文件（启动器/一键更新器/文档），其余一概不碰；全部源
+    失败就放弃（下次启动再试），绝不删本地文件。
+    """
+    import hashlib
+    import urllib.request
+
+    app_dir = layout.get("app_dir") if isinstance(layout, dict) else None
+    if not app_dir:
+        return
+    package_json = os.path.join(os.path.dirname(app_dir), "app.json")
+    manifest = os.path.join(os.path.dirname(app_dir), "pyappify-package.json")
+    if not os.path.isfile(manifest):
+        return
+    with open(manifest, encoding="utf-8-sig") as handle:
+        document = json.load(handle)
+    root_files = document.get("root_files") if isinstance(document, dict) else None
+    if not isinstance(root_files, dict) or not root_files:
+        return
+    stale = []
+    for name, meta in root_files.items():
+        target = os.path.join(install_root_placeholder(app_dir), name)
+        try:
+            if os.path.isfile(target):
+                digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
+                if digest == meta.get("sha256"):
+                    continue
+            stale.append((name, target, meta.get("sha256")))
+        except OSError:
+            stale.append((name, target, meta.get("sha256")))
+    if not stale:
+        return
+    logger.info("root files reconcile: %d stale -> refetch", len(stale))
+    for name, target, want in stale:
+        for host in _ROOT_SOURCE_HOSTS:
+            try:
+                request = urllib.request.Request(host + urllib.parse.quote(name),
+                                                 headers={"User-Agent": "ok-wuthering-waves"})
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    data = response.read(5_000_001)
+                if len(data) > 5_000_000 or not data:
+                    continue
+                # 行尾归一：镜像 raw 给 LF，发行包/清单按 Windows CRLF 登记
+                # （cmd 必须 CRLF 才能被 cmd.exe 正确解析）。归一成 CRLF 再校验。
+                if name.lower().endswith((".cmd", ".bat", ".txt", ".md")):
+                    data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                if want and hashlib.sha256(data).hexdigest() != want:
+                    continue
+                tmp = target + ".sfw-tmp"
+                with open(tmp, "wb") as handle:
+                    handle.write(data)
+                os.replace(tmp, target)
+                logger.info("root file refetched: %s", name)
+                break
+            except Exception as error:  # noqa: BLE001 - 换下一个源
+                logger.debug("root refetch %s from %s failed: %s", name, host, error)
+
+
+def install_root_placeholder(app_dir):
+    """app 目录（…/OKWW-GB/ok-ww/data/apps/ok-ww）向上四级 = 安装根。"""
+    root = app_dir
+    for _ in range(4):
+        root = os.path.dirname(root)
+    return root
 
 
 def _reconcile_app_version(layout) -> None:
