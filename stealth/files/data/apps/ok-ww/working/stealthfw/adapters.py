@@ -392,6 +392,63 @@ def install_window_sweep() -> str:
 # --------------------------------------------------------------------------
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
+def patch_source_selector() -> str:
+    """在「应用更新」卡片上补一个「更新源」下拉框（WWA 式）。
+
+    官方 UpdateCard 没有源选择 UI，pyappify 后端却有 set_update_source
+    （github / http / mirrorchyan，空串恢复自动）。卡片构建完成后往
+    controls_layout 里加一个 ComboBox：自动 / GitHub / 国内镜像（CNB→AtomGit）。
+    多于一个源才显示；设置写入 update-settings.json，重启后仍生效。
+    """
+    try:
+        from ok.ui.qt.about.UpdateCard import UpdateCard
+    except Exception:  # noqa: BLE001 - UI 结构变化时静默跳过
+        return "missing"
+    if getattr(UpdateCard.__init__, "_sfw_source", False):
+        return "already"
+
+    original = UpdateCard.__init__
+
+    def patched(self, current_version, pyappify_module, *args, **kwargs):
+        original(self, current_version, pyappify_module, *args, **kwargs)
+        try:
+            from PySide6.QtWidgets import QLabel
+
+            from ok.ui.qt.kit.inputs import ComboBox
+            from pyappify import package_update as pu
+
+            info = pu.get_update_sources()
+            types = list(dict.fromkeys(info.get("sources") or []))
+            if len(types) < 2:
+                return
+            labels = {"github": "GitHub", "http": "国内镜像", "mirrorchyan": "MirrorChyan"}
+            combo = ComboBox(parent=self)
+            combo.addItem("自动")
+            for item in types:
+                combo.addItem(labels.get(item, item))
+            selected = info.get("selected") if info.get("chosen") else None
+            if selected in types:
+                combo.setCurrentIndex(1 + types.index(selected))
+
+            def on_change(index):
+                try:
+                    pu.set_update_source("" if index <= 0 else types[index - 1])
+                    logger.info("stealthfw: update source set to %s",
+                                "auto" if index <= 0 else types[index - 1])
+                except Exception:  # noqa: BLE001 - 设置失败不阻塞界面
+                    logger.debug("stealthfw: set_update_source failed", exc_info=True)
+
+            combo.currentIndexChanged.connect(on_change)
+            self.controls_layout.addWidget(QLabel("更新源"))
+            self.controls_layout.addWidget(combo)
+        except Exception:  # noqa: BLE001 - 卡片结构异常时不阻塞
+            logger.debug("stealthfw: source selector not added", exc_info=True)
+
+    patched._sfw_source = True
+    UpdateCard.__init__ = patched
+    return "added"
+
+
 def _package_install_dir() -> str | None:
     """zip 安装的 app 目录（含 ``pyappify-package.json``），不是 zip 安装返回 None。
 
@@ -474,6 +531,7 @@ def patch_update_check() -> str:
                 _startup_update_check._sfw = True
                 _startup_update_check._sfw_original = current
                 MainWindow._startup_update_check = _startup_update_check
+            patch_source_selector()
             return "zip-update-card-on(startup-off)"
         except Exception as error:  # noqa: BLE001
             return f"zip-partial({type(error).__name__})"
