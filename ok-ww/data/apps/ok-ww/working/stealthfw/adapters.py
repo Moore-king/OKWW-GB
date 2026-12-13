@@ -392,6 +392,38 @@ def install_window_sweep() -> str:
 # --------------------------------------------------------------------------
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
+def patch_note_trim() -> str:
+    """软件内更新卡片只展示**版本更新内容**。
+
+    Release 正文 = 更新内容 + `---` 分隔线 + 「下载与使用 / 校验说明」。卡片
+    （ChangeLogView）原来把全文原样展示，又长又乱（用户实测反馈）。这里给
+    ``pyappify.entry_notes`` 加一层截断：遇到 `---` 分隔线（即下载与校验说明的
+    起点）就丢弃后面的行。Release 页保持全文不变。
+    """
+    import pyappify
+    import pyappify.versions as _versions
+
+    if getattr(pyappify.entry_notes, "_sfw_trim", False):
+        return "already"
+    original = pyappify.entry_notes
+
+    def trimmed(entry, language=None):
+        notes = original(entry, language)
+        if not isinstance(notes, list):
+            return notes
+        out = []
+        for line in notes:
+            if str(line).strip() == "---":
+                break
+            out.append(line)
+        return out
+
+    trimmed._sfw_trim = True
+    pyappify.entry_notes = trimmed
+    _versions.entry_notes = trimmed
+    return "added"
+
+
 def patch_source_selector() -> str:
     """在「应用更新」卡片上补一个「更新源」下拉框（WWA 式）。
 
@@ -532,6 +564,7 @@ def patch_update_check() -> str:
                 _startup_update_check._sfw_original = current
                 MainWindow._startup_update_check = _startup_update_check
             patch_source_selector()
+            patch_note_trim()
             return "zip-update-card-on(startup-off)"
         except Exception as error:  # noqa: BLE001
             return f"zip-partial({type(error).__name__})"
