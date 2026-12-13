@@ -392,6 +392,74 @@ def install_window_sweep() -> str:
 # --------------------------------------------------------------------------
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
+def patch_auto_notify() -> str:
+    """启动/检查后的版本提示（用户要求：有新版弹窗可跳转，无新版也提示）。
+
+    - 有新版本：原生链路（update_card.new_version_available → 主窗口 toast）
+      已覆盖；这里再给 toast 补一个「去更新」动作，点击跳到「关于」页。
+    - 无新版本：检查完成后 toast「已是最新版本」（每次运行只提示一次）。
+    """
+    try:
+        from ok.ui.qt.about.UpdateCard import UpdateCard
+    except Exception:  # noqa: BLE001
+        return "missing"
+    if getattr(UpdateCard.__init__, "_sfw_notify", False):
+        return "already"
+
+    original = UpdateCard.__init__
+
+    def patched(self, current_version, pyappify_module, *args, **kwargs):
+        original(self, current_version, pyappify_module, *args, **kwargs)
+        try:
+            from ok.ui.qt.kit.feedback import show_toast
+
+            state = {"toast_shown": False}
+
+            def on_availability(available):
+                try:
+                    if available:
+                        state["toast_shown"] = False
+                        return
+                    if state["toast_shown"]:
+                        return
+                    state["toast_shown"] = True
+                    window = self.window()
+                    show_toast(window, f"已是最新版本（{current_version}），无需更新。",
+                               title="检查更新", duration=4000)
+                except Exception:  # noqa: BLE001
+                    logger.debug("stealthfw: up-to-date toast failed", exc_info=True)
+
+            self.update_available_changed.connect(on_availability)
+            self.new_version_available.connect(lambda version: _new_version_toast(self, version))
+        except Exception:  # noqa: BLE001
+            logger.debug("stealthfw: auto notify not wired", exc_info=True)
+
+    patched._sfw_notify = True
+    UpdateCard.__init__ = patched
+    return "added"
+
+
+def _new_version_toast(card, version):
+    """发现新版本：toast 带「去更新」按钮，点击跳到「关于」页。"""
+    try:
+        from ok.ui.qt.kit.feedback import show_toast
+
+        window = card.window()
+        about_tab = getattr(window, "about_tab", None)
+
+        def go():
+            try:
+                window.switch_to(about_tab)
+            except Exception:  # noqa: BLE001
+                logger.debug("stealthfw: switch to about failed", exc_info=True)
+
+        show_toast(window, f"发现新版本 {version}（当前 {card.current_version}），"
+                           "可一键增量更新。", title="应用更新", duration=0,
+                   action=("去更新", go))
+    except Exception:  # noqa: BLE001
+        logger.debug("stealthfw: new version toast failed", exc_info=True)
+
+
 def patch_note_trim() -> str:
     """软件内更新卡片只展示**版本更新内容**。
 
@@ -563,15 +631,21 @@ def patch_update_check() -> str:
 
             current = getattr(MainWindow, "_startup_update_check", None)
             if current is not None and not getattr(current, "_sfw", False):
+                # 启动自动检查：不再彻底禁用（v3.8.30.09 起），改为**延迟 15 秒**执行
+                # 原生检查——原生链路自带「发现新版本」toast 与卡片状态；延迟能避开
+                # 最初禁用时遇到的 gettext 在 UI 语言未落定时被置 Failed 的问题。
+                from PySide6.QtCore import QTimer
+
                 def _startup_update_check(self):
-                    logger.info("startup update check deferred to the About page")
+                    QTimer.singleShot(15000, lambda: current(self))
 
                 _startup_update_check._sfw = True
                 _startup_update_check._sfw_original = current
                 MainWindow._startup_update_check = _startup_update_check
             patch_source_selector()
             patch_note_trim()
-            return "zip-update-card-on(startup-off)"
+            patch_auto_notify()
+            return "zip-update-card-on(startup-15s)"
         except Exception as error:  # noqa: BLE001
             return f"zip-partial({type(error).__name__})"
 

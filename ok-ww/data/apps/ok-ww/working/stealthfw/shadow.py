@@ -272,6 +272,17 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     except Exception as error:
         logger.debug("app version reconcile skipped: %s", error)
 
+    # 清理历史上被误打进发行包的工具日志（v3.8.30.07/.08 手动覆盖的用户目录
+    # 会带上 _ghzip_backfill.log——它不在更新清单里，软件内更新删不掉它）
+    try:
+        install_root = os.path.dirname(layout.get("app_dir") or "")
+        junk = os.path.join(install_root, "_ghzip_backfill.log")
+        if os.path.isfile(junk):
+            os.remove(junk)
+            logger.info("removed stray tool log: %s", junk)
+    except Exception as error:
+        logger.debug("stray log cleanup skipped: %s", error)
+
     report = {}
     # pythonw.exe keeps the app console-less, exactly like the shipped launcher.
     console_free = os.path.join(runtime, "pythonw.exe")
