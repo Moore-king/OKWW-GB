@@ -637,7 +637,7 @@ def patch_update_check() -> str:
                 from PySide6.QtCore import QTimer
 
                 def _startup_update_check(self):
-                    QTimer.singleShot(15000, lambda: current(self))
+                    QTimer.singleShot(8000, lambda: current(self))
 
                 _startup_update_check._sfw = True
                 _startup_update_check._sfw_original = current

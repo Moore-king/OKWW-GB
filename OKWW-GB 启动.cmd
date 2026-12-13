@@ -23,10 +23,11 @@ if errorlevel 1 (
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0stealth\run.ps1" %*
 set "RC=%ERRORLEVEL%"
-rem 检测全部收敛（RC=0）自动关窗，与 coco-ww-GB 行为一致；失败/暴露才留窗供排查
+rem 与 coco-ww-GB 行为一致：收敛时停留 6 秒展示预检结果再自动关窗；失败/暴露才留窗供排查
 if not "%RC%"=="0" (
     echo.
     echo [exit code %RC%]
     pause
 )
+if "%RC%"=="0" timeout /t 6 >nul 2>&1
 exit /b %RC%
