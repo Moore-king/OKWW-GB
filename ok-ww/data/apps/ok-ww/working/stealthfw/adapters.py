@@ -473,6 +473,11 @@ def patch_source_selector() -> str:
             combo.currentIndexChanged.connect(on_change)
             self.controls_layout.addWidget(QLabel("更新源"))
             self.controls_layout.addWidget(combo)
+            # 「检查测试版本」复选框：本包不发布预发布版，用户明确要求移除入口
+            test_box = getattr(self, "test_version_checkbox", None)
+            if test_box is not None:
+                test_box.setVisible(False)
+                test_box.deleteLater()
         except Exception:  # noqa: BLE001 - 卡片结构异常时不阻塞
             logger.debug("stealthfw: source selector not added", exc_info=True)
 

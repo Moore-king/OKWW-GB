@@ -533,6 +533,28 @@ def run_job(job, log):
             "PYAPPIFY_APP_STARTING_VERSION": job.get("previous_version") or version,
             "PYAPPIFY_UPDATE_NOTE": json.dumps(notes, ensure_ascii=False) if notes else "",
         }
+        # app.json 的 current_version 是影子版本线与界面版本徽标的依据。
+        # relaunch 带的 PYAPPIFY_APP_VERSION 只在"由 applier 拉起"的那次启动生效；
+        # 用户手动退出再双击启动器时没人写回，版本徽标会退回旧版（v3.8.30.02 实测）。
+        # 所以在应用成功后立刻把 app.json 推进到新版本。app.json 同时持有运行状态
+        # （running/last_start/update_state），只改版本相关三个键，其余原样保留。
+        try:
+            app_json_path = os.path.join(app_dir, "app.json")
+            if os.path.isfile(app_json_path):
+                with open(app_json_path, encoding="utf-8") as handle:
+                    document = json.load(handle)
+                if isinstance(document, dict):
+                    document["current_version"] = version
+                    document["app_starting_version"] = job.get("previous_version") or version
+                    document["update_note"] = notes if notes else []
+                    document["update_state"] = "idle"
+                    document["update_target_version"] = None
+                    document["update_error"] = None
+                    with open(app_json_path, "w", encoding="utf-8") as handle:
+                        json.dump(document, handle, ensure_ascii=False, indent=4)
+                    log.info("app.json current_version -> %s", version)
+        except Exception as error:
+            log.info("app.json version bump failed: %s", error)
         log.info("Updated to %s.", version)
     else:
         env = {}
