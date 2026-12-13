@@ -53,6 +53,9 @@ SKIP_DIRS = {
 SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
               "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes",
               "CONTRIBUTING.md", "README.md",
+              # 官方裸启动器：不带隐蔽层直接跑 main.py，双击等于绕过整个隐蔽层，
+              # 绝不进发行包（包根只保留「OKWW-GB 启动.cmd」一个入口）。
+              "ok-ww.cmd",
               # Windows Defender 对 pip 自带的这两个启动器 exe 有长期误报、会实时隔离，
               # 留在包里会导致首装缺文件、更新校验回滚（verify 要求清单文件全部存在）。
               # 本应用运行时用不到它们（distlib 只在 pip 生成 exe 启动器时使用）。

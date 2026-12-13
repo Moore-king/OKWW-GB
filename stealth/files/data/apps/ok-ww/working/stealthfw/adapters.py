@@ -392,6 +392,53 @@ def install_window_sweep() -> str:
 # --------------------------------------------------------------------------
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
+def _package_install_dir() -> str | None:
+    """zip 安装的 app 目录（含 ``pyappify-package.json``），不是 zip 安装返回 None。
+
+    官方的 ``package_update.find_app_dir`` 按 ``sys.executable`` 往上找 python/
+    目录——zip 安装（裸 python）能找到；**影子运行时宿主是 ConsoleHost.exe，
+    影子目录里没有 python/，会找不到而误判成开发目录**，更新卡片因此整块消失
+    （v3.8.28.10 用户实测）。所以这里补两个穿透 `app` 联接后的真实安装位置：
+    stealthfw 模块自身的 realpath、进程 cwd 的 realpath，逐级向上找清单。
+    找到后顺手设置官方支持的 ``PYAPPIFY_PACKAGE_DIR``，让更新器内部所有定位
+    （版本列表 / 下载 / 应用）在影子运行时里同样可用。
+    """
+    try:
+        from pyappify import package_update  # noqa: PLC0415
+
+        found = package_update.find_app_dir()
+        if found:
+            return found
+    except Exception:  # noqa: BLE001 - 无 pyappify 时继续用下面的穿透定位
+        pass
+    from pathlib import Path
+
+    starts = [os.path.abspath(__file__), os.getcwd()]
+    seen = set()
+    # ok 框架会把应用搬进 <安装根>\runtime\data\apps\runtime\ 这样的副本里运行，
+    # 副本里没有清单；所以除了“本级就是 app 目录”，还要在向上每一层探测
+    # <层>\ok-ww\data\apps\ok-ww\pyappify-package.json（穿过 runtime 副本定位真实安装）。
+    for start in starts:
+        try:
+            p = Path(os.path.realpath(start)).resolve()
+        except OSError:
+            continue
+        for _ in range(10):
+            key = str(p).lower()
+            if key in seen:
+                break
+            seen.add(key)
+            if (p / "pyappify-package.json").is_file():
+                return str(p)
+            nested = p / "ok-ww" / "data" / "apps" / "ok-ww" / "pyappify-package.json"
+            if nested.is_file():
+                return str(nested.parent)
+            if p.parent == p:
+                break
+            p = p.parent
+    return None
+
+
 def patch_update_check() -> str:
     """按安装形态分流的更新入口控制。
 
@@ -408,13 +455,11 @@ def patch_update_check() -> str:
     if not enabled("artifacts.disable_update", True):
         return "off"
 
-    package_install = False
-    try:
-        from pyappify import package_update  # noqa: PLC0415
-
-        package_install = package_update.is_package_install()
-    except Exception:  # noqa: BLE001 - 无 pyappify 或无 package_update 视为非包安装
-        package_install = False
+    install_dir = _package_install_dir()
+    package_install = install_dir is not None
+    if package_install and install_dir:
+        # 影子运行时里官方定位会失败：把真实安装目录交给更新器内部所有调用
+        os.environ["PYAPPIFY_PACKAGE_DIR"] = install_dir
 
     if package_install:
         # zip 安装：保留卡片与手动检查，只关启动自动检查。

@@ -1,5 +1,7 @@
 # OKWW-GB
 
+> 💬 **交流 QQ 群：1132126687** —— 问题反馈、更新公告、使用交流，欢迎加入
+
 [![license](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![release](https://img.shields.io/github/v/release/Moore-king/OKWW-GB?display_name=tag)](https://github.com/Moore-king/OKWW-GB/releases)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-lightgrey.svg)](#)
@@ -114,7 +116,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 前面，看起来像版本乱序；两位之后 `.09` 在 `.10` 前面，字符串序与数值序一致。到 `.99` 就
 不允许再往上加，必须升上游版本（规则实现在 `tools/version_rule.py`，CI 会校验写法）。
 
-当前：**v3.8.28.10**（上游基线 ok-ww v3.8.28，2026-12-12 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前：**v3.8.28.11**（上游基线 ok-ww v3.8.28，2026-12-12 同步）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 为什么不做自动更新
 
