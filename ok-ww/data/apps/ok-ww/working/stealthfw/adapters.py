@@ -39,6 +39,8 @@ from stealthfw import enabled, naming, setting
 
 logger = logging.getLogger("stealthfw.adapters")
 
+_NEUTRAL_ICON = None  # 进程内绘制的中性窗口图标单例（懒生成）
+
 _steps: list[tuple[str, str]] = []
 
 
@@ -52,6 +54,7 @@ def apply() -> str:
         ("shortcut", patch_shortcut),
         ("overlay_class", patch_overlay_class),
         ("window_title", patch_window_title),
+        ("window_icon", patch_window_icon),
         ("analytics", patch_analytics),
         ("legacy_input", patch_legacy_input),
         ("capture_jitter", patch_capture_jitter),
@@ -322,6 +325,77 @@ def patch_window_title() -> str:
     if not done:
         return "already"
     return f"guarded {'+'.join(done)} -> {neutral}"
+
+
+# --------------------------------------------------------------------------
+# 6c. 窗口图标中性化（v3.8.30.23）：任务管理器/Alt+Tab/标题栏显示的窗口图标
+# --------------------------------------------------------------------------
+def patch_window_icon() -> str:
+    """包装 ``QWidget.setWindowIcon`` / ``QWindow.setIcon``：任何窗口图标都换成
+    进程内绘制的通用中性图标（圆角方块，无任何产品/语言标识）。
+
+    为什么不在 exe 层解决：exe 的图标资源已由 verres 换成 conhost 的
+    （Explorer/任务管理器进程条目用它），但 Qt 窗口图标是应用代码显式设置的
+    （可能是原产品 logo）——源头包装与窗口标题同款思路。
+    """
+    try:
+        from PySide6.QtGui import QIcon, QWindow, QPixmap
+        from PySide6.QtWidgets import QWidget
+    except Exception:
+        return "no-qt"
+
+    done = []
+    for cls, method in ((QWidget, "setWindowIcon"), (QWindow, "setIcon")):
+        original = getattr(cls, method, None)
+        if original is None:
+            continue
+        if getattr(original, "_sfw", False):
+            continue
+
+        def wrapper(self, icon=None, *args, _orig=original, **kwargs):
+            # 图标**在调用时**才构建：QPixmap 在 QApplication 创建前实例化会让
+            # Qt 直接 abort（apply 阶段 Qt 还没起来，setWindowIcon 调用都在其后）。
+            neutral = _neutral_icon()
+            if neutral is None:
+                return _orig(self, icon, *args, **kwargs)
+            return _orig(self, neutral, *args, **kwargs)
+
+        wrapper._sfw = True
+        wrapper.__name__ = method
+        setattr(cls, method, wrapper)
+        done.append(cls.__name__)
+    if not done:
+        return "already"
+    return f"guarded {'+'.join(done)} -> neutral"
+
+
+def _neutral_icon():
+    """进程内绘制的中性图标（32x32 圆角方块），全局单例。
+
+    只能在 QApplication 存在后调用（QPixmap 硬约束，否则 Qt abort）。
+    """
+    global _NEUTRAL_ICON
+    if _NEUTRAL_ICON is not None:
+        return _NEUTRAL_ICON
+    try:
+        from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPen
+        from PySide6.QtWidgets import QApplication
+        if QApplication.instance() is None:
+            return None
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setBrush(QColor(96, 106, 116))
+        painter.setPen(QPen(QColor(64, 70, 76), 1.5))
+        painter.drawRoundedRect(3, 3, 26, 26, 6, 6)
+        painter.end()
+        icon = QIcon(pixmap)
+        _NEUTRAL_ICON = icon
+        return icon
+    except Exception:
+        logger.debug("neutral icon build failed", exc_info=True)
+        return None
 
 
 # --------------------------------------------------------------------------

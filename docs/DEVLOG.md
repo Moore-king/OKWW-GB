@@ -587,3 +587,22 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
   + 失败不阻断；非管理员会话读取排除项返回 N/A，验证需提权。
 - 磁盘层面边界（设计定位）：隐蔽的是运行面（进程/命令行/窗口/遥测/日志），
   影子目录里 python312.dll 等文件名可见——防刻意翻盘取证不在本机制范围。
+
+## v3.8.30.23 开发记（2026-12-15，图标/痕迹/扩池）
+
+- verres 图标资源替换的两个新坑：
+  1. LoadLibraryExW 不设 restype → HMODULE 被默认 c_int 截断成负数，回传
+     符号扩展成错地址，枚举静默失败（err=0、回调零触发）——与
+     BeginUpdateResource 同源，**所有返回句柄的 API 必须显式 c_void_p**；
+  2. 组图标与位图的 (name, lang) 可能完全相同（pythonw 组=序号1、位图=序号
+     1..12），按 (name, lang) 合并列表会把位图当组删，第二次 UpdateResource
+     必炸 87 并级联 1359——**图标条目必须三元组 (rtype, name, lang)**。
+- 删除图标用 UpdateResource(lpData=NULL)，所有 type/name/lang 组合都要枚举
+  （EnumResourceNames × EnumResourceLanguages）。
+- Qt 图标补丁：QPixmap 在 QApplication 创建前实例化会让 Qt 直接 abort
+  （进程级硬崩，stdout 缓冲全丢，表现为 exit 127 + 0 字节输出）——包装器
+  必须在调用时懒构建图标，apply 阶段只装包装。
+- owner.txt hex 化：保持项目级确定性（不能 per-install 随机），_owner 同时
+  兼容旧明文；跨项目防互删锚点不变。
+- 位置池扩到 12：shadow_parents() 池化扫描天然覆盖迁移；同 seed 派生结果
+  会因词池长度变化而重派 → 旧影子由 cleanup_others 全池扫描清掉。

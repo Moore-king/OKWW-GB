@@ -79,6 +79,19 @@ def collect() -> dict:
     add("anti_cheat_present", True, ",".join(ace) or "absent")
     add("elevated", proc_guard.is_elevated() if native.IS_WINDOWS else False,
         "admin token required for input")
+    if native.IS_WINDOWS:
+        # 图标资源中性化核对（v3.8.30.23）：宿主 exe 的图标组应与 conhost 一致。
+        # 只有跑在影子宿主里才有意义（非影子时 exe 是原版 python/pythonw，必不过），
+        # 因此仅 shadow_runtime 已就位时判定，其他场景记 skipped 不算失败。
+        try:
+            from stealthfw import verres
+            if from_shadow and setting("shadow.enabled", True):
+                same = verres.icon_signature(exe) == verres.icon_signature(verres._CONHOST)
+                add("icon", same, "matches conhost" if same else "does not match conhost")
+            else:
+                add("icon", True, "skipped (not in shadow runtime)")
+        except Exception as error:
+            add("icon", False, f"check-failed:{type(error).__name__}: {error}")
     try:
         ready = shadow.is_ready(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     except Exception:

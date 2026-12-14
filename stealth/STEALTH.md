@@ -52,7 +52,7 @@ Run-OkWW.cmd  (提权)
     Lib / DLLs / Scripts / tcl   ← junction 指向原运行时
     app                          ← junction 指向 working
     startup.py                   ← 加载器（chdir + runpy stealth_main.py）
-    owner.txt                    ← 影子目录归属标记（repair 用）
+    owner.txt                    ← 影子目录归属标记（repair 用；hex 编码，v3.8.30.23 起不再明文）
     app.json                     ← 中性化副本（PEB 里的变量指向它）
 ```
 
@@ -74,6 +74,7 @@ Run-OkWW.cmd  (提权)
 | `shortcut` | `pyappify.create_shortcut` | 注入 name/target/arguments/icon | `ConsoleHost.lnk` → 影子宿主（旧文档写 SessionHost.lnk，已随宿主改名同步） |
 | `overlay_class` | `win32_gdi._window_class_name` | 改值 | 覆盖层类名 `FrameSinkHost_00a2` |
 | `window_title` | `QWidget.setWindowTitle` / `QWindow.setTitle` | 包一层 | 写入源头拦截：标题含产品关键词或版本号（`Recorder v3.8.30.21 China`）当场换中性名；普通对话框标题原样保留。巡检追不上 Qt 内部重设标题，源头拦截才是根治 |
+| `window_icon` | `QWidget.setWindowIcon` / `QWindow.setIcon` | 包一层 | 窗口图标一律换进程内绘制的中性图标（32x32 圆角方块）；exe 层的图标资源由 verres 换成 conhost 图标组（v3.8.30.23） |
 | `analytics` | `ok.util.Analytics.Analytics.__init__` | 置空 | 遥测不上报 |
 | `legacy_input` | `user32.BlockInput`、`genshin.SendInput` | 替换 | `BlockInput` 特征消失 |
 | `capture_jitter` | `BaseCaptureMethod.get_frame` | 包一层 | 每帧按概率加 1~6ms 抖动 |

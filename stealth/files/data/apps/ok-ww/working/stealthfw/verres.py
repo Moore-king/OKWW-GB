@@ -258,4 +258,206 @@ def neutralize_host(target: str, base_binary: str, identity_source: str = _CONHO
             return "failed(verify)"
     except Exception as error:
         return f"failed(verify: {type(error).__name__}: {error})"
+    icons = neutralize_icons(target, identity_source)
+    return f"neutralized(icons={icons})"
+
+
+# --------------------------------------------------------------------------
+# 图标资源（RT_GROUP_ICON / RT_ICON）：exe 文件在 Explorer / 任务管理器里的
+# 图标来自图标资源。pythonw 的是两条蛇的 Python 徽标——版本资源换成 conhost
+# 后图标不换，翻目录一眼就穿帮。做法与版本资源同套：删掉宿主的图标组，
+# 把 conhost 的图标组原样搬进来。
+# --------------------------------------------------------------------------
+
+RT_GROUP_ICON = 14
+RT_ICON = 3
+_LOAD_AS_DATA = 0x00000002
+
+
+def _res_repr(ptr: int):
+    """LPWSTR 名字参数要么是字符串指针、要么是 MAKEINTRESOURCE 序号。"""
+    return ptr if ptr < 0x10000 else ctypes.wstring_at(ptr)
+
+
+_ENUMRESNAMEPROC = ctypes.WINFUNCTYPE(
+    wt.BOOL, wt.HMODULE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ssize_t)
+_ENUMRESLANGPROC = ctypes.WINFUNCTYPE(
+    wt.BOOL, wt.HMODULE, ctypes.c_void_p, ctypes.c_void_p, wt.WORD,
+    ctypes.c_ssize_t)
+
+
+def _enum_res_entries(path: str, rtype: int) -> list[tuple]:
+    """列出文件内某类型资源的 (name, lang) 全组合（name 为 int 序号或 str）。"""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # 句柄必须显式 64 位：默认 c_int restype 会把 HMODULE 截断成负数，
+    # 回传时符号扩展成错误地址，枚举静默失败（err=0、回调零触发）——
+    # 与 BeginUpdateResource 的 restype 坑同源。
+    k32.LoadLibraryExW.restype = ctypes.c_void_p
+    k32.LoadLibraryExW.argtypes = [wt.LPCWSTR, wt.LPCWSTR, wt.DWORD]
+    k32.EnumResourceNamesW.restype = wt.BOOL
+    k32.EnumResourceNamesW.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                       _ENUMRESNAMEPROC, ctypes.c_ssize_t]
+    k32.EnumResourceLanguagesW.restype = wt.BOOL
+    k32.EnumResourceLanguagesW.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                           ctypes.c_void_p, _ENUMRESLANGPROC,
+                                           ctypes.c_ssize_t]
+    k32.FreeLibrary.argtypes = [ctypes.c_void_p]
+    module = k32.LoadLibraryExW(path, None, _LOAD_AS_DATA)
+    if not module:
+        raise OSError(f"LoadLibraryExW: {ctypes.GetLastError()}")
+
+    def name_p(name):
+        return ctypes.c_void_p(name) if isinstance(name, int) \
+            else ctypes.c_wchar_p(name)
+
+    found: list[tuple] = []
+    try:
+        rtype_p = ctypes.c_void_p(rtype)
+
+        def on_name(_module, _rtype, name_ptr, _param):
+            name = _res_repr(name_ptr)
+            @ctypes.WINFUNCTYPE(wt.BOOL, wt.HMODULE, ctypes.c_void_p,
+                                ctypes.c_void_p, wt.WORD, ctypes.c_ssize_t)
+            def on_lang(_module2, _rtype2, _name2, lang, _param2):
+                found.append((name, lang))
+                return True
+            k32.EnumResourceLanguagesW(module, rtype_p, name_p(name),
+                                       on_lang, 0)
+            return True
+
+        k32.EnumResourceNamesW(module, rtype_p, _ENUMRESNAMEPROC(on_name), 0)
+    finally:
+        k32.FreeLibrary(module)
+    return found
+
+
+def _read_resource(path: str, rtype: int, name, lang: int) -> bytes:
+    """读出一个资源的原始字节（LOAD_LIBRARY_AS_DATAFILE 模块上可用）。"""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.LoadLibraryExW.restype = ctypes.c_void_p
+    k32.LoadLibraryExW.argtypes = [wt.LPCWSTR, wt.LPCWSTR, wt.DWORD]
+    k32.FindResourceW.restype = ctypes.c_void_p
+    k32.FindResourceW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    k32.LoadResource.restype = ctypes.c_void_p
+    k32.LoadResource.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    k32.SizeofResource.restype = wt.DWORD
+    k32.SizeofResource.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    k32.LockResource.restype = ctypes.c_void_p
+    k32.LockResource.argtypes = [ctypes.c_void_p]
+    k32.FreeLibrary.argtypes = [ctypes.c_void_p]
+    module = k32.LoadLibraryExW(path, None, _LOAD_AS_DATA)
+    if not module:
+        raise OSError(f"LoadLibraryExW: {ctypes.GetLastError()}")
+    try:
+        name_p = ctypes.c_void_p(name) if isinstance(name, int) \
+            else ctypes.c_wchar_p(name)
+        found = k32.FindResourceW(module, name_p, ctypes.c_void_p(rtype))
+        if not found:
+            raise OSError(f"FindResourceW: {ctypes.GetLastError()}")
+        loaded = k32.LoadResource(module, found)
+        if not loaded:
+            raise OSError(f"LoadResource: {ctypes.GetLastError()}")
+        size = k32.SizeofResource(module, found)
+        ptr = k32.LockResource(loaded)
+        if not ptr or not size:
+            raise OSError("LockResource failed")
+        return ctypes.string_at(ptr, size)
+    finally:
+        k32.FreeLibrary(module)
+
+
+def _write_resource(handle, rtype: int, name, lang: int, data: bytes) -> bool:
+    k32 = ctypes.windll.kernel32
+    name_p = ctypes.c_void_p(name) if isinstance(name, int) else ctypes.c_wchar_p(name)
+    return bool(k32.UpdateResourceW(handle, ctypes.c_void_p(rtype), name_p,
+                                    lang, data, len(data)))
+
+
+def _delete_resource(handle, rtype: int, name, lang: int) -> bool:
+    k32 = ctypes.windll.kernel32
+    name_p = ctypes.c_void_p(name) if isinstance(name, int) else ctypes.c_wchar_p(name)
+    return bool(k32.UpdateResourceW(handle, ctypes.c_void_p(rtype), name_p,
+                                    lang, None, 0))
+
+
+def icon_entries(path: str) -> list[tuple]:
+    """宿主 exe 的图标资源 [(rtype, name, lang)] 列表（自检/替换用）。
+
+    类型必须随条目携带：组与位图的 (name, lang) 可能完全相同
+    （pythonw 组 = 序号 1，位图 = 序号 1..12），只按 (name, lang)
+    区分会把位图误判成组，第二次删除/写入必炸 87。
+    """
+    return ([(RT_GROUP_ICON, n, l) for n, l in _enum_res_entries(path, RT_GROUP_ICON)]
+            + [(RT_ICON, n, l) for n, l in _enum_res_entries(path, RT_ICON)])
+
+
+def icon_signature(path: str) -> str:
+    """图标内容的短指纹：(rtype, name, lang, 字节哈希) 排序拼接。自检比对用。"""
+    import hashlib
+    parts = []
+    for rtype, name, lang in icon_entries(path):
+        try:
+            data = _read_resource(path, rtype, name, lang)
+        except OSError:
+            continue
+        parts.append(f"{rtype}:{name}:{lang}:{hashlib.sha1(data).hexdigest()[:8]}")
+    return ";".join(sorted(parts))
+
+
+def neutralize_icons(target: str, identity_source: str) -> str:
+    """把 target 的图标资源整体换成 identity_source（conhost）的。
+
+    先删 target 已有图标（全部 rtype × name × lang），再把源图标逐个搬入——
+    组与位图都要搬，只搬组不搬 RT_ICON 会得到指向不存在位图的死组。
+    返回 neutralized / already / failed(...)。
+    """
+    k32 = ctypes.windll.kernel32
+    try:
+        target_icons = icon_entries(target)
+        source_icons = icon_entries(identity_source)
+    except OSError as error:
+        return f"failed(enum: {error})"
+    if not source_icons:
+        return "failed(source has no icons)"
+    if not target_icons:
+        return "already"
+    if sorted(target_icons) == sorted(source_icons):
+        return "already"
+
+    k32.BeginUpdateResourceW.restype = ctypes.c_void_p
+    k32.BeginUpdateResourceW.argtypes = [wt.LPCWSTR, wt.BOOL]
+    k32.UpdateResourceW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                                    wt.WORD, ctypes.c_void_p, wt.DWORD]
+    k32.UpdateResourceW.restype = wt.BOOL
+    k32.EndUpdateResourceW.argtypes = [ctypes.c_void_p, wt.BOOL]
+    k32.EndUpdateResourceW.restype = wt.BOOL
+
+    handle = k32.BeginUpdateResourceW(target, False)
+    if not handle:
+        return f"failed(BeginUpdateResource: {ctypes.GetLastError()})"
+    error = None
+    try:
+        for rtype, name, lang in target_icons:
+            if not _delete_resource(handle, rtype, name, lang):
+                error = f"delete {rtype}/{name!r} lang={lang:#x}: {ctypes.GetLastError()}"
+                break
+        if error is None:
+            for rtype, name, lang in source_icons:
+                data = _read_resource(identity_source, rtype, name, lang)
+                if not _write_resource(handle, rtype, name, lang, data):
+                    error = f"write {rtype}/{name!r} lang={lang:#x}: {ctypes.GetLastError()}"
+                    break
+    except OSError as exc:
+        error = str(exc)
+    if error is not None:
+        k32.EndUpdateResourceW(handle, True)
+        return f"failed({error})"
+    if not k32.EndUpdateResourceW(handle, False):
+        return f"failed(EndUpdateResource: {ctypes.GetLastError()})"
+
+    try:
+        if icon_signature(target) != icon_signature(identity_source):
+            return "failed(verify)"
+    except OSError as error:
+        return f"failed(verify: {error})"
     return "neutralized"

@@ -22,9 +22,51 @@ _POOLS = {
     "overlay": ["CanvasHost", "FrameSinkHost", "DesktopLayer", "GlassSurface",
                 "CompositorHost", "LayerHost"],
     "log": ["runtime", "session", "service", "activity", "console"],
-    "title": ["Notes", "Recorder", "Studio Console", "Workbench", "Kiosk Panel",
-              "MediaBar", "Control Panel", "Desk Assistant"],
-    "folder": ["Programs", "Cache", "Packages", "Components", "Binaries"],
+    # 108 个通用工具风窗口名：像正常软件，不指名任何大厂/系统应用
+    # （不用 Notepad/资源管理器/任务管理器这类系统名，不碰 QQ/微信等品牌）。
+    "title": [
+        "Notes", "Recorder", "Studio Console", "Workbench", "Kiosk Panel",
+        "MediaBar", "Control Panel", "Desk Assistant",
+        "Task List", "Quick Memo", "Memo Pad", "Daily Log", "Work Log",
+        "Time Sheet", "Time Tracker", "Task Tracker", "Habit Tracker",
+        "Goal Tracker", "Focus Timer", "Study Timer", "Pomodoro Timer",
+        "Countdown Timer", "World Clock", "Alarm Panel", "Stopwatch",
+        "Calendar View", "Agenda Panel", "Planner Board", "Kanban Desk",
+        "Sprint Board", "Ticket Desk", "Issue Tracker", "Bug Tracker",
+        "Code Notes", "Snippet Box", "Markdown View", "Text Tools",
+        "File Tools", "Batch Rename", "Hash Check", "Hex Peek",
+        "Log Viewer", "Diff Panel", "Compare Tool", "Merge Panel",
+        "Font Preview", "Color Picker", "Palette Board", "Gradient Lab",
+        "Image View", "Photo Peek", "Screenshot Tool", "Screen Snip",
+        "Crop Tool", "Resize Tool", "Format Convert", "Audio Peek",
+        "Voice Memo", "Sound Level", "Tuner Panel", "Metronome",
+        "Radio Log", "Podcast Box", "Video Peek", "Frame Viewer",
+        "Subtitle Tool", "Media Tag", "Playlist Panel", "Library View",
+        "Book Shelf", "Reading List", "Flash Cards", "Vocab Box",
+        "Quiz Panel", "Grade Book", "Lesson Plan", "Whiteboard",
+        "Sketch Pad", "Draw Board", "Mind Map", "Flow Chart",
+        "Diagram Tool", "Sticky Wall", "Idea Box", "Project Hub",
+        "Task Queue", "Job Runner", "Cron Panel", "Service Log",
+        "Event Stream", "Sensor Read", "Device Panel", "Network Log",
+        "Ping Panel", "Speed Test", "Bandwidth Log", "Data Sync",
+        "Backup Panel", "Clone Tool", "Disk Peek",
+        "Clean Panel", "Cache View", "Style Guide",
+        "Theme Studio", "Icon Tray", "Widget Bar",
+        "Side Panel", "Quick Launch",
+    ],
+    # 影子目录位置池：(环境变量, 子目录名)。全部是用户级正常位置——
+    # 禁 TEMP（会被清理）、禁 ProgramData（机器级共享可见性高）、
+    # 禁盘根/怪路径（反而像恶意软件）。前 7 个子目录名与历史版本
+    # 的 LOCALAPPDATA 池重合，保证旧影子扫描/迁移无遗漏。
+    "location": [
+        ("LOCALAPPDATA", "Programs"), ("LOCALAPPDATA", "Apps"),
+        ("LOCALAPPDATA", "AppData"), ("LOCALAPPDATA", "Binaries"),
+        ("LOCALAPPDATA", "Components"), ("LOCALAPPDATA", "Cache"),
+        ("LOCALAPPDATA", "Packages"),
+        ("APPDATA", "Programs"), ("APPDATA", "Apps"),
+        ("APPDATA", "Components"), ("APPDATA", "Cache"),
+        ("APPDATA", "Tools"),
+    ],
     "thread": ["Worker", "Pool", "Dispatcher", "Timer", "Queue"],
 }
 
@@ -43,8 +85,9 @@ def install(seed: str | None = None) -> dict:
         seed = hashlib.sha256(os.urandom(32)).hexdigest()[:32]
     _seed = seed
     rng = random.Random(seed)
-    programs = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
-                            rng.choice(_POOLS["folder"]))
+    base_env, folder = rng.choice(_POOLS["location"])
+    base = os.environ.get(base_env, os.path.expanduser("~"))
+    programs = os.path.join(base, folder)
     exe = rng.choice(_POOLS["exe"])
     loader = rng.choice(_POOLS["loader"])
     _state.clear()
@@ -68,9 +111,18 @@ def install(seed: str | None = None) -> dict:
 
 
 def shadow_parents() -> list[str]:
-    """可能存放影子运行时的父目录（历史 seed 可能落在不同池里）。"""
-    base = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
-    return [os.path.join(base, name) for name in _POOLS["folder"]]
+    """可能存放影子运行时的父目录（历史 seed 可能落在不同池/不同基目录里）。
+
+    覆盖位置池全部 (基目录, 子目录) 组合——旧影子清理扫描整个池，
+    位置迁移后旧影子才会被找到并清掉。
+    """
+    seen: list[str] = []
+    for base_env, folder in _POOLS["location"]:
+        base = os.environ.get(base_env, os.path.expanduser("~"))
+        path = os.path.join(base, folder)
+        if path not in seen:
+            seen.append(path)
+    return seen
 
 
 def get(key: str, default=None):

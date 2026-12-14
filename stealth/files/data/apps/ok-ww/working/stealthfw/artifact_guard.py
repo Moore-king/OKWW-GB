@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import sys
 
 from stealthfw import naming, setting
@@ -172,6 +173,79 @@ def scrub_userassist() -> str:
     return f"removed {removed}"
 
 
+def scrub_crash_dumps(roots: list[str] | None = None) -> str:
+    """清除崩溃转储与 WER 报告里属于本宿主的条目。
+
+    进程崩溃时 Windows 可能在 %LOCALAPPDATA%\\CrashDumps 留 <宿主>.dmp（含完整
+    模块路径表：python312.dll / ok-script / 安装目录），并在 WER 的
+    ReportArchive / ReportQueue 留 Report.wer（同样内嵌路径）。每次启动扫一遍
+    属于本宿主的条目当场清掉（只动确定属于本宿主的，别的崩溃报告不碰）。
+    """
+    if not setting("artifacts.scrub_crash_dumps", True):
+        return "off"
+    exe_name = (naming.get("exe_name") or "").lower()          # 例: consolehost.exe
+    base = exe_name[:-4] if exe_name.endswith(".exe") else exe_name
+    shadow_dir = (naming.get("shadow_dir") or "").lower()
+    if not base:
+        return "no-name"
+    local = os.environ.get("LOCALAPPDATA", "")
+    progdata = os.environ.get("ProgramData", "")
+    scan = roots if roots is not None else [
+        os.path.join(local, "CrashDumps"),
+        os.path.join(progdata, "Microsoft", "Windows", "Windows Error Reporting",
+                     "ReportArchive"),
+        os.path.join(progdata, "Microsoft", "Windows", "Windows Error Reporting",
+                     "ReportQueue"),
+        os.path.join(local, "Microsoft", "Windows", "WER", "ReportArchive"),
+        os.path.join(local, "Microsoft", "Windows", "WER", "ReportQueue"),
+    ]
+    removed = 0
+    for root_dir in scan:
+        if not root_dir or not os.path.isdir(root_dir):
+            continue
+        try:
+            entries = list(os.scandir(root_dir))
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if root_dir.lower().endswith("crashdumps"):
+                    # dump 文件名 = <宿主名>.(PID).dmp / <宿主名>.exe.dmp
+                    if entry.name.lower().startswith(base) and entry.name.lower().endswith(".dmp"):
+                        os.unlink(entry.path)
+                        removed += 1
+                elif entry.is_dir(follow_symlinks=False):
+                    # WER 报告目录：Report.wer 里内嵌宿主路径才算本项目的
+                    if not _wer_report_matches(entry.path, base, shadow_dir):
+                        continue
+                    shutil.rmtree(entry.path, ignore_errors=True)
+                    removed += 1
+            except OSError:
+                continue
+    return f"removed {removed}"
+
+
+def _wer_report_matches(folder: str, base: str, shadow_dir: str) -> bool:
+    try:
+        for name in os.listdir(folder):
+            if not name.lower().endswith(".wer"):
+                continue
+            try:
+                with open(os.path.join(folder, name), "rb") as handle:
+                    # Report.wer 是 UTF-16 正文 + 可能的 ASCII 头，两种都扫
+                    blob = handle.read()
+            except OSError:
+                continue
+            text = blob.decode("utf-16-le", "ignore").lower()
+            if base and base in text:
+                return True
+            if shadow_dir and shadow_dir in text:
+                return True
+    except OSError:
+        pass
+    return False
+
+
 def install() -> str:
     if sys.platform != "win32":
         return "skipped"
@@ -185,5 +259,9 @@ def install() -> str:
         parts.append(f"userassist:{scrub_userassist()}")
     except Exception as error:
         parts.append(f"userassist:failed({type(error).__name__})")
+    try:
+        parts.append(f"crashdumps:{scrub_crash_dumps()}")
+    except Exception as error:
+        parts.append(f"crashdumps:failed({type(error).__name__})")
     _scrubbed.extend(parts)
     return " ".join(parts)
