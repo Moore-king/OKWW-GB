@@ -451,6 +451,7 @@ def _remove_cache_only_dirs(app_dir, rels, log):
 
 def apply_package(app_dir, package_path, log, check_incremental_base=True):
     """Apply the package at ``package_path``; return the new package metadata."""
+    app_dir = os.path.normpath(app_dir)   # 尾反斜杠会让安装根少爬一级(.14 实测群友踩坑)
     old_package = read_json(os.path.join(app_dir, PACKAGE_FILE))
     backup_dir = os.path.join(app_dir, UPDATE_DIR, "backup-{}".format(int(time.time() * 1000)))
     with zipfile.ZipFile(package_path) as zip_file:
@@ -488,11 +489,28 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True):
                     log.info("root file %s sha mismatch; skipped", name)
                     continue
                 target = os.path.join(install_root, name)
+                os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
                 tmp = target + ".sfw-tmp"
                 with open(tmp, "wb") as handle:
                     handle.write(data)
                 os.replace(tmp, target)
                 log.info("root file updated: %s", name)
+            # 旧清单里有、新清单没有的根级文件 = 上游删除 → 同步删除
+            # （仅当本地字节与旧 sha 一致才删，防止误删用户改过的同名文件）
+            old_rf = (old_package or {}).get("root_files") or {}
+            new_rf = new_package.get("root_files") or {}
+            for name, meta in old_rf.items():
+                if name in new_rf:
+                    continue
+                target = os.path.join(install_root, name)
+                if os.path.isfile(target):
+                    try:
+                        digest = _hashlib.sha256(open(target, "rb").read()).hexdigest()
+                        if not meta.get("sha256") or digest == meta["sha256"]:
+                            os.remove(target)
+                            log.info("root file removed: %s", name)
+                    except OSError:
+                        log.info("root file %s removal skipped", name)
         except Exception:
             log.info("Restoring the previous version's files...")
             if transaction.rollback():

@@ -200,6 +200,17 @@ def main() -> int:
                 data_root = source.read_bytes()
                 root_files[rn] = {"size": len(data_root),
                                   "sha256": hashlib.sha256(data_root).hexdigest()}
+        # stealth/** 全部纳入 root_files（v3.8.30.14）：升级后 stealth 树与发行包
+        # 完全一致——目录对齐发行包是用户要求的验收标准
+        for dp, _, fs in os.walk(ROOT / "stealth"):
+            for fn in sorted(fs):
+                full_s = Path(dp) / fn
+                rel = full_s.relative_to(ROOT).as_posix()   # stealth/...
+                if "/__pycache__/" in "/" + rel or fn.endswith((".pyc", ".log")):
+                    continue
+                data_s = full_s.read_bytes()
+                root_files[rel] = {"size": len(data_s),
+                                   "sha256": hashlib.sha256(data_s).hexdigest()}
         package = {
             "format": 1,
             "app": "ok-ww",

@@ -276,7 +276,7 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     # 清理历史上被误打进发行包的工具日志（v3.8.30.07/.08 手动覆盖的用户目录
     # 会带上 _ghzip_backfill.log——它不在更新清单里，软件内更新删不掉它）
     try:
-        install_root = os.path.dirname(layout.get("app_dir") or "")
+        install_root = install_root_placeholder(os.path.normpath(layout.get("app_dir") or ""))
         junk = os.path.join(install_root, "_ghzip_backfill.log")
         if os.path.isfile(junk):
             os.remove(junk)
@@ -288,6 +288,24 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
             logger.info("removed renamed rescue updater: %s", old_junk)
     except Exception as error:
         logger.debug("stray log cleanup skipped: %s", error)
+
+    # v3.8.30.13 及更早的根级同步曾因尾反斜杠 bug 把根级文件错写进 ok-ww
+    # （群友实测目录残留 6 份错位副本）——按 root_files 登记名单清理
+    try:
+        app_dir_norm = os.path.normpath(layout.get("app_dir") or "")
+        install_root_s = install_root_placeholder(app_dir_norm)
+        inner_okww = os.path.join(install_root_s, "ok-ww")
+        manifest_p = os.path.join(os.path.dirname(app_dir_norm), "pyappify-package.json")
+        if os.path.isdir(inner_okww) and os.path.isfile(manifest_p):
+            with open(manifest_p, encoding="utf-8-sig") as handle:
+                document = json.load(handle)
+            for name in (document.get("root_files") or {}):
+                stray = os.path.join(inner_okww, os.path.basename(name))
+                if os.path.isfile(stray):
+                    os.remove(stray)
+                    logger.info("removed stray root-file copy: %s", stray)
+    except Exception as error:
+        logger.debug("stray root-file cleanup skipped: %s", error)
 
     # 根级文件对账（v3.8.30.11 自愈）：v3.8.30.09 及更早的更新器不认识清单的
     # root_files——.08→.10 的软件内更新会漏掉全部根级文件（群友实测：没有
@@ -594,8 +612,12 @@ def _reconcile_root_files(layout) -> None:
 
 
 def install_root_placeholder(app_dir):
-    """app 目录（…/OKWW-GB/ok-ww/data/apps/ok-ww）向上四级 = 安装根。"""
-    root = app_dir
+    """app 目录（…/OKWW-GB/ok-ww/data/apps/ok-ww）向上四级 = 安装根。
+
+    必须先 normpath：带尾反斜杠的 app_dir 会让 dirname 少爬一级，
+    根级文件就会错写进 ok-ww（v3.8.30.13 群友实测踩坑）。
+    """
+    root = os.path.normpath(app_dir)
     for _ in range(4):
         root = os.path.dirname(root)
     return root
