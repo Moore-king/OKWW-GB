@@ -260,7 +260,10 @@ def build_incremental(url, size, old_package, version, target, timeout, user_age
             raise RangeError("the full package lacks {}".format(missing[0]))
         # 根级/stealth 文件差异（v3.8.30.14）：变更的 root_files 条目并入增量包，
         # 增量更新也能保持安装根（含 stealth 树）与发行包完全一致
-        top = prefix.split("data/apps/")[0] if "data/apps/" in prefix else ""
+        # 安装根 = 包内顶层文件夹（第一段）——之前用 data/apps 前切会把
+        # ok-ww 层也带上（.14 实测：根级条目被映射到 OKWW-GB/ok-ww/ 下，
+        # 增量永远回退整包）
+        top = prefix.split("/")[0] + "/"
         old_rf = old_package.get("root_files") or {}
         new_rf = new_package.get("root_files") or {}
         root_changed = sorted(k for k, meta in new_rf.items()
