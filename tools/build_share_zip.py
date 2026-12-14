@@ -192,7 +192,8 @@ def main() -> int:
         # app 目录之外，官方机制不覆盖；我们的 applier 补丁会把它们同步到
         # 安装根（v3.8.30.10，修群友 .06→.08 缺救急更新器的问题）。
         root_names = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd",
-                      "首次使用.txt", "CHANGELOG.md", "NOTICE.md", "LICENSE")
+                      "首次使用.txt", "CHANGELOG.md", "NOTICE.md", "LICENSE",
+                      "ok-ww/STEALTH.md")   # ok-ww 层合法文件也纳入对账（.16 清理误伤教训）
         root_files = {}
         for rn in root_names:
             source = ROOT / rn

@@ -546,7 +546,8 @@ def _cleanup_stray_root_copies(layout) -> None:
     with open(manifest_p, encoding="utf-8-sig") as handle:
         document = json.load(handle)
     for name in (document.get("root_files") or {}):
-        stray = os.path.join(inner_okww, os.path.basename(name))
+        # 完整键路径（basename 会误伤 ok-ww 层同名合法文件）
+        stray = os.path.join(inner_okww, name)
         if os.path.isfile(stray):
             os.remove(stray)
             logger.info("removed stray root-file copy: %s", stray)

@@ -516,7 +516,9 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True):
             inner_okww = os.path.join(install_root, "ok-ww")
             if os.path.isdir(inner_okww):
                 for name in new_rf:
-                    stray = os.path.join(inner_okww, os.path.basename(name))
+                    # 按“完整键路径”清理——basename 会误伤 ok-ww 层同名合法文件
+                    # （stealth/STEALTH.md 与 ok-ww/STEALTH.md 同名，.16 实测误删）
+                    stray = os.path.join(inner_okww, name)
                     if os.path.isfile(stray):
                         try:
                             os.remove(stray)
