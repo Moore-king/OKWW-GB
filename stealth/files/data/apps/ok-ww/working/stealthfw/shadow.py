@@ -554,15 +554,17 @@ def _cleanup_stray_root_copies(layout) -> None:
 
 
 def heal_install_from_app_file(app_file=None, log=None):
-    """app 启动时的安装根自愈（v3.8.30.15，随 app 文件走——旧版 applier 装的机器
+    """app 启动时的安装根自愈（v3.8.30.18，随 app 文件走——旧版 applier 装的机器
     第一次启动本函数即执行，把根级文件/stealth 树修到与最新发行包一致）。
 
-    步骤：realpath 穿透算安装根 → 读最新更新索引 → ranged 拉最新清单的
-    root_files → 本地 sha 比对 → 陈旧/缺失的从镜像重取（行尾归一）→
-    清理 ok-ww 错位副本。全程不动用户数据；仅 installed 布局生效。
+    通道顺序：三个镜像源的全量包 zip ranged 读取逐源尝试（字节与清单 sha 严格
+    一致）→ 全部失败再退回镜像 raw（行尾归一）。全程不动用户数据；
+    仅 installed 布局生效；索引不可达时退回本地清单对账。
     """
     import logging as _logging
     import hashlib
+    import zipfile as _zipfile
+    import urllib.request as _rq
     logger_h = log or _logging.getLogger("stealthfw.heal")
     from pathlib import Path
     app_file = Path(app_file or __file__).resolve()
@@ -574,9 +576,9 @@ def heal_install_from_app_file(app_file=None, log=None):
     with open(manifest_p, encoding="utf-8-sig") as handle:
         local_doc = json.load(handle)
     installed_version = local_doc.get("version") or ""
-    # 1) 拉最新更新索引(三源)
+
+    # 1) 拉最新更新索引(三源)，得到目标版本与全量包信息
     index = None
-    import urllib.request as _rq
     for label, u in _INDEX_SOURCE_HOSTS:
         try:
             req = _rq.Request(u, headers={"User-Agent": "ok-wuthering-waves"})
@@ -585,40 +587,37 @@ def heal_install_from_app_file(app_file=None, log=None):
             break
         except Exception as error:
             logger_h.debug("heal index %s failed: %s", label, error)
-    if not isinstance(index, dict) or not index.get("version"):
-        # 拿不到最新索引也照常做本地层面的清理与对账
-        _cleanup_stray_root_copies({"app_dir": str(app_dir)})
-        return "index-unavailable"
-    # 2) ranged 拉最新清单(全量包尾部)取 root_files
-    full_info = index.get("full") or {}
+
+    full_info = (index or {}).get("full") or {}
     size = int(full_info.get("size") or 0)
-    target_version = index.get("version")
+    target_version = (index or {}).get("version") or installed_version
     full_name = full_info.get("file") or f"OKWW-GB_{target_version}_share.zip"
-    full_url = _full_zip_url({"type": "github", "repo": "Moore-king/OKWW-GB"}, full_name, target_version) \
-        or _full_zip_url({"type": "http", "url": "https://cnb.cool/Moore-king/OKWW-GB"}, full_name, target_version) \
-        or _full_zip_url({"type": "http", "url": "https://atomgit.com/Moore-king/OKWW-GB"}, full_name, target_version)
-    remote_rf = local_doc.get("root_files") if target_version == installed_version else None
-    if remote_rf is None:
-        from pyappify.package_range import RemoteFile, TAIL_BYTES
-        if not full_url or not size:
-            _cleanup_stray_root_copies({"app_dir": str(app_dir)})
-            return "no-full-url"
-        try:
-            remote = RemoteFile(full_url, size, 30, "ok-wuthering-waves")
-            remote.prefetch([(max(0, size - TAIL_BYTES), size)])
-            full = __import__("zipfile").ZipFile(remote)
-            name = None
-            for cand in ("OKWW-GB/ok-ww/data/apps/ok-ww/pyappify-package.json",):
+    full_urls = [u for u in (
+        _full_zip_url({"type": "github", "repo": "Moore-king/OKWW-GB"}, full_name, target_version),
+        _full_zip_url({"type": "http", "url": "https://cnb.cool/Moore-king/OKWW-GB"}, full_name, target_version),
+        _full_zip_url({"type": "http", "url": "https://atomgit.com/Moore-king/OKWW-GB"}, full_name, target_version),
+    ) if u]
+
+    # 2) 目标 root_files：优先最新清单(zip 尾部 ranged)；拿不到退回本地清单
+    remote_rf = None
+    if index and full_urls and size:
+        for full_url in full_urls:
+            try:
+                from pyappify.package_range import RemoteFile, TAIL_BYTES
+                remote = RemoteFile(full_url, size, 120, "ok-wuthering-waves")
+                remote.prefetch([(max(0, size - TAIL_BYTES), size)])
+                full = _zipfile.ZipFile(remote)
+                cand = "OKWW-GB/ok-ww/data/apps/ok-ww/pyappify-package.json"
                 if cand in full.NameToInfo:
-                    name = cand
+                    remote_rf = json.loads(full.read(cand).decode("utf-8-sig")).get("root_files") or {}
                     break
-            new_doc = json.loads(full.read(name).decode("utf-8-sig"))
-            remote_rf = new_doc.get("root_files") or {}
-        except Exception as error:
-            logger_h.debug("heal manifest fetch failed: %s", error)
-            _cleanup_stray_root_copies({"app_dir": str(app_dir)})
-            return "manifest-fetch-failed"
-    # 3) 对账: 本地 sha vs 最新 root_files → 陈旧/缺失从镜像重取
+            except Exception as error:
+                logger_h.debug("heal manifest fetch %s failed: %s", full_url.split("/")[2], error)
+    if remote_rf is None:
+        remote_rf = local_doc.get("root_files") or {}
+        logger_h.debug("heal: using local manifest registry (%d keys)", len(remote_rf))
+
+    # 3) 对账：本地 sha vs 目标 → 陈旧/缺失清单
     stale = []
     for name, meta in remote_rf.items():
         target = os.path.join(install_root, name)
@@ -630,24 +629,26 @@ def heal_install_from_app_file(app_file=None, log=None):
             stale.append((name, target, meta.get("sha256")))
         except OSError:
             stale.append((name, target, meta.get("sha256")))
+
+    # 4) 补齐：zip ranged 主通道(逐源尝试) → 镜像 raw 兜底(行尾归一)
     fetched = 0
-    # 主通道：直接从最新发行包 zip ranged 读取（字节与清单 sha 严格一致，不依赖
-    # 镜像 raw 的行尾/内容差异）；镜像 raw 仅作 zip 不可用时的兜底
-    if full_url and size and stale:
+    for full_url in full_urls:
+        if not stale:
+            break
         for attempt in (1, 2):
-          try:
-            from pyappify.package_range import RemoteFile, TAIL_BYTES, entry_spans, merge_spans
-            remote = RemoteFile(full_url, size, 120, "ok-wuthering-waves")
-            remote.prefetch([(max(0, size - TAIL_BYTES), size)])
-            full = __import__("zipfile").ZipFile(remote)
-            top = "OKWW-GB/"
-            zip_entries = {(top + name): (target, want) for name, target, want in stale
+            try:
+                from pyappify.package_range import RemoteFile, TAIL_BYTES, entry_spans, merge_spans
+                top = "OKWW-GB/"
+                remote = RemoteFile(full_url, size, 120, "ok-wuthering-waves")
+                remote.prefetch([(max(0, size - TAIL_BYTES), size)])
+                full = _zipfile.ZipFile(remote)
+                entries = {top + name: (target, want) for name, target, want in stale
                            if (top + name) in full.NameToInfo}
-            mirror_items = [(n, t2, w2) for n, t2, w2 in stale if (top + n) not in full.NameToInfo]
-            if zip_entries:
-                spans = merge_spans(entry_spans(full, list(zip_entries)))
+                if not entries:
+                    break
+                spans = merge_spans(entry_spans(full, list(entries)))
                 remote.prefetch(spans, 4)
-                for entry_name, (target, want) in zip_entries.items():
+                for entry_name, (target, want) in entries.items():
                     data = full.read(entry_name)
                     if want and hashlib.sha256(data).hexdigest() != want:
                         continue
@@ -656,15 +657,14 @@ def heal_install_from_app_file(app_file=None, log=None):
                     with open(tmp2, "wb") as handle:
                         handle.write(data)
                     os.replace(tmp2, target)
+                    stale = [(n, t2, w2) for n, t2, w2 in stale if n != entry_name[len(top):]]
                     fetched += 1
-          except Exception as error:
-            logger_h.debug("heal zip-ranged attempt %d failed: %s", attempt, error, exc_info=True)
-            mirror_items = stale
-          else:
-            break
-    else:
-        mirror_items = stale
-    for name, target, want in mirror_items:
+                break
+            except Exception as error:
+                logger_h.debug("heal zip-ranged %s attempt %d failed: %s",
+                               full_url.split("/")[2], attempt, error)
+    # 镜像 raw 兜底（剩余条目）
+    for name, target, want in stale:
         for host in _ROOT_SOURCE_HOSTS:
             try:
                 req = _rq.Request(host + urllib.parse.quote(name),
@@ -678,19 +678,20 @@ def heal_install_from_app_file(app_file=None, log=None):
                 if want and hashlib.sha256(data).hexdigest() != want:
                     continue
                 os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
-                tmp = target + ".sfw-tmp"
-                with open(tmp, "wb") as handle:
+                tmp3 = target + ".sfw-tmp"
+                with open(tmp3, "wb") as handle:
                     handle.write(data)
-                os.replace(tmp, target)
+                os.replace(tmp3, target)
                 fetched += 1
                 break
             except Exception as error:
-                logger_h.debug("heal fetch %s from %s failed: %s", name, host, error)
-    # 4) 错位副本清理
+                logger_h.debug("heal raw fetch %s from %s failed: %s", name, host, error)
+
+    # 5) 错位副本清理
     _cleanup_stray_root_copies({"app_dir": str(app_dir)})
-    logger_h.info("heal done: version=%s fetched=%d stale=%d",
+    logger_h.info("heal done: version=%s fetched=%d remaining=%d",
                   target_version, fetched, len(stale))
-    return {"version": target_version, "fetched": fetched, "stale": len(stale)}
+    return {"version": target_version, "fetched": fetched, "remaining": len(stale)}
 
 
 _INDEX_SOURCE_HOSTS = (
