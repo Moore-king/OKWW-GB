@@ -201,7 +201,16 @@ def neutralize_host(target: str, base_binary: str, identity_source: str = _CONHO
         return f"failed(read identity: {type(error).__name__}: {error})"
 
     if current == identity.strings.get("FileDescription"):
-        return "already"
+        # 版本已匹配 ≠ 收敛完成：.22 升级路径上宿主只做过版本中性化，图标还是
+        # pythonw 的双蛇徽标。这里必须补跑图标事务，图标也匹配才真正 "already"。
+        icons = neutralize_icons(target, identity_source)
+        if icons == "already":
+            return "already"
+        if icons.startswith("locked"):
+            return "locked(icons pending)"       # 宿主在运行，下次干净启动自愈
+        if icons.startswith("failed"):
+            return f"failed(icons: {icons})"
+        return f"already(icons={icons})"
 
     tree = _VersionTree()
     tree.fixed = identity.fixed
@@ -233,7 +242,10 @@ def neutralize_host(target: str, base_binary: str, identity_source: str = _CONHO
 
     handle = k32.BeginUpdateResourceW(target, False)
     if not handle:
-        return f"failed(BeginUpdateResource: {ctypes.GetLastError()})"
+        err = ctypes.GetLastError()
+        if err in (5, 32):                    # 拒绝访问 / 共享冲突 = 宿主正在运行
+            return f"locked(BeginUpdateResource: {err})"
+        return f"failed(BeginUpdateResource: {err})"
     # 覆盖目标里已存在的**所有**语言变体（pythonw 是 0409、conhost 身份是 0804；
     # 只写新语言会留下旧 "Python" 变体，任务管理器可能仍显示它）
     langs = {tree.lang_id}
@@ -434,7 +446,10 @@ def neutralize_icons(target: str, identity_source: str) -> str:
 
     handle = k32.BeginUpdateResourceW(target, False)
     if not handle:
-        return f"failed(BeginUpdateResource: {ctypes.GetLastError()})"
+        err = ctypes.GetLastError()
+        if err in (5, 32):                    # 拒绝访问 / 共享冲突 = 宿主正在运行
+            return f"locked(BeginUpdateResource: {err})"
+        return f"failed(BeginUpdateResource: {err})"
     error = None
     try:
         for rtype, name, lang in target_icons:

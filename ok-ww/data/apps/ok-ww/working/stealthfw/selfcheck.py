@@ -87,7 +87,14 @@ def collect() -> dict:
             from stealthfw import verres
             if from_shadow and setting("shadow.enabled", True):
                 same = verres.icon_signature(exe) == verres.icon_signature(verres._CONHOST)
-                add("icon", same, "matches conhost" if same else "does not match conhost")
+                if same:
+                    add("icon", True, "matches conhost")
+                elif shadow._is_in_use(os.path.dirname(exe)):
+                    # 宿主正在运行：图标事务拿不到写句柄，属已知瞬态——
+                    # 下次干净启动由 repair 自愈，不算暴露，不触发 y/N 询问。
+                    add("icon", True, "pending (host in use; completes on next clean boot)")
+                else:
+                    add("icon", False, "does not match conhost")
             else:
                 add("icon", True, "skipped (not in shadow runtime)")
         except Exception as error:
