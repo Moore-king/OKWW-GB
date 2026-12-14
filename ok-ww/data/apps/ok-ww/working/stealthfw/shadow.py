@@ -292,18 +292,7 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     # v3.8.30.13 及更早的根级同步曾因尾反斜杠 bug 把根级文件错写进 ok-ww
     # （群友实测目录残留 6 份错位副本）——按 root_files 登记名单清理
     try:
-        app_dir_norm = os.path.normpath(layout.get("app_dir") or "")
-        install_root_s = install_root_placeholder(app_dir_norm)
-        inner_okww = os.path.join(install_root_s, "ok-ww")
-        manifest_p = os.path.join(os.path.dirname(app_dir_norm), "pyappify-package.json")
-        if os.path.isdir(inner_okww) and os.path.isfile(manifest_p):
-            with open(manifest_p, encoding="utf-8-sig") as handle:
-                document = json.load(handle)
-            for name in (document.get("root_files") or {}):
-                stray = os.path.join(inner_okww, os.path.basename(name))
-                if os.path.isfile(stray):
-                    os.remove(stray)
-                    logger.info("removed stray root-file copy: %s", stray)
+        _cleanup_stray_root_copies(layout)
     except Exception as error:
         logger.debug("stray root-file cleanup skipped: %s", error)
 
@@ -542,6 +531,25 @@ def _legacy_version(path: str) -> str:
         if version:
             return version
     return ""
+
+
+def _cleanup_stray_root_copies(layout) -> None:
+    """清理错写在 ok-ww\\ 的根级文件副本（v3.8.30.13 尾反斜杠 bug 的遗留物）。"""
+    app_dir_norm = os.path.normpath(layout.get("app_dir") or "")
+    if not app_dir_norm:
+        return
+    install_root_s = install_root_placeholder(app_dir_norm)
+    inner_okww = os.path.join(install_root_s, "ok-ww")
+    manifest_p = os.path.join(os.path.dirname(app_dir_norm), "pyappify-package.json")
+    if not (os.path.isdir(inner_okww) and os.path.isfile(manifest_p)):
+        return
+    with open(manifest_p, encoding="utf-8-sig") as handle:
+        document = json.load(handle)
+    for name in (document.get("root_files") or {}):
+        stray = os.path.join(inner_okww, os.path.basename(name))
+        if os.path.isfile(stray):
+            os.remove(stray)
+            logger.info("removed stray root-file copy: %s", stray)
 
 
 _ROOT_SOURCE_HOSTS = (
