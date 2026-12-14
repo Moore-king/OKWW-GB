@@ -1,0 +1,11 @@
+name: ❓ 使用咨询
+description: 安装、配置、插件使用等问题
+labels: [ "question" ]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题
+      description: 版本 + 操作步骤 + 现象，越具体越好
+    validations:
+      required: true
