@@ -1,5 +1,8 @@
 # stealthfw 技术说明（v2 · 独立框架）
 
+> 2026-12-14 审计更新：文档与实现对齐（ConsoleHost 影子宿主 / Programs 中性目录 /
+> 巡检标题含版本号也收敛）。机制本身没变，v2 的分层与边界描述继续有效。
+
 `ok` / `pyappify` 源码零修改。所有能力在 `working\stealthfw\` 里，通过运行时属性替换与
 配置注入生效，进程结束即失效，不留补丁文件。
 
@@ -29,7 +32,7 @@
 Run-OkWW.cmd  (提权)
    └─ run.ps1  (部署 / 预检 / 启动)
         └─ working\stealth_launch.cmd   (设置环境变量 + cd 到影子 app)
-             └─ %LOCALAPPDATA%\Packages\<影子目录>\SessionHost.exe  entry.py
+             └─ %LOCALAPPDATA%\Programs\<中性hex目录>\ConsoleHost.exe  startup.py
                   └─ runpy → working\stealth_main.py
                        ├─ stealthfw.install()      进程身份 / 窗口 / 输入 / 日志 / 遥测
                        ├─ from config import config  （原样）
@@ -37,15 +40,19 @@ Run-OkWW.cmd  (提权)
                        └─ OK(config).start()        原版框架，任务逻辑不动
 ```
 
-影子目录（硬链接 + 目录联接，零额外磁盘）：
+影子目录（目录联接 + 宿主独立拷贝，几乎零额外磁盘）：
 
 ```
-%LOCALAPPDATA%\Packages\<影子目录>\
-    SessionHost.exe      ← pythonw.exe 硬链接（文件哈希与原版一致，本身无害）
+%LOCALAPPDATA%\Programs\<中性hex目录>\      （Programs 下用 seed 派生的 hex 名）
+    ConsoleHost.exe      ← pythonw.exe 独立拷贝 + 版本资源中性化（v3.8.30.21：
+                           FileDescription 等换成系统 conhost 身份，任务管理器
+                           进程名不再显示 "Python"；代价是文件哈希与官方 pythonw
+                           不再一致，run.ps1 每次启动确保 Defender 排除项存在）
     python312.dll / python3.dll / vcruntime140*.dll
     Lib / DLLs / Scripts / tcl   ← junction 指向原运行时
     app                          ← junction 指向 working
-    entry.py                     ← 加载器（chdir + runpy stealth_main.py）
+    startup.py                   ← 加载器（chdir + runpy stealth_main.py）
+    owner.txt                    ← 影子目录归属标记（repair 用）
     app.json                     ← 中性化副本（PEB 里的变量指向它）
 ```
 
@@ -64,12 +71,13 @@ Run-OkWW.cmd  (提权)
 | `window_probe` | `ok.util.window.get_exe_by_hwnd` | 低权限查询 | 不再对游戏进程要 `PROCESS_VM_READ` |
 | `logger` | `ok.util.logger.config_logger` | 注入中性名 | `logs\runtime-9e26.log` |
 | `mutex_owner` | `ok.util.process._read_owner_info/_read_owner_pid/_retain_mutex` | 统一改名 | `%TEMP%` 里不再有 `ok-script-*.pid` |
-| `shortcut` | `pyappify.create_shortcut` | 注入 name/target/arguments/icon | `SessionHost.lnk` → 影子宿主 |
+| `shortcut` | `pyappify.create_shortcut` | 注入 name/target/arguments/icon | `ConsoleHost.lnk` → 影子宿主（旧文档写 SessionHost.lnk，已随宿主改名同步） |
 | `overlay_class` | `win32_gdi._window_class_name` | 改值 | 覆盖层类名 `FrameSinkHost_00a2` |
+| `window_title` | `QWidget.setWindowTitle` / `QWindow.setTitle` | 包一层 | 写入源头拦截：标题含产品关键词或版本号（`Recorder v3.8.30.21 China`）当场换中性名；普通对话框标题原样保留。巡检追不上 Qt 内部重设标题，源头拦截才是根治 |
 | `analytics` | `ok.util.Analytics.Analytics.__init__` | 置空 | 遥测不上报 |
 | `legacy_input` | `user32.BlockInput`、`genshin.SendInput` | 替换 | `BlockInput` 特征消失 |
 | `capture_jitter` | `BaseCaptureMethod.get_frame` | 包一层 | 每帧按概率加 1~6ms 抖动 |
-| `window_sweep` | 自身窗口 | 后台线程巡检 | 中性标题 / `WS_EX_TOOLWINDOW` / `WDA_EXCLUDEFROMCAPTURE` |
+| `window_sweep` | 自身窗口 | 后台线程巡检 | 中性标题（含版本号收敛：标题出现 `v\d+.\d+` 一律改中性名，每轮复核应用重设）/ `WS_EX_TOOLWINDOW` / `WDA_EXCLUDEFROMCAPTURE` |
 
 每个替换都带 `_sfw` 标记，重复安装跳过；`adapters.uninstall()` 可整体撤回。
 

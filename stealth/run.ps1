@@ -156,6 +156,24 @@ if (-not $ready) {
 }
 if ($ready) {
     Write-Ok "宿主 $($shadow.Host)"
+    # 宿主 exe 中性化后（版本资源换成系统 conhost 身份）与原版 pythonw 哈希不再
+    # 一致，为对冲杀软按哈希误删，把影子目录加进 Defender 排除项。仅对 Defender
+    # 生效（第三方杀软无法也不应自动改配置）；失败不阻断启动。
+    $shadowRoot = Split-Path -Parent $shadow.Host
+    try {
+        $existing = @()
+        try {
+            $existing = @((Get-MpPreference -ErrorAction Stop).ExclusionPath)
+        } catch { }
+        if ($existing -notcontains $shadowRoot) {
+            Add-MpPreference -ExclusionPath $shadowRoot -ErrorAction Stop
+            Write-Ok "Defender 排除项：$shadowRoot"
+        } else {
+            Write-Ok "Defender 排除项已存在：$shadowRoot"
+        }
+    } catch {
+        Write-Warn "Defender 排除项未能添加（不影响启动）：$($_.Exception.Message)"
+    }
 } else {
     Write-Bad "影子运行时没建好（python 退出码 $($repair.Code)）。真实输出："
     $repair.Lines | Select-Object -First 30 | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }

@@ -572,3 +572,18 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
   · 配队本质是 Python 代码，导入前请确认来源可信，重要配队先导出备份
   · 插件只增加一个页面，不改主程序、不读游戏内存
   · 更新/删除：退出 OK-WW 后替换或删除 ok_import\ok_team_workshop，再启动
+## v3.8.30.22 开发记（2026-12-14，隐蔽层强化）
+
+- verres.py 构建器核心坑：VS_VERSIONINFO 的 wLength 必须含 6 字节节点头，
+  少算则 OS 解析器拒收而自写解析器（同约定）自洽通过——版本资源构建必须
+  用 OS 读回（VerQueryValue）校验，自解析通过不算数。修复后与 pythonw 原版
+  资源逐字节一致（952B / 0 diff）；GetFileVersionInfo 返回的 blob 根节点外
+  有对齐残留尾数据，按 root wLength 解析可安全忽略。
+- 语言变体：pythonw 资源 lang=0x0000、conhost(中文系统)=0x0804，UpdateResource
+  必须把两种语言都覆盖，否则任务管理器可能仍读旧 "Python" 变体。
+- 标题拦截：正则 `v?` 收紧为 `[vV]?`（大写 V 变体漏拦，真实 PySide6 窗口测试
+  抓到）。Qt 源头包装（QWidget/QWindow）是根治，巡检只做兜底。
+- run.ps1 补 Defender 排除块（此前仅注释声称、未实现）：Add-MpPreference 幂等
+  + 失败不阻断；非管理员会话读取排除项返回 N/A，验证需提权。
+- 磁盘层面边界（设计定位）：隐蔽的是运行面（进程/命令行/窗口/遥测/日志），
+  影子目录里 python312.dll 等文件名可见——防刻意翻盘取证不在本机制范围。
