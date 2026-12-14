@@ -47,8 +47,15 @@ def _load_workshop_local_module(name):
 
 
 try:
-    TEAM_CODE_COMPAT = _load_workshop_local_module('TeamCodeCompat')
-    TEAM_CODE_COMPAT_STATUS = TEAM_CODE_COMPAT.install()
+    from workshop_settings import is_enabled as _workshop_enabled
+    if _workshop_enabled():
+        TEAM_CODE_COMPAT = _load_workshop_local_module('TeamCodeCompat')
+        TEAM_CODE_COMPAT_STATUS = TEAM_CODE_COMPAT.install()
+    else:
+        TEAM_CODE_COMPAT = _load_workshop_local_module('TeamCodeCompat')
+        # 停用: 页签自身仍依赖 loader/helper（不加全局注入钩子）
+        TEAM_CODE_COMPAT_STATUS = TEAM_CODE_COMPAT.install(hooks=False)
+        Logger.get_logger(__name__).info('ok-workshop: disabled by settings.json, hooks skipped')
 except Exception as compat_error:  # a compatibility problem must never hide the page
     TEAM_CODE_COMPAT = None
     TEAM_CODE_COMPAT_STATUS = None
@@ -1275,10 +1282,65 @@ class CharacterCodeTab(CustomTab):
         # this plugin's strings; translate_ui() adds the fallback tables.
         return translate_ui(message)
 
+
+
+    def _add_disable_button(self):
+        """启用态：页签顶部加一个停用小按钮（左下角, 不干扰主功能）。"""
+        try:
+            from PySide6.QtWidgets import QPushButton
+            btn = QPushButton("停用工坊")
+            btn.setFixedHeight(26)
+            btn.clicked.connect(self.disable_workshop)
+            self.add_widget(btn)
+        except Exception:
+            pass
+
+    def _build_disabled_card(self, set_enabled):
+        """停用态：极简卡片（启用按钮），不加载队伍/网络/兼容层。"""
+        from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout
+        from ok import Logger
+        self.logger = Logger.get_logger(self.__class__.__name__)
+        info = QLabel("队伍工坊已停用。\n\n"
+                      "停用时不加载队伍数据、不注入兼容层，宿主保持原版行为。\n"
+                      "点击下方按钮启用后重启软件生效。")
+        info.setWordWrap(True)
+        self.add_card("队伍工坊 · 已停用", info)
+        btn = QPushButton("启用工坊（写入设置并提示重启）")
+        btn.clicked.connect(lambda: self._enable_workshop(set_enabled))
+        self.add_widget(btn)
+
+    def _enable_workshop(self, set_enabled):
+        set_enabled(True)
+        try:
+            from ok.ui.qt.kit.feedback import show_toast
+            show_toast(self.window(), "已启用工坊，请重启软件生效", title="队伍工坊",
+                       tone="success", duration=5000)
+        except Exception:
+            pass
+
+    def disable_workshop(self):
+        """启用态页签里的停用按钮回调。"""
+        from workshop_settings import set_enabled as _ws_set
+        _ws_set(False)
+        try:
+            from ok.ui.qt.kit.feedback import show_toast
+            show_toast(self.window(), "已停用工坊，请重启软件生效", title="队伍工坊",
+                       tone="neutral", duration=5000)
+        except Exception:
+            pass
+
     def __init__(self):
         super().__init__()
         self.current_team_loaded.connect(self._on_current_team_loaded)
         self.workshop_loaded.connect(self._finish_open_workshop)
+
+        # v1.2.3: 工坊开关 —— 关闭时只渲染开关卡片，跳过全部重 UI 与数据访问
+        from workshop_settings import is_enabled as _ws_enabled, set_enabled as _ws_set
+        self._workshop_enabled = _ws_enabled()
+        if not self._workshop_enabled:
+            self._build_disabled_card(_ws_set)
+            return
+        self._add_disable_button()
         self.characters = self._unique_characters()
         self.char_by_name = {char_cls.__name__: char_cls for char_cls in self.characters}
         self.current_team = None

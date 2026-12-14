@@ -211,12 +211,16 @@ def ensure_load_hook():
     return 'wrapped'
 
 
-def install():
-    """Install all three compatibility pieces; safe to call more than once."""
+def install(hooks=True):
+    """Install compatibility pieces; safe to call more than once.
+
+    hooks=False (v1.2.3 工坊开关): 只装 loader/helper（工坊页面自身依赖），
+    跳过 ensure_load_hook() 的全局注入——页签可浏览但队伍代码不注入战斗。
+    """
     status = {
         'loader': ensure_loader(),
         'helper': ensure_apply_helper(),
-        'hook': ensure_load_hook(),
+        'hook': ensure_load_hook() if hooks else 'disabled',
     }
     logger.info(f'ok-workshop compatibility: {status}')
     return status
