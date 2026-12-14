@@ -1,7 +1,7 @@
 import time
 
-from src.Labels import Labels
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.Labels import Labels
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class Denia(BaseChar):
@@ -59,9 +59,9 @@ class Denia(BaseChar):
     #         return [False]
     def get_switch_priority(self, current_char=None, has_intro=False, target_low_con=False):
         if has_intro:
-            from src.char.Aemeath import Aemeath
-            from src.char.Chisa import Chisa
-            from src.char.Qingxiao import Qingxiao
+            from coco_src.char.Aemeath import Aemeath
+            from coco_src.char.Chisa import Chisa
+            from coco_src.char.Qingxiao import Qingxiao
 
             if isinstance(current_char, Chisa) and not self.has_buff():
                 # 爱达千标准轴: 千咲变奏 -> 达妮娅 -> 变奏爱弥斯(吃两人延奏) -> 千咲

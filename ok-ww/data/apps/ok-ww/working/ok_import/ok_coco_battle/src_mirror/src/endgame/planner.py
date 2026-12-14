@@ -48,15 +48,15 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
-from src.char.BaseChar import CharType, Elements
-from src.char.CustomCharLoader import normalize_team
-from src.endgame.axis_catalog import (
+from coco_src.char.BaseChar import CharType, Elements
+from coco_src.char.CustomCharLoader import normalize_team
+from coco_src.endgame.axis_catalog import (
     KIND_ADVANCED, KIND_FARM, KIND_FILL, KIND_GENERIC, KIND_NATIVE, KIND_NORMAL, KIND_OWN, KIND_WHEELCHAIR, MODE_LABELS,
     MODE_MATRIX, MODE_TOWER, MODE_WASTES, SOURCE_GENERIC, SOURCE_WORKSHOP, AxisEntry, default_order,
     is_standard_lineup, name_key, version_key,
 )
-from src.endgame import wastes_tokens
-from src.endgame.characters import (
+from coco_src.endgame import wastes_tokens
+from coco_src.endgame.characters import (
     CHEAP_CHAINS, DUAL_MODES, ELEMENT_ZH, ROLE_ZH, ROVER, ROVER_FORMS, all_characters, matrix_stamina, member_zh,
     rover_role, team_zh,
 )
@@ -191,7 +191,7 @@ class Candidate:
 @lru_cache(maxsize=1)
 def release_rank():
     """角色登记顺序(大体就是出场顺序) -> 0~1, 越新越大。"""
-    from src.char.CharFactory import char_dict
+    from coco_src.char.CharFactory import char_dict
     order = []
     for info in char_dict.values():
         name = info['cls'].__name__

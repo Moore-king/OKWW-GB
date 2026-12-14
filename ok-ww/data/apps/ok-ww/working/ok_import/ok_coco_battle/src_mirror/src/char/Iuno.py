@@ -1,6 +1,6 @@
 import time
 
-from src.char.BaseChar import BaseChar, CharType, get_default_buff_time
+from coco_src.char.BaseChar import BaseChar, CharType, get_default_buff_time
 
 
 class Iuno(BaseChar):

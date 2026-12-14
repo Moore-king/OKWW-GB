@@ -8,13 +8,13 @@ import json
 from pathlib import Path
 
 from ok import Logger
-from src.endgame.axis_catalog import MODE_TOWER, MODE_WASTES
-from src.endgame.planner import (
+from coco_src.endgame.axis_catalog import MODE_TOWER, MODE_WASTES
+from coco_src.endgame.planner import (
     COPY_NONE, COPY_TO_2, COPY_TO_3, COPY_TOWERS, WASTES_ALL_LEVELS, WASTES_DEFAULT_LEVELS, PlanOptions,
     matrix_team_counts, parse_team_value,
 )
-from src.endgame.wastes_run import load_resist
-from src.endgame.wastes_tokens import load_gold
+from coco_src.endgame.wastes_run import load_resist
+from coco_src.endgame.wastes_tokens import load_gold
 
 logger = Logger.get_logger(__name__)
 

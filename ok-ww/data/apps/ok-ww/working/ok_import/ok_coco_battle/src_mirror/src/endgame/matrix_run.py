@@ -27,14 +27,14 @@
 import re
 from dataclasses import dataclass
 
-from src.endgame.axis_catalog import MODE_MATRIX
-from src.endgame.characters import ELEMENT_ZH, ROVER, match_member, team_zh
-from src.endgame.planner import (
+from coco_src.endgame.axis_catalog import MODE_MATRIX
+from coco_src.endgame.characters import ELEMENT_ZH, ROVER, match_member, team_zh
+from coco_src.endgame.planner import (
     MATRIX_LABELS, MATRIX_SINGULARITY, MATRIX_STABLE, MISSING_PICK, NATIVE_PICK, auto_teams, fill_teams, matrix_order,
     slot_id, team_element,
 )
 # 大世界 / 场内(有队伍 HUD)、索拉指南 · 周期挑战、认不出: 和深塔同一套(打开索拉指南那段两个任务共用)
-from src.endgame.tower_run import PAGE_PERIODIC, PAGE_UNKNOWN, PAGE_WORLD  # noqa: F401
+from coco_src.endgame.tower_run import PAGE_PERIODIC, PAGE_UNKNOWN, PAGE_WORLD  # noqa: F401
 
 PAGE_MAIN = 'main'  # 矩阵主页(各队记录)
 PAGE_TEAM = 'team'  # 某一队的编队页(圆圈头像、前往)

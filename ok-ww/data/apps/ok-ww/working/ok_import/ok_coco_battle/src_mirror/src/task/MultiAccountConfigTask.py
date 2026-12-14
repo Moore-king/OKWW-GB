@@ -5,18 +5,18 @@ import win32api
 from ok import PostMessageInteraction
 from ok.task.exceptions import TaskDisabledException, WaitFailedException
 
-from src.task.BaseWWTask import LOGIN_TEXTS
-from src.task.MouseResetTask import MouseResetTask
-from src.task.MultiAccountDailyTask import (
+from coco_src.task.BaseWWTask import LOGIN_TEXTS
+from coco_src.task.MouseResetTask import MouseResetTask
+from coco_src.task.MultiAccountDailyTask import (
     MultiAccountDailyTask, combo_items, combo_selected_item, select_combo_item,
 )
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.account.MultiAccountConfigStore import (
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.account.MultiAccountConfigStore import (
     MultiAccountConfigStore, account_key_from_ocr, display_account,
     resolve_task, validate_accounts,
 )
-from src.task.account.RuntimeTaskConfig import account_task_config, isolated_task_configs
-from src.task.task_icons import task_icon
+from coco_src.task.account.RuntimeTaskConfig import account_task_config, isolated_task_configs
+from coco_src.task.task_icons import task_icon
 
 
 class MultiAccountConfigTask(MultiAccountDailyTask):

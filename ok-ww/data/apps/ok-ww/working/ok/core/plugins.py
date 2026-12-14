@@ -16,6 +16,48 @@ from ok.util.version import compare_versions
 
 PLUGIN_SOURCE_FILE = '.ok-plugin-source.json'
 
+# 插件启停开关（宿主级）：configs/plugin_switches.json，缺文件 = 全部启用。
+# 放 configs/（用户数据区）而不是插件目录里，插件更新/重装不会冲掉开关状态。
+PLUGIN_SWITCHES_FILE = 'configs/plugin_switches.json'
+
+
+def _plugin_switches_path():
+    return Path(os.getcwd()) / PLUGIN_SWITCHES_FILE
+
+
+def read_plugin_switches():
+    try:
+        data = json.loads(_plugin_switches_path().read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def plugin_enabled(file_name):
+    """Plugin is enabled unless explicitly recorded as disabled."""
+    return read_plugin_switches().get(file_name) is not False
+
+
+def set_plugin_enabled(file_name, enabled):
+    """Record the enable/disable switch for one plugin (no-op on write failure)."""
+    switches = read_plugin_switches()
+    if enabled:
+        if file_name not in switches:
+            return
+        switches.pop(file_name, None)
+    else:
+        if switches.get(file_name) is False:
+            return
+        switches[file_name] = False
+    path = _plugin_switches_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.json.tmp')
+        tmp.write_text(json.dumps(switches, ensure_ascii=False, indent=2), encoding='utf-8')
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
 
 def _requests():
     # Imported on first use: requests costs ~50ms at startup and only GitHub calls need it.

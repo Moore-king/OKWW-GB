@@ -1,9 +1,9 @@
 from ok import Logger
 from ok.task.exceptions import WaitFailedException
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharRevivedException
-from src.task.BaseWWTask import RECHALLENGE_TEXT
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharRevivedException
+from coco_src.task.BaseWWTask import RECHALLENGE_TEXT
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

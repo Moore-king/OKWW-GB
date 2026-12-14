@@ -8,9 +8,9 @@
 import re
 from dataclasses import dataclass
 
-from src.endgame.axis_catalog import MODE_TOWER
-from src.endgame.characters import team_zh
-from src.endgame.planner import (
+from coco_src.endgame.axis_catalog import MODE_TOWER
+from coco_src.endgame.characters import team_zh
+from coco_src.endgame.planner import (
     TOWER_LABELS, TOWER_LEFT, TOWER_MIDDLE, TOWER_ORDER, TOWER_RIGHT, CopiedRow, EmptySlot, TeamPick,
 )
 

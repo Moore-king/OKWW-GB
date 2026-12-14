@@ -328,11 +328,11 @@ class Recorder:
     def install(self):
         from ok.device.interaction_methods.base import BaseInteraction
         from ok.task.task import ExecutorOperation, FindFeature
-        from src.char.BaseChar import BaseChar
-        from src.combat.CombatCheck import CombatCheck
-        from src.task.AutoCombatTask import AutoCombatTask
-        from src.task.BaseCombatTask import BaseCombatTask
-        from src.task.BaseWWTask import BaseWWTask
+        from coco_src.char.BaseChar import BaseChar
+        from coco_src.combat.CombatCheck import CombatCheck
+        from coco_src.task.AutoCombatTask import AutoCombatTask
+        from coco_src.task.BaseCombatTask import BaseCombatTask
+        from coco_src.task.BaseWWTask import BaseWWTask
 
         old = ExecutorOperation.__dict__.get(HOLDER_ATTR)
         if old is not None and old is not self:
@@ -485,7 +485,7 @@ class Recorder:
 
     def _compute_paths(self):
         import ok
-        import src
+        import coco_src as src
         src_root = _norm(list(src.__path__)[0]) + os.sep
         return {
             'ok': _norm(os.path.dirname(ok.__file__)) + os.sep,

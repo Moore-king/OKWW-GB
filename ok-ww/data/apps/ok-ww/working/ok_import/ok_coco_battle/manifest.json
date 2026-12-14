@@ -4,15 +4,15 @@
   "version": "1.1.0",
   "tasks": [
     [
-      "src.task.TowerTask",
+      "coco_src.task.TowerTask",
       "TowerTask"
     ],
     [
-      "src.task.MatrixTask",
+      "coco_src.task.MatrixTask",
       "MatrixTask"
     ],
     [
-      "src.task.WastesTask",
+      "coco_src.task.WastesTask",
       "WastesTask"
     ]
   ],

@@ -38,7 +38,7 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
-from src.char.BaseChar import Elements
+from coco_src.char.BaseChar import Elements
 
 REF_WIDTH = 2560
 HEAD_FOLDER = Path('assets') / 'char_heads'

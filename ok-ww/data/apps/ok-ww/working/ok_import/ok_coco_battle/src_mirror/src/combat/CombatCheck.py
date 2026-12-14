@@ -7,10 +7,10 @@ import win32api
 from ok import find_boxes_by_name, Logger, calculate_color_percentage, TaskDisabledException
 from ok import color_range_to_bound, find_color_rectangles, get_mask_in_color_range, is_pure_black
 from src import text_white_color
-from src.Labels import Labels
-from src.char.Roccia import Roccia
-from src.combat.FKeyStart import GRACE_LOG_INTERVAL, GRACE_TARGET_INTERVAL
-from src.task.BaseWWTask import BaseWWTask
+from coco_src.Labels import Labels
+from coco_src.char.Roccia import Roccia
+from coco_src.combat.FKeyStart import GRACE_LOG_INTERVAL, GRACE_TARGET_INTERVAL
+from coco_src.task.BaseWWTask import BaseWWTask
 
 logger = Logger.get_logger(__name__)
 
@@ -231,7 +231,7 @@ class CombatCheck(BaseWWTask):
             logger.error('target_enemy failed, try recheck break out of combat')
             return self.reset_to_false(reason='target enemy failed')
         else:
-            from src.task.AutoCombatTask import AutoCombatTask
+            from coco_src.task.AutoCombatTask import AutoCombatTask
             chars_loaded = self.load_chars()
             has_target = self.has_target()
             if not has_target and target:

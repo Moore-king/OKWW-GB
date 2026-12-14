@@ -1,4 +1,4 @@
-from src.char.BaseChar import BaseChar
+from coco_src.char.BaseChar import BaseChar
 
 
 class Yinlin(BaseChar):

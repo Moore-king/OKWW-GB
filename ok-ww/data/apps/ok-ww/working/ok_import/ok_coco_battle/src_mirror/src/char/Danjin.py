@@ -1,6 +1,6 @@
 import time
 
-from src.char.BaseChar import BaseChar
+from coco_src.char.BaseChar import BaseChar
 
 
 class Danjin(BaseChar):

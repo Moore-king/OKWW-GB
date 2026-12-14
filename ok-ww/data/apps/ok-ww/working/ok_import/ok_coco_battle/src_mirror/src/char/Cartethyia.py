@@ -1,6 +1,6 @@
 import time, cv2
 import numpy as np
-from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
+from coco_src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
 
 
 class Cartethyia(BaseChar):

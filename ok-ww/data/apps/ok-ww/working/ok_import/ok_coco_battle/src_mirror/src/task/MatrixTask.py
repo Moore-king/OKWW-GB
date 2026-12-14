@@ -26,36 +26,36 @@ import time
 import cv2
 
 from ok import Logger
-from src.endgame.axis_catalog import MODE_MATRIX, build_catalog
-from src.endgame.characters import ROVER, all_characters, char_info, match_member, member_zh
-from src.endgame.formation import (
+from coco_src.endgame.axis_catalog import MODE_MATRIX, build_catalog
+from coco_src.endgame.characters import ROVER, all_characters, char_info, match_member, member_zh
+from coco_src.endgame.formation import (
     BUFF_SLOT_BOX, LEARNED_FOLDER, LIST_TAB_CENTERS, REF_WIDTH, SCROLLBAR_END_SLACK, SCROLLBAR_SPAN, SCROLLBAR_X,
     TAB_OWN, TAB_TEMPLATE, TEAM_CIRCLES, UNKNOWN_MEMBER, HeadLibrary, buff_pending, buff_slot_filled,
     card_click_point, card_crop, card_element, card_exhausted, fatigue_box, fatigue_mask_image, fatigue_ocr_image,
     find_card, is_selected_card, level_box, list_scrollbar, list_tab, parse_fatigue, parse_level,
     read_team_circles, scan_cards, scrollbar_page_down, selected_cards, unknown_cards,
 )
-from src.endgame.last_runs import save_last_run
-from src.endgame.matrix_run import (
+from coco_src.endgame.last_runs import save_last_run
+from coco_src.endgame.matrix_run import (
     FULL_LEVEL, LOW_CHOICES, LOW_TEMPLATE, MATRIX_TITLE_RE, PAGE_BUFF, PAGE_DIALOG, PAGE_LIST, PAGE_MAIN,
     PAGE_MATRIX, PAGE_PERIODIC, PAGE_RESULT, PAGE_TEAM, PAGE_WORLD, MatrixResult, Page, any_team_left, choose_team,
     is_low, parse_members, parse_page, parse_result, parse_sub, parse_team_info, resist_zh, settle_unseen,
     skipped_low, spend, template_members,
 )
-from src.endgame.matrix_buffs import load_titles, resolve, save_titles, stored_choice, titles_from_boxes
-from src.endgame.planner import (
+from coco_src.endgame.matrix_buffs import load_titles, resolve, save_titles, stored_choice, titles_from_boxes
+from coco_src.endgame.planner import (
     MATRIX_LABELS, MATRIX_SINGULARITY, MATRIX_STABLE, candidate_pools, matrix_team_counts, plan_matrix,
 )
-from src.endgame.roster import load_roster
-from src.endgame.settings import load_settings, matrix_stable, plan_options
-from src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
-from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
-from src.task.TowerTask import (
+from coco_src.endgame.roster import load_roster
+from coco_src.endgame.settings import load_settings, matrix_stable, plan_options
+from coco_src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
+from coco_src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
+from coco_src.task.TowerTask import (
     BOOK_LIST_BOX, BOOK_PANEL_BOX, CONFIRM_TEXT, EXIT_TEXT, GO_TEXT, LIST_MAX_PAGES, PAUSE_MENU_BOX, PROBE_MAX,
     TowerTask, _join,
 )
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

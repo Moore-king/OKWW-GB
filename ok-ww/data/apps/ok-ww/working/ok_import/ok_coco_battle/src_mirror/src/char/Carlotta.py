@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 from ok import color_range_to_bound
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class Carlotta(BaseChar):
@@ -182,7 +182,7 @@ class Carlotta(BaseChar):
         return super().get_switch_priority(current_char, has_intro, target_low_con)
 
     def decide_teammate(self):
-        from src.char.Zhezhi import Zhezhi
+        from coco_src.char.Zhezhi import Zhezhi
         self.press_w = 0
         if self.task.name and self.task.name == "🌀 Farm 4C Echo in Dungeon/World":
             self.press_w = 1
@@ -334,7 +334,7 @@ class Carlotta(BaseChar):
         return forte
 
     def shorekeeper_auto_dodge(self):
-        from src.char.ShoreKeeper import ShoreKeeper
+        from coco_src.char.ShoreKeeper import ShoreKeeper
         for i, char in enumerate(self.task.chars):
             if isinstance(char, ShoreKeeper):
                 return char.auto_dodge(condition=self.flying)

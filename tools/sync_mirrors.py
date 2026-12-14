@@ -264,8 +264,9 @@ def main() -> int:
     if not args.assets_only:
         print("\n== 推送源码 ==")
         for url, label in [(git_url_cnb, "CNB"), (git_url_ag, "AtomGit")]:
-            # tag 允许强推：开发期 tag 会随发版流程前移，镜像只是本仓库的影子
-            if not git_push(url, ["master", f"+refs/tags/{tag}"], label):
+            # master/tag 都允许强推：开发期会 squash/amend + 重打 tag（用户的一版本
+            # 一提交原则），镜像只是本仓库的影子，GitHub 才是源头
+            if not git_push(url, ["+master", f"+refs/tags/{tag}"], label):
                 rc = 1
 
     if not args.git_only:

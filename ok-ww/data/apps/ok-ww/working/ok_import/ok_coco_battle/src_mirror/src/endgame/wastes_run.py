@@ -29,10 +29,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ok import Logger
-from src.endgame.axis_catalog import MODE_WASTES
-from src.endgame.characters import ELEMENT_ZH
-from src.endgame.planner import WASTES_ENDLESS, WASTES_HALVES, WASTES_LOWER, WASTES_UPPER, slot_id, wastes_level_label
-from src.endgame.wastes_tokens import BLUE, GOLD, GREEN, GREEN_TOKENS, PURPLE, TIER_ROWS, find_token, normalize
+from coco_src.endgame.axis_catalog import MODE_WASTES
+from coco_src.endgame.characters import ELEMENT_ZH
+from coco_src.endgame.planner import WASTES_ENDLESS, WASTES_HALVES, WASTES_LOWER, WASTES_UPPER, slot_id, wastes_level_label
+from coco_src.endgame.wastes_tokens import BLUE, GOLD, GREEN, GREEN_TOKENS, PURPLE, TIER_ROWS, find_token, normalize
 
 logger = Logger.get_logger(__name__)
 
@@ -698,7 +698,7 @@ def _read_resist_file(path):
 def load_resist(path=None, now=None):
     """{slot_id: (属性, …)}: 打本时读到的; 过了刷新时间(换期了)或没读过返回 {}。"""
     path = path or RESIST_FILE
-    from src.char.BaseChar import Elements
+    from coco_src.char.BaseChar import Elements
     raw = _read_resist_file(path)
     expires = raw.get('expires')
     if isinstance(expires, str):

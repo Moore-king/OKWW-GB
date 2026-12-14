@@ -2,7 +2,7 @@
 
 原来每份持宏者代码都自带一份逐字相同的实现(20 多份), coco-ww 收到这里, 队伍代码优先从这里导入:
     try:
-        from src.combat.AxisWatch import f_settings, start_enable_watch, start_f_watch
+        from coco_src.combat.AxisWatch import f_settings, start_enable_watch, start_f_watch
     except ImportError:
         ...自带的同一份...
 分享出去有人用原版 OKWW(没有这个模块), 所以队伍代码必须带 except ImportError 的兜底, 不能裸导入。

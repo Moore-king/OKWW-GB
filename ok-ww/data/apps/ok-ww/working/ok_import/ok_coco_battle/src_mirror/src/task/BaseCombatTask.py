@@ -10,26 +10,26 @@ from ok import Logger, Config
 from ok import color_range_to_bound
 from ok import safe_get
 from src import text_white_color
-from src.char import BaseChar
-from src.char.BaseChar import SwitchPriority, dot_color, CharPerformTimeout  # noqa
-from src.char.CharFactory import (
+from coco_src.char import BaseChar
+from coco_src.char.BaseChar import SwitchPriority, dot_color, CharPerformTimeout  # noqa
+from coco_src.char.CharFactory import (
     _find_registered_char,
     apply_team_char_classes,
     char_dict,
     char_names,
     get_char_by_pos,
 )
-from src.combat.CombatCheck import CombatCheck
-from src.task import con_ring
-from src.task.BaseWWTask import isolate_white_text_to_black, binarize_for_matching
-from src.task.BaseCombatTaskOk import (
+from coco_src.combat.CombatCheck import CombatCheck
+from coco_src.task import con_ring
+from coco_src.task.BaseWWTask import isolate_white_text_to_black, binarize_for_matching
+from coco_src.task.BaseCombatTaskOk import (
     BaseCombatTaskOk,
     CharDeadException,
     CharRevivedException,
     NotInCombatException,
     TeamChangedException,
 )
-from src.task.con_ring import con_colors, con_hud_visible  # noqa: con_colors 老队伍代码从这里 import
+from coco_src.task.con_ring import con_colors, con_hud_visible  # noqa: con_colors 老队伍代码从这里 import
 
 logger = Logger.get_logger(__name__)
 cd_regex = re.compile(r'\d{1,2}\.\d')
@@ -172,7 +172,7 @@ class BaseCombatTask(BaseCombatTaskOk):
             self.log_info(self.tr('raise_not_in_combat char dead'))
             if self.reset_to_false(reason=message):
                 logger.error(f'reset to false failed: {message}')
-            from src.task.AutoCombatTask import AutoCombatTask
+            from coco_src.task.AutoCombatTask import AutoCombatTask
             if not isinstance(self, AutoCombatTask) and self.revive_action():
                 exception_type = CharRevivedException
                 self.info_set('Revive', 'Success')
@@ -406,7 +406,7 @@ class BaseCombatTask(BaseCombatTaskOk):
             f'current_con {current_con}')
         # if self.debug:
         #     self.screenshot(f'switch_next_char_{current_con}')
-        from src.char.ShoreKeeper import ShoreKeeper
+        from coco_src.char.ShoreKeeper import ShoreKeeper
         last_click = 0
         start = time.time()
         while True:

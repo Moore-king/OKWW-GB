@@ -25,3 +25,7 @@ tools/dump_hang.log
 # 升级工具的临时备份（改用 git 后不再需要）
 OKWW-GB_backup_*/
 _backup_*/
+
+# coco_battle 附加数据（随 Release 附件 coco_data 分发，不进仓库；见 v3.8.30.20）
+ok-ww/data/apps/ok-ww/working/assets/char_heads/
+ok-ww/data/apps/ok-ww/working/configs/home_background.*

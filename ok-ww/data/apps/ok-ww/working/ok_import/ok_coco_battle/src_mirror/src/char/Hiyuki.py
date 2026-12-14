@@ -1,5 +1,5 @@
 import time
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 class Hiyuki(BaseChar):
     # 在场/阶段总超时 (秒)

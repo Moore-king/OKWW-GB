@@ -16,7 +16,7 @@ from pathlib import Path
 
 from ok import Logger
 from ok.util.config import Config
-from src.char.CustomCharLoader import (
+from coco_src.char.CustomCharLoader import (
     TEAM_CODE_MODE_IMPORT, TEAM_IMPORT_SUFFIX, TEAM_MANIFEST_FILE,
     clear_team_char_cache, get_custom_team_folder, get_custom_team_root, get_team_key,
     import_custom_team, make_work_folder, normalize_team,

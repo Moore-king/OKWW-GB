@@ -6,10 +6,10 @@ from typing import List
 import cv2
 import numpy as np
 from ok import Logger, Box, get_bounding_box
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
-from src.task.BaseWWTask import calculate_angle_clockwise
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
+from coco_src.task.BaseWWTask import calculate_angle_clockwise
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

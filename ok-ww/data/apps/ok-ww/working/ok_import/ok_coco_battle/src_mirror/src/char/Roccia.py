@@ -1,6 +1,6 @@
 import time
 
-from src.char.BaseChar import BaseChar, CharType
+from coco_src.char.BaseChar import BaseChar, CharType
 
 
 class Roccia(BaseChar):

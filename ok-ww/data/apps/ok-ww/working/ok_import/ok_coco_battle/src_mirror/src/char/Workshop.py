@@ -12,8 +12,8 @@ from urllib.parse import quote
 from urllib.request import Request
 
 from ok import Logger
-from src.char.CustomCharLoader import get_english_char_name, inspect_team_archive, normalize_team
-from src.net_ssl import open_url
+from coco_src.char.CustomCharLoader import get_english_char_name, inspect_team_archive, normalize_team
+from coco_src.net_ssl import open_url
 
 WORKSHOP_REPO = "wk321425/coco-ww-char-code"
 WORKSHOP_BRANCH = "main"

@@ -17,13 +17,13 @@ from pathlib import Path
 
 from ok import Logger
 
-from src.char.BaseChar import Elements
-from src.char.CharFactory import char_dict
-from src.char.CustomCharLoader import (
+from coco_src.char.BaseChar import Elements
+from coco_src.char.CharFactory import char_dict
+from coco_src.char.CustomCharLoader import (
     TEAM_MANIFEST_FILE, get_custom_team_folder, get_team_key, list_custom_teams, normalize_team,
     team_runs_custom_code,
 )
-from src.endgame.characters import (
+from coco_src.endgame.characters import (
     DUAL_MODES, ROVER, ROVER_FORM_BY_TEAMMATE, ROVER_FORM_WORDS, ROVER_FORM_ZH, ROVER_FORMS, char_info,
     class_from_display,
     match_member, short_names,
@@ -478,7 +478,7 @@ def _entry_from_text(members, source, name, author, version, description, detail
     """一份队伍代码 -> 条目。details 是新版导出窗口填的配置(场景/号位/样本/漂泊者形态), 有就以它为准,
     没有的(旧包)照旧从说明文字里认。"""
     members = tuple(normalize_team(members))
-    from src.char.TeamDetails import SCENE_FARM, read_details, rover_form_element
+    from coco_src.char.TeamDetails import SCENE_FARM, read_details, rover_form_element
     details = read_details({'details': details}, members) if details is not None else None
     hard, soft = parse_chain_requirements(description, members)
     kind = parse_kind(name, description)
@@ -590,7 +590,7 @@ def local_entries():
 
 def _variant_roots():
     from ok.util.config import Config
-    from src.char.TeamVariants import VARIANT_FOLDER
+    from coco_src.char.TeamVariants import VARIANT_FOLDER
     try:
         root = Path(Config.config_folder) / VARIANT_FOLDER
         if not root.is_dir():
@@ -691,7 +691,7 @@ def save_workshop_codes(codes, path=WORKSHOP_CACHE):
 
 def refresh_workshop_codes(path=WORKSHOP_CACHE):
     """联网拉一次工坊索引并缓存(要联网, 放后台线程)。返回条数。"""
-    from src.char.Workshop import fetch_all_workshop_teams
+    from coco_src.char.Workshop import fetch_all_workshop_teams
     codes = fetch_all_workshop_teams()
     save_workshop_codes(codes, path)
     return len(codes)

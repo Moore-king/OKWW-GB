@@ -376,7 +376,7 @@ class BaseChar:
     def native_perform(self):
         """do_perform 是不是框架自带的(src.char.*), 自定义队伍代码重写了就返回 False。"""
         module = getattr(type(self).do_perform, '__module__', '') or ''
-        return module.startswith('src.char.')
+        return module.startswith(('src.char.', 'coco_src.char.'))
 
     def perform_hard_timeout(self):
         return self.PERFORM_HARD_TIMEOUT
@@ -1226,7 +1226,7 @@ class BaseChar:
                 break
         next_char = str(target_index + 1)
 
-        from src.task.AutoCombatTask import AutoCombatTask
+        from coco_src.task.AutoCombatTask import AutoCombatTask
         if isinstance(self.task, AutoCombatTask) and not allow_auto_combat:
             self.logger.debug('AutoCombatTask, skip switch_other_char')
             return

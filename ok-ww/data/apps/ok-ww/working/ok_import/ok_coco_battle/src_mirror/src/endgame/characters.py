@@ -9,7 +9,7 @@
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from src.char.BaseChar import CharType, Elements
+from coco_src.char.BaseChar import CharType, Elements
 
 # 简体中文名(游戏内), 新角色登记进 CharFactory 时这里补一行; 没补的显示英文名
 ZH_NAMES = {
@@ -148,8 +148,8 @@ class CharInfo:
 
 @lru_cache(maxsize=1)
 def _build():
-    from src.char.CharFactory import char_dict
-    from src.char.CustomCharLoader import get_english_char_name
+    from coco_src.char.CharFactory import char_dict
+    from coco_src.char.CustomCharLoader import get_english_char_name
     infos = {}
     for info in char_dict.values():
         cls_name = info['cls'].__name__

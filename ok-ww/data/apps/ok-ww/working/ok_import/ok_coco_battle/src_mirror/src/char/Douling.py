@@ -1,8 +1,8 @@
 import time
 
-from src.Labels import Labels
-from src.char.BaseChar import BaseChar, SwitchPriority
-from src.task.BaseWWTask import isolate_gua_strokes
+from coco_src.Labels import Labels
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.task.BaseWWTask import isolate_gua_strokes
 
 GEN = 'G'  # 艮
 ZHEN = 'Z'  # 震

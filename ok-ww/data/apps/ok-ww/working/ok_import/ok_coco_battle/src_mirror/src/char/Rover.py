@@ -1,6 +1,6 @@
 import time
 from ok import Logger
-from src.char.BaseChar import BaseChar, CharType, Elements
+from coco_src.char.BaseChar import BaseChar, CharType, Elements
 
 _ROVER_FORM_NAMES = {
     Elements.SPECTRO: 'Rover: Spectro',
@@ -216,8 +216,8 @@ class Rover(BaseChar):
         self.click_echo(time_out=0)
 
     def init_wind(self):
-        from src.char.Cartethyia import Cartethyia
-        from src.char.Phoebe import Phoebe
+        from coco_src.char.Cartethyia import Cartethyia
+        from coco_src.char.Phoebe import Phoebe
         self.use_skyfall_severance = bool(self.task.has_char(Cartethyia) and self.task.has_char(Phoebe))
 
     def perform_wind_routine(self):

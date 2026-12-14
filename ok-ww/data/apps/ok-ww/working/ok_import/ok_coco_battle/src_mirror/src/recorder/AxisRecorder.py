@@ -1,5 +1,5 @@
 from ok import Logger, TriggerTask
-from src.task.task_icons import task_icon
+from coco_src.task.task_icons import task_icon
 
 from . import VERSION
 from .manual import TICK_SECONDS
@@ -19,10 +19,10 @@ MODE_MANUAL = '人为操作'
 PATCH_POINTS = {
     ('ok.task.task', 'FindFeature'): ('find_one', 'find_feature'),
     ('ok.task.task', 'ExecutorOperation'): ('calculate_color_percentage',),
-    ('src.task.BaseCombatTask', 'BaseCombatTask'): ('get_cd', 'get_current_con'),
-    ('src.task.BaseWWTask', 'BaseWWTask'): ('in_team',),
-    ('src.char.BaseChar', 'BaseChar'): ('perform',),
-    ('src.combat.CombatCheck', 'CombatCheck'): ('in_combat', 'reset_to_false'),
+    ('coco_src.task.BaseCombatTask', 'BaseCombatTask'): ('get_cd', 'get_current_con'),
+    ('coco_src.task.BaseWWTask', 'BaseWWTask'): ('in_team',),
+    ('coco_src.char.BaseChar', 'BaseChar'): ('perform',),
+    ('coco_src.combat.CombatCheck', 'CombatCheck'): ('in_combat', 'reset_to_false'),
 }
 
 

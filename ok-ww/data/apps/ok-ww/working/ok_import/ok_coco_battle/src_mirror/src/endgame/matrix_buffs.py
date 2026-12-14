@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ok import Logger
-from src.endgame.characters import ROVER
+from coco_src.endgame.characters import ROVER
 
 logger = Logger.get_logger(__name__)
 

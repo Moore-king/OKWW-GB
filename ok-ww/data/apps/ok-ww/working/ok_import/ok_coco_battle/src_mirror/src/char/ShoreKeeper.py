@@ -1,6 +1,6 @@
 import time
 
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class ShoreKeeper(BaseChar):
@@ -30,7 +30,7 @@ class ShoreKeeper(BaseChar):
         return self.has_intro or self.flying()
 
     def decide_teammate(self):
-        from src.char.Augusta import Augusta
+        from coco_src.char.Augusta import Augusta
         if self.attribute > 0:
             return
         if self.task.has_char(Augusta):

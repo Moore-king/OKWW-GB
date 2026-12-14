@@ -1,6 +1,6 @@
 import time
 
-from src.char.BaseChar import BaseChar
+from coco_src.char.BaseChar import BaseChar
 
 
 class Galbrena(BaseChar):
@@ -52,7 +52,7 @@ class Galbrena(BaseChar):
         return best
         
     def shorekeeper_auto_dodge(self):
-        from src.char.ShoreKeeper import ShoreKeeper
+        from coco_src.char.ShoreKeeper import ShoreKeeper
         for i, char in enumerate(self.task.chars):
             if isinstance(char, ShoreKeeper):
                 return char.auto_dodge(condition = self.flying)   

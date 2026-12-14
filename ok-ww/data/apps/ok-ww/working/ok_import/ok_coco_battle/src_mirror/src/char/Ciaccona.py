@@ -2,7 +2,7 @@ import time
 import cv2
 import numpy as np
 from ok import color_range_to_bound
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 
 class Ciaccona(BaseChar):
@@ -107,9 +107,9 @@ class Ciaccona(BaseChar):
         return forte
 
     def decide_teammate(self):
-        from src.char.Phoebe import Phoebe
-        from src.char.Zani import Zani
-        from src.char.Cartethyia import Cartethyia
+        from coco_src.char.Phoebe import Phoebe
+        from coco_src.char.Zani import Zani
+        from coco_src.char.Cartethyia import Cartethyia
         for i, char in enumerate(self.task.chars):
             self.logger.debug(f'ciaccona teammate char: {char.char_name}')
             if isinstance(char, (Cartethyia)):
@@ -189,7 +189,7 @@ class Ciaccona(BaseChar):
         return self.time_elapsed_accounting_for_freeze(self.outrotime) < 30
         
     def need_fast_perform(self):
-        from src.char.Cartethyia import Cartethyia
+        from coco_src.char.Cartethyia import Cartethyia
         if self.task.has_char(Cartethyia) and hasattr(Cartethyia, 'is_cartethyia'):
             return Cartethyia.is_cartethyia
         return False

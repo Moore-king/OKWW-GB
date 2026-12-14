@@ -11,7 +11,7 @@ class Globals:
 
     def __init__(self, exit_event):
         # 框架 sleep 的短等待默认按 15.6ms 取整, 程序一起来就把本进程的计时精度提到 1ms
-        from src import timer_precision
+        from coco_src import timer_precision
         timer_precision.apply()
         self._yolo_model = None
         self.mini_map_arrow = None
@@ -23,7 +23,7 @@ class Globals:
             weights = get_path_relative_to_exe(os.path.join("assets", "echo_model", "echo.onnx"))
             if not og.config.get("ocr").get("params").get("use_openvino"):
                 try:
-                    from src.OnnxYolo8Detect import OnnxYolo8Detect
+                    from coco_src.OnnxYolo8Detect import OnnxYolo8Detect
                 except ImportError as e:
                     # onnxruntime is not in requirements.txt; fall back to OpenVINO.
                     logger.warning(f"yolo_model onnxruntime unavailable ({e}), using OpenVINO")
@@ -32,7 +32,7 @@ class Globals:
                     self._yolo_model = OnnxYolo8Detect(weights=weights)
             if self._yolo_model is None:
                 logger.info("yolo_model Using OpenVinoYolo8Detect")
-                from src.OpenVinoYolo8Detect import OpenVinoYolo8Detect
+                from coco_src.OpenVinoYolo8Detect import OpenVinoYolo8Detect
                 self._yolo_model = OpenVinoYolo8Detect(weights=weights)
         return self._yolo_model
 

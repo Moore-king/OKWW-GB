@@ -1,11 +1,5 @@
-import os as _os, sys as _sys
-_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-try:
-    from coco_finder import install_finder, scan_ok_src
-    scan_ok_src(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
-    install_finder()
-except Exception:
-    pass
+# 引擎加载说明：本插件全部代码统一走私有命名空间 coco_src（见 coco_src/__init__.py），
+# 不再用 coco_finder 的 meta_path 开关（宿主启动时 src.* 已缓存，开关拿不到）。
 
 """主页: 背景是玩家自己选的图, 上面两张毛玻璃卡片 —— 左边自动战斗, 右边一次性任务(刷4C、深塔、矩阵、海墟)。
 
@@ -175,13 +169,13 @@ FARM = 'farm'
 
 ONETIME_PAGES = (
 
-    OnetimePage(FARM, '刷4C', '刷4C声骸', '刷4C', 'layers', '开始刷', 'src.task.FarmEchoTask', 'FarmEchoTask'),
+    OnetimePage(FARM, '刷4C', '刷4C声骸', '刷4C', 'layers', '开始刷', 'coco_src.task.FarmEchoTask', 'FarmEchoTask'),
 
-    OnetimePage('tower', '深塔', '自动深塔', '自动深塔', 'gamepad', '开始深塔', 'src.task.TowerTask', 'TowerTask'),
+    OnetimePage('tower', '深塔', '自动深塔', '自动深塔', 'gamepad', '开始深塔', 'coco_src.task.TowerTask', 'TowerTask'),
 
-    OnetimePage('matrix', '矩阵', '自动矩阵', '自动矩阵', 'gamepad', '开始矩阵', 'src.task.MatrixTask', 'MatrixTask'),
+    OnetimePage('matrix', '矩阵', '自动矩阵', '自动矩阵', 'gamepad', '开始矩阵', 'coco_src.task.MatrixTask', 'MatrixTask'),
 
-    OnetimePage('wastes', '海墟', '自动海墟', '自动海墟', 'gamepad', '开始海墟', 'src.task.WastesTask', 'WastesTask'),
+    OnetimePage('wastes', '海墟', '自动海墟', '自动海墟', 'gamepad', '开始海墟', 'coco_src.task.WastesTask', 'WastesTask'),
 
 )
 
@@ -2195,13 +2189,13 @@ class HomeTab(QWidget):
 
     def _auto_task(self):
 
-        return self._task('src.task.AutoCombatTask', 'AutoCombatTask')
+        return self._task('coco_src.task.AutoCombatTask', 'AutoCombatTask')
 
 
 
     def _farm_task(self):
 
-        return self._task('src.task.FarmEchoTask', 'FarmEchoTask')
+        return self._task('coco_src.task.FarmEchoTask', 'FarmEchoTask')
 
 
 
@@ -2325,7 +2319,7 @@ class HomeTab(QWidget):
 
             try:
 
-                from src.char.CharFactory import char_dict
+                from coco_src.char.CharFactory import char_dict
 
                 tasks = list(getattr(executor, 'trigger_tasks', [])) + list(getattr(executor, 'onetime_tasks', []))
 
@@ -2385,7 +2379,7 @@ class HomeTab(QWidget):
 
             try:
 
-                from src.char.CustomCharLoader import team_runs_custom_code
+                from coco_src.char.CustomCharLoader import team_runs_custom_code
 
                 code = '队伍代码：自定义' if team_runs_custom_code(team) else '队伍代码：内置'
 
@@ -2685,7 +2679,7 @@ class HomeTab(QWidget):
 
         if active and getattr(task, 'running', False):
 
-            from src.endgame.last_runs import count_done
+            from coco_src.endgame.last_runs import count_done
 
             started = getattr(task, 'start_time', 0) or 0
 
@@ -2721,7 +2715,7 @@ class HomeTab(QWidget):
 
             return options
 
-        from src.endgame.settings import load_settings
+        from coco_src.endgame.settings import load_settings
 
         return load_settings()
 
@@ -2733,7 +2727,7 @@ class HomeTab(QWidget):
 
         try:
 
-            from src.endgame.settings import matrix_stable, tower_copy, wastes_level_picks
+            from coco_src.endgame.settings import matrix_stable, tower_copy, wastes_level_picks
 
             settings = self._endgame_settings()
 
@@ -2769,7 +2763,7 @@ class HomeTab(QWidget):
 
         try:
 
-            from src.endgame.last_runs import LAST_RUNS_FILE, load_last_runs
+            from coco_src.endgame.last_runs import LAST_RUNS_FILE, load_last_runs
 
             stamp = LAST_RUNS_FILE.stat().st_mtime if LAST_RUNS_FILE.exists() else None
 
@@ -2977,7 +2971,7 @@ class HomeTab(QWidget):
 
         if mode in keys:
 
-            from src.task import BossBook
+            from coco_src.task import BossBook
 
             name_key = keys[mode][0]
 

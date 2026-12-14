@@ -1,0 +1,30 @@
+{
+  "_readme": "OKWW-GB 对上游 ok-ww 原文件的改动登记表(用户红线: 同步上游绝不能丢失这些改动)。upgrade_from_zip.py 每次同步后自动重打; base_sha1 = 打补丁时官方文件内容哈希, 上游若改了同文件脚本会报错拒绝静默覆盖, 此时人工移植后更新本表(base_sha1/patched_sha1/files 副本)。",
+  "base_upstream": "ok-ww v3.8.30 (git 53cf3dc)",
+  "patches": [
+    {
+      "path": "ok/core/plugins.py",
+      "base_sha1": "354856b8042ef93e42c9be5cba908a6189adc3ed",
+      "patched_sha1": "31778837e557ed4fc610a4601c365f28f8bcf96a",
+      "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json"
+    },
+    {
+      "path": "ok/core/task_manager.py",
+      "base_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
+      "patched_sha1": "a0fb1b01b873508da9afc58e29120765f63ea724",
+      "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用"
+    },
+    {
+      "path": "ok/ui/qt/kit/navigation.py",
+      "base_sha1": "a43d2c960b64bd2c746b997f30fbfd87637485d2",
+      "patched_sha1": "3155afd20406ac226239cb168180300eadfb99c6",
+      "note": "左侧导航栏加宽: COMPACT_WIDTH 60 -> 78 (图标档)"
+    },
+    {
+      "path": "ok/ui/qt/plugins/PluginTab.py",
+      "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
+      "patched_sha1": "af6652bff833535bad85dbd1854e803e019526e5",
+      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin"
+    }
+  ]
+}

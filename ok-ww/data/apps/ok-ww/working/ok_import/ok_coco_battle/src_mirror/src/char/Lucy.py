@@ -1,5 +1,5 @@
 import time
-from src.char.BaseChar import BaseChar, SwitchPriority
+from coco_src.char.BaseChar import BaseChar, SwitchPriority
 
 class Lucy(BaseChar):
     FORTE_TIMEOUT = 8.5

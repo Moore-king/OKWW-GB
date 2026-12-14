@@ -38,7 +38,7 @@ from ok.device.interaction_methods.base import BaseInteraction
 from ok.device.interaction_methods.keys import vk_key_dict, is_mouse_button, get_mouse_button
 from ok.device.interaction_methods.pynput import PynputInteraction
 from ok.util.process import is_admin
-from src.combat.FKeyStart import f_key_watcher
+from coco_src.combat.FKeyStart import f_key_watcher
 
 logger = Logger.get_logger(__name__)
 

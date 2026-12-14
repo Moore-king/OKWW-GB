@@ -1,5 +1,5 @@
 import time
-from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
+from coco_src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
 
 
 class Cantarella(BaseChar):

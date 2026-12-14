@@ -114,6 +114,11 @@ class CocoFinder:
         print(f"[finder] {fullname} | enabled={_coco_enabled()} | settings={SETTINGS_FILE} exists={SETTINGS_FILE.is_file()} | override={fullname in _OVERRIDE_MODULES}")
         is_override = fullname in _OVERRIDE_MODULES or any(
             fullname.startswith(m + ".") for m in _OVERRIDE_MODULES)
+        if fullname in _ADDITIVE_MODULES:
+            # 纯新增模块（宿主没有）：覆盖包前缀不能拦它，始终由镜像提供
+            spec = _CocoLoader.create_spec(fullname)
+            print(f"[finder-decision] {fullname} -> mirror-additive ({spec.origin if spec else 'None'})")
+            return spec
         if is_override and not _coco_enabled():
             print(f"[finder-decision] {fullname} -> host-fallback (OFF)")
             return None                    # 开关关闭 → 回落宿主 ok 原版

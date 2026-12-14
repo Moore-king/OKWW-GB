@@ -3,8 +3,8 @@ import numpy as np
 
 import re
 from ok import find_boxes_by_name, find_boxes_within_boundary, Logger
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 chinese_regex = re.compile(r'[\u4e00-\u9fff]{5,12}')

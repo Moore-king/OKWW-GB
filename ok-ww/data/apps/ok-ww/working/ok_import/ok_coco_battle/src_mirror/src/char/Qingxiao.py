@@ -1,7 +1,7 @@
 import time
 
-from src.Labels import Labels
-from src.char.BaseChar import BaseChar
+from coco_src.Labels import Labels
+from coco_src.char.BaseChar import BaseChar
 
 
 class Qingxiao(BaseChar):

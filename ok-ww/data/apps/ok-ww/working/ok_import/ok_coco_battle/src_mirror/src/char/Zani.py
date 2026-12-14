@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import math
 
-from src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
+from coco_src.char.BaseChar import BaseChar, SwitchPriority, forte_white_color
 from ok import color_range_to_bound
 
 class State(Enum):
@@ -445,7 +445,7 @@ class Zani(BaseChar):
             self.wait_resonance_not_gray()
 
     def decide_teammate(self):
-        from src.char.Phoebe import Phoebe
+        from coco_src.char.Phoebe import Phoebe
         if char := self.task.has_char(Phoebe):
             self.char_phoebe = char
             self.blazes_threshold = 0.6

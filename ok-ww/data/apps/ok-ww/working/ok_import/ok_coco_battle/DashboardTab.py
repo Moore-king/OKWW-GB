@@ -1,11 +1,5 @@
-import os as _os, sys as _sys
-_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-try:
-    from coco_finder import install_finder, scan_ok_src
-    scan_ok_src(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
-    install_finder()
-except Exception:
-    pass
+# 引擎加载说明：本插件全部代码统一走私有命名空间 coco_src（见 coco_src/__init__.py），
+# 不再用 coco_finder 的 meta_path 开关（宿主启动时 src.* 已缓存，开关拿不到）。
 
 """详细面板: 打的时候想细看就来这里 —— 当前队伍谁在场、场上时间线、延迟和每圈用时、实时日志。
 
@@ -283,7 +277,7 @@ class DashboardTab(QWidget):
         self._labels = {}
         self._colors = {}
         try:
-            from src import log_feed
+            from coco_src import log_feed
             self._logs = log_feed.install()
         except Exception as e:
             logger.warning(f'详细面板: 接不上日志 ({e})')
@@ -494,16 +488,16 @@ class DashboardTab(QWidget):
             logger.error(f'详细面板刷新出错: {e}')
 
     def _current_path(self):
-        from src.recorder import live
+        from coco_src.recorder import live
         try:
-            from src.recorder.AxisRecorder import current_recorder
+            from coco_src.recorder.AxisRecorder import current_recorder
             recorder = current_recorder()
         except Exception:
             recorder = None
         return live.current_run_path(recorder)
 
     def _refresh_run(self):
-        from src.recorder import live
+        from coco_src.recorder import live
         path, is_live = self._current_path()
         if path is None:
             self._show_empty()
@@ -586,7 +580,7 @@ class DashboardTab(QWidget):
 
     def _refresh_timer_tile(self):
         try:
-            from src import timer_precision
+            from coco_src import timer_precision
             measured = timer_precision.last_measurement()
         except Exception:
             measured = None
@@ -620,8 +614,8 @@ class DashboardTab(QWidget):
         auto = farm = None
         if executor is not None:
             try:
-                from src.task.AutoCombatTask import AutoCombatTask
-                from src.task.FarmEchoTask import FarmEchoTask
+                from coco_src.task.AutoCombatTask import AutoCombatTask
+                from coco_src.task.FarmEchoTask import FarmEchoTask
                 auto = executor.get_task_by_class(AutoCombatTask)
                 farm = executor.get_task_by_class(FarmEchoTask)
             except Exception:

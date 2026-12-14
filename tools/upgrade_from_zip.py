@@ -15,7 +15,10 @@
      cache、screenshots，其余全部换成官方新版；
   5. 重新打上 config.py 的 plugin=True、version=<新版本>，去掉 mirrorchyan_rid；
   6. app.json 换成新版 + update_method=MANUAL_UPDATE；
-  7. 用新版 app.json 重新生成 stealth_launch.cmd / stealth_shadow.txt。
+  7. 用新版 app.json 重新生成 stealth_launch.cmd / stealth_shadow.txt；
+  8. 重打宿主补丁（tools/host_patches/manifest.json 登记的对上游 ok-ww 原文件的
+     改动——这是用户红线：同步上游绝不能丢失。官方没动该文件就自动覆盖回我们的
+     版本；官方动了就报错退出，人工移植后更新登记表，绝不静默覆盖）。
 
 官方包没动 python 运行时（python312.dll 哈希一致）时不要替换 python 目录；
 本脚本永远不碰 python 目录。
@@ -62,6 +65,60 @@ UI_CONFIG = {
     "backdrop": "acrylic",
     "mica": True,
 }
+HOST_PATCH_DIR = Path(__file__).resolve().parent / "host_patches"
+
+
+def load_host_patches() -> list:
+    """读宿主补丁登记表（tools/host_patches/manifest.json）。"""
+    manifest = HOST_PATCH_DIR / "manifest.json"
+    if not manifest.is_file():
+        return []
+    return json.loads(manifest.read_text(encoding="utf-8")).get("patches", [])
+
+
+def preview_host_patch_conflicts(zf: zipfile.ZipFile) -> None:
+    """预览阶段就报告：官方新版是否动了我们打过补丁的宿主文件。"""
+    names = set(zf.namelist())
+    for entry in load_host_patches():
+        member = ZIP_PREFIX + "working/" + entry["path"]
+        if member in names and sha(zf.read(member)) != entry["base_sha1"]:
+            print(f"  [补丁警告] 官方新版改动了 {entry['path']}（apply 后需人工移植补丁，脚本不会静默覆盖）")
+
+
+def reapply_host_patches(working: Path) -> None:
+    """同步上游后，把登记的宿主改动重打回去（用户红线：改动绝不能被上游覆盖）。
+
+    官方文件与登记基线一致 -> 直接用 tools/host_patches/files/ 的版本覆盖（自动重打）；
+    官方文件变了 -> 报错退出（exit 3），等人工移植后更新登记表，绝不静默覆盖。
+    """
+    pending = []
+    for entry in load_host_patches():
+        rel = entry["path"]
+        target = working / rel
+        patched = HOST_PATCH_DIR / "files" / rel
+        if not patched.is_file():
+            print(f"  [补丁错误] 登记的补丁副本缺失: tools/host_patches/files/{rel}，请先修复登记表")
+            pending.append(rel)
+            continue
+        if not target.is_file():
+            print(f"  [补丁警告] 新版 working 里没有 {rel}（官方删除？），需人工确认后处理登记表")
+            pending.append(rel)
+            continue
+        current_sha = sha(target.read_bytes())
+        if current_sha == sha(patched.read_bytes()):
+            continue  # 已是打过补丁的版本（幂等重跑）
+        if current_sha == entry["base_sha1"]:
+            shutil.copy2(patched, target)
+            print(f"  宿主补丁已重打: {rel} — {entry.get('note', '')}")
+        else:
+            pending.append(rel)
+    if pending:
+        print("\n!!! 以下宿主文件官方新版有改动/状态异常，宿主补丁未自动重打：")
+        for rel in pending:
+            print(f"  !!! {rel}")
+        print("!!! 请人工把 tools/host_patches/files/ 里的改动移植到新版文件，")
+        print("!!! 然后更新 manifest.json（base_sha1/patched_sha1）与 files/ 副本，再重新提交。")
+        raise SystemExit(3)
 
 
 def find_root() -> Path:
@@ -225,6 +282,7 @@ def main() -> int:
                 print(f"  {label}: {rel}")
             if len(items) > 12:
                 print(f"  {label}: ... 共 {len(items)} 个")
+        preview_host_patch_conflicts(zf)
 
         if not args.apply:
             print("\n预览模式，没有改动。确认无误后加 --apply 执行。")
@@ -272,6 +330,7 @@ def main() -> int:
                 target = working / entry.name
                 shutil.copytree(entry, target) if entry.is_dir() else shutil.copy2(entry, target)
             print("应用代码已替换（stealth / 工坊 / configs / logs 未动）")
+            reapply_host_patches(working)
         finally:
             shutil.rmtree(temp, ignore_errors=True)
         if new_app_json:

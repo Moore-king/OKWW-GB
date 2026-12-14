@@ -1,9 +1,9 @@
 import time
 
 
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 
 class DiagnosisTask(WWOneTimeTask, BaseCombatTask):

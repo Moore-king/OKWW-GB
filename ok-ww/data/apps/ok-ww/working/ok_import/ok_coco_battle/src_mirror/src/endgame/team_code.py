@@ -17,8 +17,8 @@ from pathlib import Path
 
 from ok import Logger
 
-from src.char.CustomCharLoader import TEAM_CODE_OVERRIDE_BUILTIN, get_custom_team_folder, normalize_team
-from src.endgame.characters import team_zh
+from coco_src.char.CustomCharLoader import TEAM_CODE_OVERRIDE_BUILTIN, get_custom_team_folder, normalize_team
+from coco_src.endgame.characters import team_zh
 
 logger = Logger.get_logger(__name__)
 
@@ -57,8 +57,8 @@ def ensure_local_copy(entry):
     要联网, 放后台线程。下下来的和生效的那份一字不差时, 直接算「本地生效中」。"""
     if code_status(entry) != CODE_DOWNLOAD:
         return entry
-    from src.char.TeamVariants import active_variant_id, add_variant_from_archive, get_variant_root
-    from src.char.Workshop import download_workshop_archive
+    from coco_src.char.TeamVariants import active_variant_id, add_variant_from_archive, get_variant_root
+    from coco_src.char.Workshop import download_workshop_archive
     info = download_workshop_archive(entry.code)
     if tuple(normalize_team(info['team'])) != tuple(entry.members):
         raise ValueError(f'工坊包里的队伍和索引对不上: {entry.filename}')

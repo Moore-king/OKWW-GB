@@ -3,7 +3,7 @@
 楽山的队伍代码里, 持宏角色 (定义 macro_wait、替全队跑轴的那个) 原来每队各抄一份整套引擎, 改一处要
 好几份同步, 抄着抄着各自改出了不同版本。通用的收到这里, 队伍代码这样用:
 
-    from src.combat.MacroKit import MacroKit, MacroBroken, send_input_left
+    from coco_src.combat.MacroKit import MacroKit, MacroBroken, send_input_left
     class Hsin(MacroKit, NativeHsin):
         ...
 
@@ -1320,7 +1320,7 @@ class MacroKit:
         # 0.985~0.999 只有旧协奏算法 (原版 OKWW v3.8.14 及以前) 读得出来; coco-ww 现在的算法不满时最多 70/72, 不走这段
         if 0.985 <= con < 1.0:
             try:
-                from src.task.BaseCombatTask import con_colors
+                from coco_src.task.BaseCombatTask import con_colors
                 idx = task._ensure_ring_index()
                 full = float(task.con_full_size.get(str(idx), 0) or 0)
                 if full > 0:

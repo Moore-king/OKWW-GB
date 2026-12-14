@@ -49,7 +49,7 @@ def _diagonal_blend(base: QPixmap, top: QPixmap, progress: float) -> QPixmap:
     return pixmap
 
 EXPANDED_WIDTH = 216
-COMPACT_WIDTH = 60
+COMPACT_WIDTH = 78  # 用户反馈 60 太窄（2026-12-14）：加宽图标栏，图标仍居中
 ICON_TEXT_SPACING = 8
 COLLAPSE_DURATION = 180
 # The sidebar highlight often travels far, so it moves faster than tab indicators.

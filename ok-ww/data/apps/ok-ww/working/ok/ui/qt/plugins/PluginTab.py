@@ -5,11 +5,11 @@ from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, S
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSizePolicy,
                                QVBoxLayout, QWidget)
 
-from ok import og
+from ok import Logger, og
 from ok.core.events import communicate
 from ok.core.plugins import (
     download_plugin, github_asset_source, github_release_assets, newer_plugin_version,
-    plugin_update_assets, prepare_local_plugin, read_plugin_source,
+    plugin_enabled, plugin_update_assets, prepare_local_plugin, read_plugin_source,
 )
 from ok.core.plugin_staging import (
     cancel_pending_plugin_change, install_or_stage_plugin, pending_plugin_changes,
@@ -25,6 +25,8 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import set_style_property, theme
 from ok.ui.qt.tasks.tasks_page import monogram
 from ok.ui.qt.widget.ImportWarningDialog import ImportWarningDialog
+
+logger = Logger.get_logger(__name__)
 
 
 class _JobSignals(QObject):
@@ -242,6 +244,17 @@ class PluginTab(QWidget):
                 check.setEnabled(not self._busy)
                 check.clicked.connect(lambda _checked=False, entry=entry: self.check_updates(entry))
                 self._update_buttons.append(check)
+            enabled = plugin_enabled(namespace)
+            if not enabled:
+                card.add_note('已停用：任务与页签未加载，启用后立即生效', "warning")
+                toggle = card.add_action(Button('启用插件', "power", "primary"))
+                toggle.setEnabled(not self._busy)
+                toggle.clicked.connect(lambda _checked=False, entry=entry: self.toggle_plugin(entry, True))
+            else:
+                toggle = card.add_action(Button('停用插件', "pause", "subtle"))
+                toggle.setEnabled(not self._busy)
+                toggle.clicked.connect(lambda _checked=False, entry=entry: self.toggle_plugin(entry, False))
+            self._delete_buttons.append(toggle)
             if change is not None:
                 button = card.add_action(Button(self.tr('Cancel pending change'), "x"))
                 button.setProperty('pendingChangeLocked', change['phase'] not in {'pending', 'failed'})
@@ -253,6 +266,32 @@ class PluginTab(QWidget):
                 button.clicked.connect(lambda _checked=False, entry=entry: self.delete_plugin(entry))
             self._delete_buttons.append(button)
             self.plugins_layout.addWidget(card)
+
+    def toggle_plugin(self, entry, enable):
+        """Enable or disable one plugin in place, without deleting its files."""
+        from ok.core.plugins import set_plugin_enabled
+        namespace = entry['file_name']
+        if plugin_enabled(namespace) == enable:
+            return
+        verb = '启用' if enable else '停用'
+        set_plugin_enabled(namespace, enable)
+        manager = og.task_manager
+        try:
+            if enable and namespace not in manager.imported_scripts:
+                for imp in scan_import_folders():
+                    if imp['file_name'] == namespace:
+                        manager._load_import_entry(imp)
+                        break
+                else:
+                    raise ValueError('Plugin folder does not contain a valid manifest')
+            elif not enable and namespace in manager.imported_scripts:
+                manager.unload_imported_script(namespace)
+        except Exception as error:
+            logger.error(f'Failed to {verb} plugin {namespace}', error)
+            self.status_label.setText(f'插件{verb}失败: {error}')
+            return
+        self.status_label.setText(f'已{verb}插件「{entry["script_name"]}」')
+        self.refresh()
 
     def _set_busy(self, busy, quiet=False):
         self._busy = busy

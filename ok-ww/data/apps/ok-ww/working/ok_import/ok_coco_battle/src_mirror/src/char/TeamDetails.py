@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 from ok import Logger
-from src.endgame.characters import FOUR_STARS, ROVER, ROVER_FORM_BY_TEAMMATE, ROVER_FORM_ZH, zh_name
+from coco_src.endgame.characters import FOUR_STARS, ROVER, ROVER_FORM_BY_TEAMMATE, ROVER_FORM_ZH, zh_name
 
 logger = Logger.get_logger(__name__)
 
@@ -73,14 +73,14 @@ def has_signature(class_name):
 
 def rover_form_from_element(element):
     """Elements -> "havoc" 这种写法; 认不出 None。"""
-    from src.char.BaseChar import Elements
+    from coco_src.char.BaseChar import Elements
     return {
         Elements.SPECTRO: "spectro", Elements.WIND: "aero", Elements.HAVOC: "havoc", Elements.ELECTRIC: "electro",
     }.get(element)
 
 
 def rover_form_element(form):
-    from src.char.BaseChar import Elements
+    from coco_src.char.BaseChar import Elements
     return {
         "spectro": Elements.SPECTRO, "aero": Elements.WIND, "havoc": Elements.HAVOC, "electro": Elements.ELECTRIC,
     }.get(form)
@@ -366,8 +366,8 @@ def parse_legacy_description(description, team):
     members 按认出来的号位排, 认不出号位时按 team 的顺序; 每人只放认出来的字段。
     remarks 是样本/共效行里括号里的话(「轻云套」「仅供参考」), 不往 details 里放, 交给人决定。
     """
-    from src.endgame.axis_catalog import parse_positions
-    from src.endgame.characters import match_member
+    from coco_src.endgame.axis_catalog import parse_positions
+    from coco_src.endgame.characters import match_member
 
     team = list(team)
     text = str(description or "").replace("\r\n", "\n").replace("\r", "\n")

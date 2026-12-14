@@ -2,19 +2,19 @@ import re
 
 
 from ok import Logger, TaskDisabledException
-from src.Labels import Labels
-from src.task.CultivationTask import CultivationTask
-from src.task.FarmEchoTask import FarmEchoTask
-from src.task.ForgeryTask import ForgeryTask
-from src.task.GardenTask import GardenTask
-from src.task.MergeEchoTask import MergeEchoTask
-from src.task.NightmareNestTask import NightmareNestTask
-from src.task.TacetTask import TacetTask
-from src.task.SimulationTask import SimulationTask
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
-from src.task.EchoBoxMixin import EchoBoxMixin
-from src.task.task_icons import task_icon
+from coco_src.Labels import Labels
+from coco_src.task.CultivationTask import CultivationTask
+from coco_src.task.FarmEchoTask import FarmEchoTask
+from coco_src.task.ForgeryTask import ForgeryTask
+from coco_src.task.GardenTask import GardenTask
+from coco_src.task.MergeEchoTask import MergeEchoTask
+from coco_src.task.NightmareNestTask import NightmareNestTask
+from coco_src.task.TacetTask import TacetTask
+from coco_src.task.SimulationTask import SimulationTask
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
+from coco_src.task.EchoBoxMixin import EchoBoxMixin
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

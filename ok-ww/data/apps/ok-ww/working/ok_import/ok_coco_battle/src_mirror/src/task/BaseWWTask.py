@@ -12,9 +12,9 @@ from ok import CannotFindException
 from ok.core.events import communicate
 import cv2
 
-from src.Labels import Labels
-from src.task import BossBook
-from src.scene.WWScene import WWScene
+from coco_src.Labels import Labels
+from coco_src.task import BossBook
+from coco_src.scene.WWScene import WWScene
 
 logger = Logger.get_logger(__name__)
 number_re = re.compile(r'(\d+)')
@@ -114,9 +114,9 @@ class BaseWWTask(BaseTask):
         og.my_app.logged_in = value
 
     def is_open_world_auto_combat(self):
-        from src.task.AutoCombatTask import AutoCombatTask
-        from src.task.TacetTask import TacetTask
-        from src.task.DailyTask import DailyTask
+        from coco_src.task.AutoCombatTask import AutoCombatTask
+        from coco_src.task.TacetTask import TacetTask
+        from coco_src.task.DailyTask import DailyTask
         if isinstance(self, AutoCombatTask):
             if not self.in_realm():
                 return True

@@ -176,7 +176,7 @@ class FStartCombatTask(TriggerTask):
         self.visible = False
 
     def _auto_combat(self):
-        from src.task.AutoCombatTask import AutoCombatTask
+        from coco_src.task.AutoCombatTask import AutoCombatTask
         try:
             return self.get_task_by_class(AutoCombatTask)
         except Exception:

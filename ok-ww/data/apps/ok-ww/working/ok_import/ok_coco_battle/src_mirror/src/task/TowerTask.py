@@ -24,27 +24,27 @@ import win32con
 import win32gui
 
 from ok import Logger, PostMessageInteraction
-from src.endgame.axis_catalog import MODE_TOWER, build_catalog
-from src.endgame.characters import DUAL_MODES, ELEMENT_ZH, ROVER, ROVER_FORM_ZH, char_info, member_zh
-from src.endgame.formation import (
+from coco_src.endgame.axis_catalog import MODE_TOWER, build_catalog
+from coco_src.endgame.characters import DUAL_MODES, ELEMENT_ZH, ROVER, ROVER_FORM_ZH, char_info, member_zh
+from coco_src.endgame.formation import (
     LEARNED_FOLDER, LIST_SCROLL_POINT, MODE_BUTTON, MODE_TITLE_BOX, PREVIEW_CENTERS, REF_WIDTH, SCROLLBAR_END_SLACK,
     TOWER_LIST, HeadLibrary, badge_box, card_click_point, card_crop, card_element, card_insufficient, find_card,
     is_selected_card, list_scrollbar, list_signature, mode_icon_point, mode_label_box, mode_selected_side,
     parse_mode_label, plan_team_changes, preview_names, read_preview, same_list, scrollbar_page_down, selected_cards,
     unknown_cards,
 )
-from src.endgame.last_runs import save_last_run
-from src.endgame.planner import TOWER_LABELS, TOWER_LEFT, TOWER_MIDDLE, TOWER_RIGHT, plan_tower
-from src.endgame.roster import load_roster
-from src.endgame.settings import load_settings, plan_options
-from src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
-from src.endgame.tower_run import (
+from coco_src.endgame.last_runs import save_last_run
+from coco_src.endgame.planner import TOWER_LABELS, TOWER_LEFT, TOWER_MIDDLE, TOWER_RIGHT, plan_tower
+from coco_src.endgame.roster import load_roster
+from coco_src.endgame.settings import load_settings, plan_options
+from coco_src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
+from coco_src.endgame.tower_run import (
     PAGE_FLOORS, PAGE_FORMATION, PAGE_OTHER_ZONE, PAGE_PERIODIC, PAGE_SELECT, PAGE_UNKNOWN, PAGE_WORLD,
     RESULT_FAILED, RESULT_SUCCESS, Page, floor_jobs, parse_title, read_result, towers_in,
 )
-from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

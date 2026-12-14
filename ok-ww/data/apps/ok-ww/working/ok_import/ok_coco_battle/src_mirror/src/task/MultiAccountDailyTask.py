@@ -8,12 +8,12 @@ import win32process
 
 from ok import Box
 from ok.task.exceptions import WaitFailedException
-from src.task.DailyTask import DailyTask
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
-from src.task.BaseWWTask import LOGIN_TEXTS
-from src.task.MouseResetTask import MouseResetTask
-from src.task.task_icons import task_icon
+from coco_src.task.DailyTask import DailyTask
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask
+from coco_src.task.BaseWWTask import LOGIN_TEXTS
+from coco_src.task.MouseResetTask import MouseResetTask
+from coco_src.task.task_icons import task_icon
 
 account_pattern = re.compile(r'\*\*\*\*')
 PER_ACCOUNT_CONFIGURATION = 'Per-account Configuration'
@@ -116,7 +116,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def run(self):
         if self.config.get(PER_ACCOUNT_CONFIGURATION, False):
             # Import lazily: the configured runner inherits the shared login helpers.
-            from src.task.MultiAccountConfigTask import MultiAccountConfigTask
+            from coco_src.task.MultiAccountConfigTask import MultiAccountConfigTask
             return self.run_task_by_class(MultiAccountConfigTask)
         WWOneTimeTask.run(self)
         self.done_set.clear()
@@ -140,7 +140,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def configure_accounts(self):
         # Config button callbacks run on the Qt thread; game work stays in run().
         from PySide6.QtWidgets import QApplication
-        from src.gui.MultiAccountConfigDialog import MultiAccountConfigDialog
+        from coco_src.gui.MultiAccountConfigDialog import MultiAccountConfigDialog
 
         dialog = MultiAccountConfigDialog(QApplication.activeWindow(), self)
         try:

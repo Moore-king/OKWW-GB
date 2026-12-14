@@ -1,11 +1,5 @@
-import os as _os, sys as _sys
-_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-try:
-    from coco_finder import install_finder, scan_ok_src
-    scan_ok_src(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
-    install_finder()
-except Exception:
-    pass
+# 引擎加载说明：本插件全部代码统一走私有命名空间 coco_src（见 coco_src/__init__.py），
+# 不再用 coco_finder 的 meta_path 开关（宿主启动时 src.* 已缓存，开关拿不到）。
 
 """「自动打本」页: 深塔 / 矩阵 / 海墟三个页签; 用人三个本共用, 推荐配队(含下载要用的轮椅轴)、自动打跟着页签换成那个本的。
 
@@ -99,9 +93,9 @@ from ok.ui.qt.widget.CustomTab import CustomTab
 
 from ok.util.config import Config
 
-from src.char.BaseChar import Elements
+from coco_src.char.BaseChar import Elements
 
-from src.endgame.axis_catalog import (
+from coco_src.endgame.axis_catalog import (
 
     KIND_ADVANCED, KIND_FILL, KIND_GENERIC, KIND_LABELS, KIND_NATIVE, KIND_NORMAL, KIND_WHEELCHAIR, MODE_MATRIX,
 
@@ -109,7 +103,7 @@ from src.endgame.axis_catalog import (
 
 )
 
-from src.endgame.characters import (
+from coco_src.endgame.characters import (
 
     ELEMENT_ZH, ROVER, ROVER_FORM_ZH, ROVER_FORMS, all_characters, matrix_stamina, member_zh, short_names, team_zh,
 
@@ -117,7 +111,7 @@ from src.endgame.characters import (
 
 )
 
-from src.endgame.planner import (
+from coco_src.endgame.planner import (
 
     COPY_LABELS, COPY_NONE, COPY_TO_3, COPY_TOWERS, MATRIX_LABELS, MATRIX_MAX_TEAMS, MATRIX_SINGULARITY,
 
@@ -131,9 +125,9 @@ from src.endgame.planner import (
 
 )
 
-from src.endgame.roster import load_book, save_book
+from coco_src.endgame.roster import load_book, save_book
 
-from src.endgame.settings import (
+from coco_src.endgame.settings import (
 
     COPY_CHOICES, COPY_FLOORS, OPTIONS_DEFAULT, copy_teams_for_plan, manual_picks, manual_teams, matrix_stable,
 
@@ -141,25 +135,25 @@ from src.endgame.settings import (
 
 )
 
-from src.endgame.team_code import (
+from coco_src.endgame.team_code import (
 
     CODE_DOWNLOAD, CODE_LIVE, CODE_VARIANT, code_status, code_status_label, ensure_local_copy,
 
 )
 
-from src.endgame.matrix_buffs import BUFF_COUNT, load_titles, stored_choices, team_key, with_choice
+from coco_src.endgame.matrix_buffs import BUFF_COUNT, load_titles, stored_choices, team_key, with_choice
 
-from src.endgame.matrix_run import FULL_LEVEL, LOW_CHOICES, LOW_TEMPLATE
+from coco_src.endgame.matrix_run import FULL_LEVEL, LOW_CHOICES, LOW_TEMPLATE
 
-from src.endgame.wastes_run import load_resist
+from coco_src.endgame.wastes_run import load_resist
 
-from src.endgame.wastes_tokens import AUTO as TOKEN_AUTO, catalog as token_catalog, load_gold, token_tip
+from coco_src.endgame.wastes_tokens import AUTO as TOKEN_AUTO, catalog as token_catalog, load_gold, token_tip
 
-from src.task.MatrixTask import SUB_CHOICES as MATRIX_SUB_CHOICES, MatrixTask
+from coco_src.task.MatrixTask import SUB_CHOICES as MATRIX_SUB_CHOICES, MatrixTask
 
-from src.task.TowerTask import TowerTask
+from coco_src.task.TowerTask import TowerTask
 
-from src.task.WastesTask import WastesTask
+from coco_src.task.WastesTask import WastesTask
 
 
 
@@ -2138,7 +2132,6 @@ class TeamPicker(Popover):
     def eventFilter(self, watched, event):
 
         if watched is self.search and event.type() == QEvent.Type.KeyPress \
-
                 and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
 
             found = [unit for unit, button in self.tiles.items()
@@ -3616,7 +3609,6 @@ class EndgameTab(CustomTab):
         own_pick = slot in self._manual_picks() or slot in self._manual_teams()  # 这格自己选过(含「原代码」)
 
         if not own_pick and suggested is not None \
-
                 and not same_team(suggested.entry, entry.members, entry.rover_form):
 
             notes.append('别的格子手选了, 这格跟着换了')

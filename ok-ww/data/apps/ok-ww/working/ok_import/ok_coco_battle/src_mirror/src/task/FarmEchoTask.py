@@ -5,11 +5,11 @@ import time
 import numpy as np
 
 from ok import Logger, TaskDisabledException, color_range_to_bound
-from src.task import BossBook
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharDeadException, CharRevivedException, white_color
-from src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task import BossBook
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharDeadException, CharRevivedException, white_color
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
-from src.task.task_icons import task_icon
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 

@@ -24,8 +24,8 @@ from pathlib import Path
 
 from ok import Logger
 
-from src.char.BaseChar import Elements
-from src.endgame.characters import ROVER, ROVER_FORMS, all_characters
+from coco_src.char.BaseChar import Elements
+from coco_src.endgame.characters import ROVER, ROVER_FORMS, all_characters
 
 logger = Logger.get_logger(__name__)
 

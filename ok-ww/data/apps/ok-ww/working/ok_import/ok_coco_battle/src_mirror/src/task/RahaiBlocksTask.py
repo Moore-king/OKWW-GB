@@ -3,8 +3,8 @@ import re
 from ok import BaseTask
 from ok.device.interaction_methods.pynput import PynputInteraction
 
-from src.task.rahai_blocks import HEIGHT, WIDTH, canonical_frame, choose_move, clear_lines, preview_matches, read_board
-from src.task.task_icons import task_icon
+from coco_src.task.rahai_blocks import HEIGHT, WIDTH, canonical_frame, choose_move, clear_lines, preview_matches, read_board
+from coco_src.task.task_icons import task_icon
 
 
 STAGE_PROGRESS = re.compile(r"进行中.*?(\d+)\s*[/／]\s*(\d+)")

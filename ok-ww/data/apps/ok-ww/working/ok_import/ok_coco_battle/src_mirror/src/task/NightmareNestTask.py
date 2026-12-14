@@ -3,10 +3,10 @@ import cv2
 from dataclasses import dataclass
 
 from ok import Logger
-from src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharRevivedException
-from src.task.BaseWWTask import TEAM_SCREEN_FEATURES
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.BaseCombatTaskOk import BaseCombatTaskOk as BaseCombatTask, CharRevivedException
+from coco_src.task.BaseWWTask import TEAM_SCREEN_FEATURES
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 TRAVEL_FEATURES = ['fast_travel_custom', 'gray_teleport', 'remove_custom']

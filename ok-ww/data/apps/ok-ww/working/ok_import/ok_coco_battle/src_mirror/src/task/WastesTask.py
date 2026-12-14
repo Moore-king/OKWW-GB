@@ -23,34 +23,34 @@ from dataclasses import replace
 import cv2
 
 from ok import Box, Logger, WaitFailedException, get_path_relative_to_exe
-from src.endgame.axis_catalog import MODE_WASTES, build_catalog
-from src.endgame.characters import DUAL_MODES, ELEMENT_ZH, ROVER, ROVER_FORM_ZH, member_zh, team_zh
-from src.endgame.formation import (
+from coco_src.endgame.axis_catalog import MODE_WASTES, build_catalog
+from coco_src.endgame.characters import DUAL_MODES, ELEMENT_ZH, ROVER, ROVER_FORM_ZH, member_zh, team_zh
+from coco_src.endgame.formation import (
     LEARNED_FOLDER, REF_WIDTH, WASTES_LIST, WASTES_LIST_SCROLL_POINT, WASTES_SCROLLBAR_SPAN,
     WASTES_SCROLLBAR_THUMB_XS, WASTES_SCROLLBAR_TRACK_XS, WASTES_SCROLLBAR_X, HeadLibrary, card_click_point,
     card_element, list_cards, mode_icon_point, mode_selected_side, no_fatigue, preview_names, read_preview,
     selected_cards, unknown_cards,
 )
-from src.endgame.last_runs import save_last_run
-from src.endgame.planner import WASTES_HALVES, WASTES_LABELS, WASTES_LOWER, WASTES_UPPER, plan_wastes, team_element
-from src.endgame.roster import load_roster
-from src.endgame.settings import load_settings, plan_options
-from src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
-from src.endgame.wastes_run import (
+from coco_src.endgame.last_runs import save_last_run
+from coco_src.endgame.planner import WASTES_HALVES, WASTES_LABELS, WASTES_LOWER, WASTES_UPPER, plan_wastes, team_element
+from coco_src.endgame.roster import load_roster
+from coco_src.endgame.settings import load_settings, plan_options
+from coco_src.endgame.team_code import build_overrides, ensure_local_copy, note_program_f_press, use_team_code
+from coco_src.endgame.wastes_run import (
     CARRY_POINT, CLOSE_POINT, LEVEL_RE, MAP_DOWN, MAP_UP, MODE_BUTTON, MODE_TABS, NAME_BELOW, PAGE_DETAIL, PAGE_MAP,
     PAGE_MODES, PAGE_PICKER, PICKER_TITLE_X, PICKER_TRACK, PICKER_TRACK_TOP, START_POINT, TEAM_CIRCLES,
     UNLIMITED, VIEW_FORBIDDEN, VIEW_GAP, Text, digit_box, digit_point, find_cell, gold_stale, join, level_jobs,
     map_move, map_names, parse_count, parse_detail, parse_map, parse_page, parse_picker, resist_slots, resist_text,
     parse_result, result_text, row_shift, same_level_name, save_resist, team_spots, zone_go,
 )
-from src.endgame.wastes_tokens import GOLD, catalog, find_token, gold_element, preference, save_gold
-from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
-from src.endgame.tower_run import PAGE_PERIODIC, PAGE_UNKNOWN, PAGE_WORLD, Page
-from src.task.TowerTask import (
+from coco_src.endgame.wastes_tokens import GOLD, catalog, find_token, gold_element, preference, save_gold
+from coco_src.task.BaseCombatTask import BaseCombatTask, CharDeadException, NotInCombatException, TeamChangedException
+from coco_src.endgame.tower_run import PAGE_PERIODIC, PAGE_UNKNOWN, PAGE_WORLD, Page
+from coco_src.task.TowerTask import (
     BOOK_LIST_BOX, DIALOG_BOX, LIST_MAX_PAGES, PROBE_MAX, TowerTask, _join,
 )
-from src.task.WWOneTimeTask import WWOneTimeTask
-from src.task.task_icons import task_icon
+from coco_src.task.WWOneTimeTask import WWOneTimeTask
+from coco_src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
@@ -800,7 +800,7 @@ class WastesTask(WWOneTimeTask, BaseCombatTask):
 
     def lock_enabled(self):
         """跟「自动战斗」页的自动锁敌开关(AutoCombatTask 的 Auto Target), 默认开。"""
-        from src.task.AutoCombatTask import AutoCombatTask
+        from coco_src.task.AutoCombatTask import AutoCombatTask
         task = self.get_task_by_class(AutoCombatTask)
         return bool(task is None or task.config.get('Auto Target', True))
 
@@ -918,7 +918,7 @@ class WastesTask(WWOneTimeTask, BaseCombatTask):
             path = get_path_relative_to_exe(YOLO_POINT_MODEL)
             if os.path.isfile(path):
                 try:
-                    from src.OnnxYolo8Detect import OnnxYolo8Detect
+                    from coco_src.OnnxYolo8Detect import OnnxYolo8Detect
                 except ImportError as e:  # noqa: BLE001 没装 onnxruntime: 先用画面规则
                     logger.warning(f'wastes yolo: onnxruntime 用不了({e}), 先按画面规则认')
                 else:

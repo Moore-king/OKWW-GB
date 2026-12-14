@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ok import Logger
 from ok.util.config import Config
-from src.char.TeamDetails import DETAILS_KEY as TEAM_DETAILS_KEY, clean_details as clean_team_details, \
+from coco_src.char.TeamDetails import DETAILS_KEY as TEAM_DETAILS_KEY, clean_details as clean_team_details, \
     read_details as read_team_details
 
 logger = Logger.get_logger(__name__)
@@ -846,7 +846,7 @@ def import_custom_team(archive_info):
 
 
 def _registered_char_classes():
-    from src.char.CharFactory import char_dict
+    from coco_src.char.CharFactory import char_dict
     return {info["cls"].__name__: info["cls"] for info in char_dict.values()}
 
 
@@ -1015,7 +1015,7 @@ def _load_class_from_file(char_cls, path, module_name):
     if custom_cls is None:
         raise RuntimeError(f"Custom code must define class {char_cls.__name__}")
 
-    from src.char.BaseChar import BaseChar
+    from coco_src.char.BaseChar import BaseChar
     if not isinstance(custom_cls, type) or not issubclass(custom_cls, BaseChar):
         raise RuntimeError(f"{char_cls.__name__} must inherit BaseChar")
 

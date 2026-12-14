@@ -8,11 +8,11 @@ import numpy as np
 from ok import Logger
 from ok import safe_get
 from src import text_white_color
-from src.char import BaseChar
-from src.char.BaseChar import SwitchPriority, dot_color  # noqa
-from src.char.CharFactory import apply_team_char_classes, get_char_by_pos
-from src.combat.CombatCheck import CombatCheck
-from src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black, binarize_for_matching
+from coco_src.char import BaseChar
+from coco_src.char.BaseChar import SwitchPriority, dot_color  # noqa
+from coco_src.char.CharFactory import apply_team_char_classes, get_char_by_pos
+from coco_src.combat.CombatCheck import CombatCheck
+from coco_src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black, binarize_for_matching
 
 logger = Logger.get_logger(__name__)
 cd_regex = re.compile(r'\d{1,2}\.\d')
@@ -387,7 +387,7 @@ class BaseCombatTaskOk(CombatCheck):
             self.log_info(self.tr('raise_not_in_combat char dead'))
             if self.reset_to_false(reason=message):
                 logger.error(f'reset to false failed: {message}')
-            from src.task.AutoCombatTask import AutoCombatTask
+            from coco_src.task.AutoCombatTask import AutoCombatTask
             if not isinstance(self, AutoCombatTask) and self.revive_action():
                 exception_type = CharRevivedException
                 self.info_set('Revive', 'Success')
@@ -892,7 +892,7 @@ class BaseCombatTaskOk(CombatCheck):
             f'current_con {current_con}')
         # if self.debug:
         #     self.screenshot(f'switch_next_char_{current_con}')
-        from src.char.ShoreKeeper import ShoreKeeper
+        from coco_src.char.ShoreKeeper import ShoreKeeper
         last_click = 0
         start = time.time()
         while True:
@@ -1062,7 +1062,7 @@ class BaseCombatTaskOk(CombatCheck):
     def switch_healer_enabled(self):
         config_task = self
         if not self.owns_switch_healer_config:
-            from src.task.AutoCombatTask import AutoCombatTask
+            from coco_src.task.AutoCombatTask import AutoCombatTask
             config_task = self.get_task_by_class(AutoCombatTask)
         return bool(config_task and config_task.config.get('Switch to Healer before and after Combat'))
 

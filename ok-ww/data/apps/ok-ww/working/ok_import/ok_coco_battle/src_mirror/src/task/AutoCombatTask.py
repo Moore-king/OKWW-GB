@@ -1,18 +1,18 @@
 import time
 
 from ok import TriggerTask, Logger, TaskDisabledException
-from src.Labels import Labels
-from src.char.CharFactory import char_names
-from src.combat.FKeyStart import F_EXTRA_LIFETIME, f_key_watcher, float_config
-from src.scene.WWScene import WWScene
-from src.task.BaseCombatTask import (
+from coco_src.Labels import Labels
+from coco_src.char.CharFactory import char_names
+from coco_src.combat.FKeyStart import F_EXTRA_LIFETIME, f_key_watcher, float_config
+from coco_src.scene.WWScene import WWScene
+from coco_src.task.BaseCombatTask import (
     BaseCombatTask,
     CharDeadException,
     NotInCombatException,
     TeamChangedException,
 )
-from src.task.task_icons import task_icon
-from src import timer_precision
+from coco_src.task.task_icons import task_icon
+from coco_src import timer_precision
 
 logger = Logger.get_logger(__name__)
 
