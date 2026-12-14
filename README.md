@@ -27,6 +27,13 @@
 **适合**：想开箱即用、不想自己配 Python 环境的人。
 **不适合**：想改游戏逻辑或加新功能的人——那应该直接用上游 ok-ww。
 
+## 共建指南（欢迎群友加入）
+
+想给 OKWW-GB 添加新功能、修文档、报 bug 并在 Contributors 页面留下你的名字？
+看这里：**[okwwgb-plugin-guide](https://github.com/Moore-king/okwwgb-plugin-guide)**——
+OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：不动上游原版，
+新功能一律以插件形式加入，合并进发行包随更新分发。
+
 ## 队伍工坊插件
 
 本包内置 **[ok-team-workshop-GB](https://github.com/Moore-king/ok-team-workshop-GB)**
