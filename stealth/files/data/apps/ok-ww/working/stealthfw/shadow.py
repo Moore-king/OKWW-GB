@@ -313,6 +313,15 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     if not os.path.isfile(source_exe):
         raise OSError("no python executable in the runtime directory")
     report["exe"] = _link_or_copy(source_exe, layout["exe"], force)
+    # 宿主 exe 中性化（v3.8.30.21 迭代，用户拍板）：拷贝替换硬链接 + 版本资源
+    # 换成系统 conhost 身份，任务管理器不再显示 "Python"。要放在 exe 暂存之后：
+    # repair --force 重建时会重新链接回 pythonw，这里每次都补回中性化拷贝。
+    try:
+        from stealthfw.verres import neutralize_host
+        report["exe_neutral"] = neutralize_host(layout["exe"], source_exe)
+    except Exception as error:
+        report["exe_neutral"] = f"failed({type(error).__name__}: {error})"
+        logger.debug("exe neutralize failed", exc_info=True)
     for name in _RUNTIME_FILES:
         source = os.path.join(runtime, name)
         if os.path.isfile(source):

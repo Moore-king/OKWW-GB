@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as wt
 import logging
+import re
 import sys
 
 from stealthfw import naming, setting
@@ -30,6 +31,21 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32
 
 # 标题里出现这些串就认为是"带产品名"，需要改名。
 _PRODUCT_MARKERS = ("ok-ww", "ok_ww", "ok-script", "ok wuthering", "pyappify")
+# 标题里出现"版本号"也算暴露（例：主窗口标题 = 中性名 + v3.8.30.21 China —— 版本
+# 与 release 一字不差，可搜索关联）。中性名标题不含产品关键词，单靠 marker 主窗口
+# 永远匹配不上（v2 设计盲区，2026-12-14 审计发现）。
+_VERSION_IN_TITLE = re.compile(r"\b[vV]?\d+\.\d+(\.\d+){1,3}(\s|$|\.)")
+
+
+def _title_needs_disguise(title: str) -> bool:
+    """标题带产品关键词或版本号 = 需要改成中性名。空标题不碰。"""
+    text = title or ""
+    if not text:
+        return False
+    lowered = text.lower()
+    if any(marker in lowered for marker in _PRODUCT_MARKERS):
+        return True
+    return bool(_VERSION_IN_TITLE.search(text))
 
 _hardened: set[int] = set()
 
@@ -137,9 +153,9 @@ def harden_window(hwnd: int, *, title: str | None = None, toolwindow: bool | Non
         retitle(hwnd, title)
         applied["title"] = title_of(hwnd)
     elif setting("window.disguise_title", True):
-        # 只有标题里带产品名才改；普通对话框保持原样。
+        # 只有标题里带产品名/版本号才改；普通对话框保持原样。
         current = title_of(hwnd)
-        if current and any(marker in current.lower() for marker in _PRODUCT_MARKERS):
+        if _title_needs_disguise(current):
             retitle(hwnd, setting("window.title") or naming.get("gui_title"))
             applied["title"] = title_of(hwnd)
     _hardened.add(hwnd)
@@ -163,8 +179,12 @@ def own_windows() -> list[int]:
     """Top level windows of this process."""
     if sys.platform != "win32":
         return []
-    import win32gui
-    import win32process
+    try:
+        import win32gui
+        import win32process
+    except Exception as error:  # 巡检如果坏在这里，静默 == 主窗口永远裸奔
+        logger.info("own_windows unavailable: %s: %s", type(error).__name__, error)
+        raise
 
     pid = _current_pid()
     found: list[int] = []
@@ -191,20 +211,30 @@ def _current_pid() -> int:
 
 
 def harden_own_windows() -> int:
-    """Sweep every own window once (Qt creates some after the first call)."""
+    """Sweep every own window once (Qt creates some after the first call).
+
+    样式/截屏排除每个窗口只应用一次（_hardened）；标题每次巡检都复核——
+    应用随时可能重设标题（换页签、弹窗），只处理一次拦不住后续的泄漏。
+    """
     count = 0
+    neutral = setting("window.title") or naming.get("gui_title") or ""
     for hwnd in own_windows():
-        if hwnd in _hardened:
-            continue
         try:
+            if hwnd in _hardened:
+                # 已加固过：只复核标题是否被应用重设回带版本号/产品名的串。
+                if neutral:
+                    current_title = title_of(hwnd)
+                    if current_title != neutral and _title_needs_disguise(current_title):
+                        logger.info("sweep retitle hwnd=%s %r -> %r", hwnd,
+                                    current_title, neutral)
+                        retitle(hwnd, neutral)
+                        count += 1
+                continue
             current_title = title_of(hwnd)
-            # 只给"带产品名"的窗口改名。对话框（报错、确认框）保留自己的标题，
-            # 全部改成同一个名字本身就是新的特征。
-            needs_title = bool(current_title) and any(
-                marker in current_title.lower() for marker in _PRODUCT_MARKERS)
-            harden_window(hwnd, title=(setting("window.title")
-                                       or naming.get("gui_title"))
-                          if needs_title else "")
+            # 只给"带产品名/版本号"的窗口改名。对话框（报错、确认框）保留自己的
+            # 标题，全部改成同一个名字本身就是新的特征。
+            needs_title = bool(current_title and neutral) and _title_needs_disguise(current_title)
+            harden_window(hwnd, title=neutral if needs_title else "")
             count += 1
         except Exception:
             logger.debug("harden %s failed", hwnd, exc_info=True)

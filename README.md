@@ -38,7 +38,7 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 
 感谢以下共建者（首字母排序）：
 
-- **@xiancil** —— [ok_coco_battle](https://github.com/Moore-king/okwwgb-plugin-guide) 插件（COCO 战斗引擎桥接：深塔/矩阵/海墟自动打本 + 首页/详细面板/跑轴复盘四个页签），首个社区贡献插件 ✨
+- **@xiancil** —— [ok_coco_battle](https://github.com/xiancil/ok_coco_battle) 插件原作（COCO 战斗引擎桥接：深塔/矩阵/海墟自动打本 + 首页/详细面板/跑轴复盘四个页签），首个社区贡献插件 ✨。该插件自 v2.0.0 起由 [@Moore-king](https://github.com/Moore-king/ok_coco_battle) 接手维护（重写为 coco_src 私有命名空间架构，独立仓库发版）
 
 共建方式见 [okwwgb-plugin-guide](https://github.com/Moore-king/okwwgb-plugin-guide)——你的插件也可以进这个名单。
 
