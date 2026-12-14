@@ -392,6 +392,32 @@ def install_window_sweep() -> str:
 # --------------------------------------------------------------------------
 # 11. 启动时的自动更新检查（ok-ww v3.8.23 新增）
 # --------------------------------------------------------------------------
+def patch_root_heal() -> str:
+    """app 启动 5 秒后后台自愈安装根（v3.8.30.15）。
+
+    heal 代码随 app 文件走（软件内更新必达），因此无论哪一代 applier 装的机器、
+    走的是增量还是整包，第一次启动 .15+ 后根级文件/stealth 树都会被修到与最新
+    发行包一致——不再依赖"下一代 applier 才生效"。
+    """
+    try:
+        import threading
+        import time as _time
+        from stealthfw import shadow as _shadow
+
+        def _heal_worker():
+            try:
+                _time.sleep(5)
+                result = _shadow.heal_install_from_app_file()
+                logger.info("stealthfw: root heal -> %s", result)
+            except Exception as error:  # noqa: BLE001
+                logger.debug("stealthfw: root heal failed: %s", error)
+
+        threading.Thread(target=_heal_worker, daemon=True).start()
+        return "root-heal-thread-on"
+    except Exception:  # noqa: BLE001
+        return "failed"
+
+
 def patch_auto_notify() -> str:
     """启动/检查后的版本提示（用户要求：有新版弹窗可跳转，无新版也提示）。
 
@@ -645,6 +671,7 @@ def patch_update_check() -> str:
             patch_source_selector()
             patch_note_trim()
             patch_auto_notify()
+            patch_root_heal()
             return "zip-update-card-on(startup-15s)"
         except Exception as error:  # noqa: BLE001
             return f"zip-partial({type(error).__name__})"

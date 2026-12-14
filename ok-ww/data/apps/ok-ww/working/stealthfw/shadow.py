@@ -540,7 +540,7 @@ def _cleanup_stray_root_copies(layout) -> None:
         return
     install_root_s = install_root_placeholder(app_dir_norm)
     inner_okww = os.path.join(install_root_s, "ok-ww")
-    manifest_p = os.path.join(os.path.dirname(app_dir_norm), "pyappify-package.json")
+    manifest_p = os.path.join(app_dir_norm, "pyappify-package.json")
     if not (os.path.isdir(inner_okww) and os.path.isfile(manifest_p)):
         return
     with open(manifest_p, encoding="utf-8-sig") as handle:
@@ -550,6 +550,164 @@ def _cleanup_stray_root_copies(layout) -> None:
         if os.path.isfile(stray):
             os.remove(stray)
             logger.info("removed stray root-file copy: %s", stray)
+
+
+def heal_install_from_app_file(app_file=None, log=None):
+    """app 启动时的安装根自愈（v3.8.30.15，随 app 文件走——旧版 applier 装的机器
+    第一次启动本函数即执行，把根级文件/stealth 树修到与最新发行包一致）。
+
+    步骤：realpath 穿透算安装根 → 读最新更新索引 → ranged 拉最新清单的
+    root_files → 本地 sha 比对 → 陈旧/缺失的从镜像重取（行尾归一）→
+    清理 ok-ww 错位副本。全程不动用户数据；仅 installed 布局生效。
+    """
+    import logging as _logging
+    import hashlib
+    logger_h = log or _logging.getLogger("stealthfw.heal")
+    from pathlib import Path
+    app_file = Path(app_file or __file__).resolve()
+    app_dir = app_file.parents[2]          # working/stealthfw/shadow.py → ok-ww(data/apps/ok-ww)
+    install_root = install_root_placeholder(str(app_dir))
+    manifest_p = os.path.join(str(app_dir), "pyappify-package.json")
+    if not os.path.isfile(manifest_p):
+        return "not-installed"
+    with open(manifest_p, encoding="utf-8-sig") as handle:
+        local_doc = json.load(handle)
+    installed_version = local_doc.get("version") or ""
+    # 1) 拉最新更新索引(三源)
+    index = None
+    import urllib.request as _rq
+    for label, u in _INDEX_SOURCE_HOSTS:
+        try:
+            req = _rq.Request(u, headers={"User-Agent": "ok-wuthering-waves"})
+            with _rq.urlopen(req, timeout=20) as resp:
+                index = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as error:
+            logger_h.debug("heal index %s failed: %s", label, error)
+    if not isinstance(index, dict) or not index.get("version"):
+        # 拿不到最新索引也照常做本地层面的清理与对账
+        _cleanup_stray_root_copies({"app_dir": str(app_dir)})
+        return "index-unavailable"
+    # 2) ranged 拉最新清单(全量包尾部)取 root_files
+    full_info = index.get("full") or {}
+    size = int(full_info.get("size") or 0)
+    target_version = index.get("version")
+    full_name = full_info.get("file") or f"OKWW-GB_{target_version}_share.zip"
+    full_url = _full_zip_url({"type": "github", "repo": "Moore-king/OKWW-GB"}, full_name, target_version) \
+        or _full_zip_url({"type": "http", "url": "https://cnb.cool/Moore-king/OKWW-GB"}, full_name, target_version) \
+        or _full_zip_url({"type": "http", "url": "https://atomgit.com/Moore-king/OKWW-GB"}, full_name, target_version)
+    remote_rf = local_doc.get("root_files") if target_version == installed_version else None
+    if remote_rf is None:
+        from pyappify.package_range import RemoteFile, TAIL_BYTES
+        if not full_url or not size:
+            _cleanup_stray_root_copies({"app_dir": str(app_dir)})
+            return "no-full-url"
+        try:
+            remote = RemoteFile(full_url, size, 30, "ok-wuthering-waves")
+            remote.prefetch([(max(0, size - TAIL_BYTES), size)])
+            full = __import__("zipfile").ZipFile(remote)
+            name = None
+            for cand in ("OKWW-GB/ok-ww/data/apps/ok-ww/pyappify-package.json",):
+                if cand in full.NameToInfo:
+                    name = cand
+                    break
+            new_doc = json.loads(full.read(name).decode("utf-8-sig"))
+            remote_rf = new_doc.get("root_files") or {}
+        except Exception as error:
+            logger_h.debug("heal manifest fetch failed: %s", error)
+            _cleanup_stray_root_copies({"app_dir": str(app_dir)})
+            return "manifest-fetch-failed"
+    # 3) 对账: 本地 sha vs 最新 root_files → 陈旧/缺失从镜像重取
+    stale = []
+    for name, meta in remote_rf.items():
+        target = os.path.join(install_root, name)
+        try:
+            if os.path.isfile(target):
+                digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
+                if digest == meta.get("sha256"):
+                    continue
+            stale.append((name, target, meta.get("sha256")))
+        except OSError:
+            stale.append((name, target, meta.get("sha256")))
+    fetched = 0
+    # 主通道：直接从最新发行包 zip ranged 读取（字节与清单 sha 严格一致，不依赖
+    # 镜像 raw 的行尾/内容差异）；镜像 raw 仅作 zip 不可用时的兜底
+    if full_url and size and stale:
+        for attempt in (1, 2):
+          try:
+            from pyappify.package_range import RemoteFile, TAIL_BYTES, entry_spans, merge_spans
+            remote = RemoteFile(full_url, size, 120, "ok-wuthering-waves")
+            remote.prefetch([(max(0, size - TAIL_BYTES), size)])
+            full = __import__("zipfile").ZipFile(remote)
+            top = "OKWW-GB/"
+            zip_entries = {(top + name): (target, want) for name, target, want in stale
+                           if (top + name) in full.NameToInfo}
+            mirror_items = [(n, t2, w2) for n, t2, w2 in stale if (top + n) not in full.NameToInfo]
+            if zip_entries:
+                spans = merge_spans(entry_spans(full, list(zip_entries)))
+                remote.prefetch(spans, 4)
+                for entry_name, (target, want) in zip_entries.items():
+                    data = full.read(entry_name)
+                    if want and hashlib.sha256(data).hexdigest() != want:
+                        continue
+                    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+                    tmp2 = target + ".sfw-tmp"
+                    with open(tmp2, "wb") as handle:
+                        handle.write(data)
+                    os.replace(tmp2, target)
+                    fetched += 1
+          except Exception as error:
+            logger_h.debug("heal zip-ranged attempt %d failed: %s", attempt, error, exc_info=True)
+            mirror_items = stale
+          else:
+            break
+    else:
+        mirror_items = stale
+    for name, target, want in mirror_items:
+        for host in _ROOT_SOURCE_HOSTS:
+            try:
+                req = _rq.Request(host + urllib.parse.quote(name),
+                                  headers={"User-Agent": "ok-wuthering-waves"})
+                with _rq.urlopen(req, timeout=25) as resp:
+                    data = resp.read(8_000_001)
+                if not data or len(data) > 8_000_000:
+                    continue
+                if name.lower().endswith((".cmd", ".bat", ".txt", ".md")):
+                    data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                if want and hashlib.sha256(data).hexdigest() != want:
+                    continue
+                os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+                tmp = target + ".sfw-tmp"
+                with open(tmp, "wb") as handle:
+                    handle.write(data)
+                os.replace(tmp, target)
+                fetched += 1
+                break
+            except Exception as error:
+                logger_h.debug("heal fetch %s from %s failed: %s", name, host, error)
+    # 4) 错位副本清理
+    _cleanup_stray_root_copies({"app_dir": str(app_dir)})
+    logger_h.info("heal done: version=%s fetched=%d stale=%d",
+                  target_version, fetched, len(stale))
+    return {"version": target_version, "fetched": fetched, "stale": len(stale)}
+
+
+_INDEX_SOURCE_HOSTS = (
+    ("CNB", "https://cnb.cool/Moore-king/OKWW-GB/-/releases/download/stable/okww-gb-win32-update.json"),
+    ("AtomGit", "https://atomgit.com/Moore-king/OKWW-GB/releases/download/stable/okww-gb-win32-update.json"),
+    ("GitHub", "https://github.com/Moore-king/OKWW-GB/releases/latest/download/okww-gb-win32-update.json"),
+)
+
+
+def _full_zip_url(src, file_name, version):
+    """按更新源构造全量包直链（与 build_share_zip 的索引来源一致）。"""
+    src = src or {}
+    if src.get("type") == "github":
+        return f"https://github.com/{src.get('repo')}/releases/download/{version}/{file_name}"
+    if src.get("type") == "http":
+        base = (src.get("url") or "").rstrip("/")
+        return f"{base}/releases/download/stable/{file_name}" if "cnb.cool" in base or "atomgit.com" in base else None
+    return None
 
 
 _ROOT_SOURCE_HOSTS = (
@@ -572,7 +730,7 @@ def _reconcile_root_files(layout) -> None:
     if not app_dir:
         return
     package_json = os.path.join(os.path.dirname(app_dir), "app.json")
-    manifest = os.path.join(os.path.dirname(app_dir), "pyappify-package.json")
+    manifest = os.path.join(os.path.normpath(app_dir), "pyappify-package.json")
     if not os.path.isfile(manifest):
         return
     with open(manifest, encoding="utf-8-sig") as handle:
