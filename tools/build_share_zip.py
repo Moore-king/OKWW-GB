@@ -206,7 +206,12 @@ def main() -> int:
             for fn in sorted(fs):
                 full_s = Path(dp) / fn
                 rel = full_s.relative_to(ROOT).as_posix()   # stealth/...
-                if "/__pycache__/" in "/" + rel or fn.endswith((".pyc", ".log")):
+                # 与 collect() 相同的剔除规则——root_files 必须与 zip 实际内容
+                # 严格一致（ok-ww.cmd 裸启动器、README.md 等不进包，登记了也
+                # 会对不上账；v3.8.30.14 首版实测踩过）
+                if fn in SKIP_NAMES or Path(fn).suffix in SKIP_SUFFIX:
+                    continue
+                if "/__pycache__/" in "/" + rel:
                     continue
                 data_s = full_s.read_bytes()
                 root_files[rel] = {"size": len(data_s),
