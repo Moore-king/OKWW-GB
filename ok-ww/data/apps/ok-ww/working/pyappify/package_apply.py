@@ -511,6 +511,18 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True):
                             log.info("root file removed: %s", name)
                     except OSError:
                         log.info("root file %s removal skipped", name)
+            # 清理错位副本：尾反斜杠 bug 时代曾把根级文件写进 <安装根>\ok-ww\
+            # （v3.8.30.13 群友实测 6 份）——按新清单名单把 ok-ww\ 下的同名散副本清掉
+            inner_okww = os.path.join(install_root, "ok-ww")
+            if os.path.isdir(inner_okww):
+                for name in new_rf:
+                    stray = os.path.join(inner_okww, os.path.basename(name))
+                    if os.path.isfile(stray):
+                        try:
+                            os.remove(stray)
+                            log.info("removed stray root-file copy: %s", stray)
+                        except OSError:
+                            log.info("stray %s removal skipped", stray)
         except Exception:
             log.info("Restoring the previous version's files...")
             if transaction.rollback():
