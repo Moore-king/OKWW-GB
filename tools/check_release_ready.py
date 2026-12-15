@@ -1,0 +1,244 @@
+"""发布前自检：确认「仓库该有什么」「发行包该有什么」都没搞混（OKWW-GB 版）。
+
+移植自 coco-ww-GB 的同名脚本，检查项对应本仓库《开发者工作流程.md》§5/§8 的手工清单。
+
+用法：
+
+    python tools\\check_release_ready.py
+    python tools\\check_release_ready.py --allow-dirty   # 调试时跳过工作区干净检查
+
+任何一条不过就以 1 退出。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "ok-ww" / "data" / "apps" / "ok-ww"
+VERSION_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
+PREFIX = "OKWW-GB/"
+WORK = PREFIX + "ok-ww/data/apps/ok-ww/working/"
+
+# 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 文档）
+ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
+             "OKWW-GB一键更新.cmd", "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
+# root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
+ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
+              "CHANGELOG.md", "NOTICE.md", "LICENSE", "首次使用.txt")
+
+# 发行包里绝不能出现的开发文件/本机文件（按包根相对路径判断）
+ZIP_BAD_TOP = ("tests/", "tools/", ".github/", ".git/", ".workbuddy/", "docs/")
+ZIP_BAD_EXACT = ("docs/DEVLOG.md", "docs/KNOWN-ISSUES.md", "docs/PACKAGE.md")
+EMPTY_RUNTIME_DIRS = ("logs/", "cache/", "screenshots/")
+# pyappify-package.json 更新清单里绝不能出现的用户数据路径（红线 1）。
+# 清单键相对 app 根（python/、working/、app.json），锚定 working/ 防误伤
+# site-packages 里第三方包自带的 _logs/cache 等目录。
+MANIFEST_BAD = ("working/logs/", "working/cache/", "working/screenshots/",
+                "working/stealth.json", "working/configs/main_window.json",
+                "working/configs/devices.json", "working/configs/tasks_page.json",
+                "working/configs/log_window.json", "working/configs/Notification.json")
+# 公开说明里的内部词（warn 级：OKWW 历史发行正文含"隐蔽层"等词，先提示不拦）
+PUBLIC_WARN_WORDS = ("stealthfw", "window_sweep", "MCWW", "补装源")
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((ok, name, detail))
+
+
+def warn(name: str, detail: str) -> None:
+    results.append((True, f"[warn] {name}", detail))
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def package_leak(rel: str) -> bool:
+    if any(rel.startswith(part) for part in ZIP_BAD_TOP):
+        return True
+    if rel in ZIP_BAD_EXACT:
+        return True
+    if "__pycache__" in rel or rel.endswith(".pyc") or rel.endswith(".log"):
+        return True
+    if any(rel.startswith(WORK + d) for d in EMPTY_RUNTIME_DIRS):
+        return not rel.endswith("/")
+    return False
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--allow-dirty", action="store_true")
+    args = parser.parse_args()
+
+    # 1. 版本：working/config.py 与 app.json 一致
+    text = (APP / "working" / "config.py").read_text(encoding="utf-8")
+    found = VERSION_RE.search(text)
+    if not found:
+        print("[FAIL] working/config.py 里找不到 version")
+        return 1
+    version = found.group(1)
+    app_version = json.loads((APP / "app.json").read_text(encoding="utf-8")).get("current_version")
+    check("config.py 与 app.json 版本一致", app_version == version,
+          f"config={version} app.json={app_version}")
+    print(f"版本：{version}\n")
+
+    if not args.allow_dirty:
+        dirty = git("status", "--porcelain").strip()
+        check("工作区干净", not dirty, dirty[:300] if dirty else "")
+
+    # 2. 版本口径：CHANGELOG / README / DEVLOG
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    m = re.search(r"当前版本：\*\*(v[0-9.]+)\*\*", changelog)
+    check("CHANGELOG 当前版本一致", bool(m) and m.group(1) == version,
+          f"CHANGELOG={m.group(1) if m else '未找到'}")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    m2 = re.search(r"当前：\*\*(v[0-9.]+)\*\*", readme)
+    check("README 当前版本一致", bool(m2) and m2.group(1) == version,
+          f"README={m2.group(1) if m2 else '未找到'}")
+    devlog_head = (ROOT / "docs" / "DEVLOG.md").read_text(encoding="utf-8").splitlines()[0]
+    check("DEVLOG 首行提及当前版本", version in devlog_head, devlog_head[:60])
+
+    # 3. 仓库不该跟踪的东西
+    tracked = git("ls-files").splitlines()
+    bad_patterns = ("ok-ww/data/apps/ok-ww/python/", "logs/", "dist/", "__pycache__",
+                    ".workbuddy/", "stealth_shadow.txt", "stealth_build.log")
+    bad = [p for p in tracked if any(k in p for k in bad_patterns)]
+    check("仓库未误跟踪本机/运行产物", not bad, ", ".join(bad[:8]))
+
+    # 4. git 中 stealth.json 无 seed
+    staged = subprocess.run(["git", "show", ":ok-ww/data/apps/ok-ww/working/stealth.json"],
+                            cwd=ROOT, capture_output=True, text=True).stdout
+    try:
+        seed = json.loads(staged).get("seed")
+    except Exception:
+        seed = "解析失败"
+    check("git 中 stealth.json 无 seed", seed is None, f"seed={seed!r}")
+
+    # 5. 发行包与校验
+    zip_path = ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
+    sha_path = Path(str(zip_path) + ".sha256")
+    check("发行包存在", zip_path.is_file(), zip_path.name)
+    if not zip_path.is_file():
+        return report()
+    digest = hashlib.sha256()
+    with zip_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    expected = sha_path.read_text(encoding="ascii").split()[0] if sha_path.is_file() else ""
+    check("sha256 文件存在且一致", actual == expected,
+          f"zip={actual[:12]}… sha={expected[:12] or '无'}…")
+
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        check("zip 完整性", zf.testzip() is None)
+        # 包根一级白名单（红线 2）
+        tops = {n.split("/")[1] for n in names if n.startswith(PREFIX) and n.count("/") >= 1}
+        tops.discard("")
+        check("包根一级目录白名单", tops == ROOT_TOPS,
+              f"多={sorted(tops - ROOT_TOPS)[:4]} 少={sorted(ROOT_TOPS - tops)[:4]}")
+        # 根级 cmd 白名单（唯一启动器 + 已登记的一键更新器）
+        root_cmds = sorted(n for n in names if n.startswith(PREFIX) and n.count("/") == 1
+                           and n.endswith(".cmd"))
+        check("根级启动器白名单（恰两个）",
+              root_cmds == [PREFIX + "OKWW-GB 启动.cmd", PREFIX + "OKWW-GB一键更新.cmd"],
+              str(root_cmds))
+        # root_files 登记文件齐全（§3）
+        for need in ROOT_FILES:
+            check(f"含 root_files {need}", PREFIX + need in names)
+        # 开发文件/本机文件泄漏
+        leaked = [n[len(PREFIX):] for n in names if n.startswith(PREFIX) and package_leak(n[len(PREFIX):])]
+        check("包内无开发文件/本机文件", not leaked, ", ".join(leaked[:6]))
+        # stealth.json 无 seed（工作副本 + stealth 部署副本）
+        for s in ("OKWW-GB/ok-ww/data/apps/ok-ww/working/stealth.json",
+                  "OKWW-GB/stealth/files/data/apps/ok-ww/working/stealth.json"):
+            if s in names:
+                try:
+                    data = json.loads(zf.read(s))
+                    label = "stealth 部署副本" if s.startswith("OKWW-GB/stealth/") else "working"
+                    check(f"包内 stealth.json 无 seed（{label}）", data.get("seed") is None)
+                except Exception as e:
+                    check(f"包内 stealth.json 可解析（{s.split('/')[-3]}）", False, str(e)[:60])
+        # 更新清单：用户数据排除（红线 1）
+        mf_name = "OKWW-GB/ok-ww/data/apps/ok-ww/pyappify-package.json"
+        if mf_name in names:
+            manifest = json.loads(zf.read(mf_name))
+            entries = manifest.get("files") or manifest.get("package") or {}
+            keys = list(entries.keys()) if isinstance(entries, dict) else [e.get("path", "") for e in entries if isinstance(e, dict)]
+            hit = [k for k in keys if any(b in k for b in MANIFEST_BAD)]
+            check("更新清单不含用户数据路径", not hit, ", ".join(hit[:6]))
+        # 内置插件与插件仓逐文件一致（§13b）
+        plugin_prefix = WORK + "ok_import/ok_coco_battle/"
+        plugin_names = [n for n in names if n.startswith(plugin_prefix) and not n.endswith("/")]
+        plugin_repo = ROOT.parent / "ok_coco_battle"
+        if plugin_repo.is_dir() and plugin_names:
+            mism = []
+            for n in plugin_names:
+                rel = n[len(plugin_prefix):]
+                if rel == "settings.json":
+                    continue  # §13b 允许的差异
+                head = subprocess.run(["git", "-C", str(plugin_repo), "show", f"HEAD:{rel}"],
+                                      capture_output=True)
+                if head.returncode != 0:
+                    mism.append(f"{rel}(仓里没有)")
+                    continue
+                local = head.stdout
+                inzip = zf.read(n)
+                if inzip != local and inzip.replace(b"\r\n", b"\n") != local.replace(b"\r\n", b"\n"):
+                    mism.append(rel)
+            check(f"内置插件与插件仓一致（{len(plugin_names)} 文件）", not mism,
+                  ", ".join(mism[:6]))
+        # 内部词提示（warn 级，不打断发布）
+        section = changelog.split("##", 2)[1] if changelog.count("##") >= 2 else ""
+        hits = [w for w in PUBLIC_WARN_WORDS if w in section]
+        if hits:
+            warn("发行正文含内部词提示", ", ".join(hits))
+
+    # 6. 更新索引三方一致
+    idx_path = ROOT / "dist" / "okww-gb-win32-update.json"
+    if idx_path.is_file():
+        idx = json.loads(idx_path.read_text(encoding="utf-8-sig"))
+        full = idx.get("full") or {}
+        check("更新索引 version 一致", idx.get("version") == version,
+              f"index={idx.get('version')}")
+        check("更新索引 zip 名一致", full.get("file") == zip_path.name, str(full.get("file")))
+        check("更新索引 sha256 一致", full.get("sha256") == actual,
+              f"index={str(full.get('sha256'))[:12]}… zip={actual[:12]}…")
+        check("更新索引 size 一致", full.get("size") == zip_path.stat().st_size,
+              f"index={full.get('size')}")
+
+    # 7. dist 只留最新（okww-gb-win32-update.json 是当前索引本体，单独按内容校验）
+    stale = [p.name for p in (ROOT / "dist").glob("*") if p.is_file()
+             and version not in p.name and p.name != "okww-gb-win32-update.json"
+             and (p.suffix in (".zip", ".sha256", ".json"))]
+    check("dist 只留最新版本", not stale, ", ".join(stale[:6]))
+
+    return report()
+
+
+results: list[tuple[bool, str, str]] = []
+
+
+def report() -> int:
+    print()
+    failed = 0
+    for ok, name, detail in results:
+        mark = "[ok  ]" if ok else "[FAIL]"
+        print(f"{mark} {name}" + (f"  —— {detail}" if detail and not ok else ""))
+        failed += 0 if ok else 1
+    print(f"\n{len(results) - failed}/{len(results)} 通过")
+    if failed:
+        print("发布前请先修掉上面的 FAIL 项。")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
