@@ -10,6 +10,9 @@
   - 本机实测：测试副本（去 UAC 块）跑 -NoLaunch 全链路——轮换 seed 生效、
     run.ps1 收到参数、退出码透传；-Restore 不换 seed；rotate() 独立测试旧影子
     真删+二次 sweep 幂等。UAC 提权弹窗未真点（非交互 shell 拦截，如实标注）。
+  - 老用户残留清理：root_files 对账只写不删，.24 升级上来的用户本地会留旧的
+    「换seed启动器.cmd」；rotate() 开头加 _remove_legacy_launcher()，按特征串
+    只删确认为旧启动器的同名文件（不匹配的用户文件不碰），实测删除+不误删均通过。
 
 2026-12-13 v3.8.28.10：软件内自动更新（pyappify package_update）
   - 打包时生成官方格式 `pyappify-package.json`（全量文件 sha256 清单）与

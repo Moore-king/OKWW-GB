@@ -169,11 +169,33 @@ def _generate_new_seed() -> None:
         print(f"        写入失败: {error}（本次沿用旧 seed）")
 
 
+def _remove_legacy_launcher() -> None:
+    """清理 .24 遗留的第二个启动器「换seed启动器.cmd」。
+
+    root_files 对账只写登记文件、不删未登记文件，所以从 .24 更新上来的老用户
+    本地会残留这个旧入口。本函数只删这一个特定文件名（且仅在它仍是已知的
+    旧启动器时删），不碰用户任何个人文件，确保包根真正只有一个启动器。
+    """
+    legacy = os.path.join(INSTALL_ROOT, "换seed启动器.cmd")
+    if not os.path.isfile(legacy):
+        return
+    try:
+        with open(legacy, "rb") as handle:
+            head = handle.read(512)
+        # 只删确认为 .24 旧启动器的文件（含其标志性注释），防止误删同名用户文件
+        if b"seed_rotator.py" in head and b"Chain: this cmd" in head:
+            os.remove(legacy)
+            print("  [cleanup] 已删除 .24 遗留的第二个启动器")
+    except OSError:
+        pass
+
+
 def rotate() -> None:
     """换身份三步：关旧宿主 → 清旧影子 → 换新 seed。由主启动器调用。"""
     print()
     print("  ===== 每次启动换身份 =====")
     print()
+    _remove_legacy_launcher()
     _kill_previous(_read_shadow_exe())
     _sweep_old_shadows()
     _generate_new_seed()
