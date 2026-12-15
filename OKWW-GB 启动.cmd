@@ -1,15 +1,18 @@
 @echo off
 rem ==========================================================================
-rem  OKWW-GB 一键启动（ok-ww + stealth 框架，整包自包含）
+rem  OKWW-GB launcher (self-contained, one single entry point)
 rem
-rem    OKWW-GB 启动.cmd                部署/复用影子运行时 → 检测面预检 → 启动 ok-ww
-rem    OKWW-GB 启动.cmd -SkipCheck     跳过预检直接启动
-rem    OKWW-GB 启动.cmd -Yes           预检有暴露项也照常启动
-rem    OKWW-GB 启动.cmd -NoLaunch      只部署+预检，不启动
-rem    OKWW-GB 启动.cmd -Restore       把 ok-ww 还原为原版（卸掉框架）
+rem    <this cmd>                  rotate identity, then start ok-ww
+rem    <this cmd> -SkipCheck       skip preflight check
+rem    <this cmd> -Yes             start even if exposure items found
+rem    <this cmd> -NoLaunch        rotate + deploy + preflight, no start
+rem    <this cmd> -Restore         restore ok-ww to stock (no rotation)
 rem
-rem  整个 OKWW-GB 目录可以整体搬到任何位置（U 盘/别的盘），不依赖桌面上的 ok-ww。
-rem  必须提权：ok-ww 注入输入需要管理员。
+rem  Every launch rotates the machine seed first (close old shadow host,
+rem  sweep old shadows, write a new seed), then stealth\run.ps1 rebuilds the
+rem  shadow runtime with the new seed and starts ok-ww. One launch = one fresh
+rem  neutral identity. The whole folder can be moved anywhere (USB/other drive).
+rem  Must be elevated: ok-ww input injection needs admin rights.
 rem ==========================================================================
 chcp 65001 >nul
 setlocal
@@ -21,9 +24,23 @@ if errorlevel 1 (
     powershell -NoProfile -WindowStyle Hidden -Command "$a=$env:OKWWGB_ARGS; if ($a) { Start-Process -FilePath $env:OKWWGB_SELF -Verb RunAs -ArgumentList $a } else { Start-Process -FilePath $env:OKWWGB_SELF -Verb RunAs }"
     exit /b
 )
+
+rem -Restore must not rotate the identity: it removes the framework.
+set "DO_ROTATE=1"
+for %%A in (%*) do (
+    if /I "%%~A"=="-Restore" set "DO_ROTATE=0"
+)
+
+if "%DO_ROTATE%"=="1" (
+    echo.
+    echo [identity] rotating seed before launch...
+    "%~dp0ok-ww\data\apps\ok-ww\python\python.exe" -c "import sys; sys.path.insert(0, r'%CD%'); import seed_rotator; seed_rotator.rotate()"
+)
+
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0stealth\run.ps1" %*
 set "RC=%ERRORLEVEL%"
-rem 与 coco-ww-GB 行为一致：收敛时停留 6 秒展示预检结果再自动关窗；失败/暴露才留窗供排查
+rem Same behavior as existing launcher: on clean exit stay 6s to show result;
+rem on failure/exposure keep the window open for troubleshooting.
 if not "%RC%"=="0" (
     echo.
     echo [exit code %RC%]

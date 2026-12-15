@@ -1,22 +1,23 @@
-"""OKWW-GB 换seed启动器核心逻辑（每次启动 = 全新身份）。
+"""OKWW-GB 每次启动换身份：被主启动器调用的核心逻辑。
 
-由「换seed启动器.cmd」调用，用包内 python.exe 执行，CMD 只负责提权和调用本脚本。
+由「OKWW-GB 启动.cmd」在提权后、启动软件前调用，用包内 python.exe 执行。
+主启动器调用本模块做完"关旧宿主 → 清旧影子 → 换新 seed"后，再交给
+stealth\run.ps1：它的 repair 会用新 seed 重建影子并启动软件。
 
-流程：
-  [1/4] 关闭上一次的影子宿主进程（优先 psutil 按完整路径精确匹配，
-        绝不误杀恰好同名的其他软件；psutil 不可用才退回 taskkill 按映像名，
-        映像名由 seed 派生随机，误杀概率极低）；
-  [2/4] 清扫本项目所有旧影子运行时——复用 stealthfw.cleanup_others：
-        结构识别（解释器核心 + app 入口，不依赖 seed）+ owner.txt hex 锚点
-        （coco-ww-GB 共存互不误删）+ junction 只删链接不删目标 +
-        正在运行的影子自动跳过。覆盖 shadow_parents() 全部位置池，
-        旧 seed、断链、历史遗留的影子一次清光；
-  [3/4] 生成 32 位 hex 新 seed 写入 stealth.json（其余键原样保留）；
-  [4/4] 启动「OKWW-GB 启动.cmd」——启动器的 repair 流程会再清扫一遍，
-        作为第二道网。
+为什么单独成文件：启动体验类改动必须放在能随软件内更新分发的 root_files
+登记文件里（stealth/ 目录对存量用户冻结，改在那里他们永远收不到）。
+本文件登记在 root_files，随更新同步到所有用户。
 
-本文件与「换seed启动器.cmd」登记在 root_files：随更新机制同步到所有用户，
-永远不碰用户数据（configs/logs/cache/stealth.json 的非 seed 键）。
+流程（rotate）：
+  [1/3] 关闭上一次的影子宿主进程（psutil 按 exe 完整路径精确匹配，
+        绝不误杀恰好同名的其他软件；psutil 不可用才退回 taskkill 按映像名）；
+  [2/3] 清扫本项目所有旧影子运行时——复用 stealthfw.cleanup_others：
+        结构识别（不依赖 seed）+ owner.txt hex 锚点（与 coco-ww-GB 共存
+        互不误删）+ junction 只删链接不删目标 + 正在运行的影子自动跳过。
+        stealthfw 不可用时退回只删 stealth_shadow.txt 记录的那一个；
+  [3/3] 生成 32 位 hex 新 seed 写入 stealth.json（其余键原样保留）。
+
+绝不碰用户数据：configs/logs/cache/stealth.json 的非 seed 键一律不动。
 """
 
 from __future__ import annotations
@@ -32,7 +33,6 @@ INSTALL_ROOT = os.path.dirname(os.path.abspath(__file__))
 WORKING = os.path.join(INSTALL_ROOT, "ok-ww", "data", "apps", "ok-ww", "working")
 STEALTH_JSON = os.path.join(WORKING, "stealth.json")
 SHADOW_STATE = os.path.join(WORKING, "stealth_shadow.txt")
-LAUNCHER = os.path.join(INSTALL_ROOT, "OKWW-GB 启动.cmd")
 
 CREATION_FLAGS = 0x08000000  # CREATE_NO_WINDOW
 
@@ -49,17 +49,13 @@ def _read_shadow_exe() -> str:
 
 
 def _kill_previous(exe_path: str) -> None:
-    """[1/4] 关闭上一次的影子宿主进程。
-
-    psutil 按 exe 完整路径精确匹配（同名的无关软件不受影响）；
-    psutil 不可用时退回 taskkill 按映像名。杀不掉也没关系：
-    下一步清扫的 in-use 保护会跳过它，启动器 repair 下次启动再补刀。
-    """
+    """[1/3] 关闭上一次的影子宿主进程。杀不掉也无妨：下一步清扫的
+    in-use 保护会跳过它，未删净的影子留到下次启动再补刀。"""
     if not exe_path:
-        print("  [1/4] 无上次进程记录，跳过")
+        print("  [1/3] 无上次进程记录，跳过")
         return
     exe_name = os.path.basename(exe_path)
-    print(f"  [1/4] 正在关闭上次宿主: {exe_name}")
+    print(f"  [1/3] 正在关闭上次宿主: {exe_name}")
     try:
         import psutil
     except ImportError:
@@ -85,7 +81,7 @@ def _kill_previous(exe_path: str) -> None:
         _gone, alive = psutil.wait_procs(victims, timeout=10)
         print("        已退出" if not alive else "        部分进程未退出，继续执行")
         return
-    # 降级路径：按映像名（影子宿主名随机派生，全局误杀概率极低）
+    # 降级：按映像名（影子宿主名随机派生，全局误杀概率极低）
     subprocess.run(["taskkill", "/F", "/IM", exe_name],
                    capture_output=True, creationflags=CREATION_FLAGS)
     for _ in range(10):
@@ -100,11 +96,8 @@ def _kill_previous(exe_path: str) -> None:
 
 
 def _delete_recorded_shadow(exe_path: str) -> None:
-    """降级用的定点删除：只删 stealth_shadow.txt 记录的那一个影子目录。
-
-    os.rmdir 对 junction 只删链接不删目标；目录里有嵌套内容时删不动、
-    原样保留并提示（正常影子只有文件 + junction，不会走到这一步）。
-    """
+    """降级定点删除：只删 stealth_shadow.txt 记录的那一个影子目录。
+    os.rmdir 对 junction 只删链接不删目标。"""
     if not exe_path:
         print("        无影子记录，跳过")
         return
@@ -128,13 +121,8 @@ def _delete_recorded_shadow(exe_path: str) -> None:
 
 
 def _sweep_old_shadows() -> None:
-    """[2/4] 清扫本项目所有旧影子（复用 stealthfw，识别/保护逻辑单源）。
-
-    cleanup_others 的 keep 参数传安装根（不可能是任何影子目录），
-    所以连 stealth_shadow.txt 记录的当前旧影子也在清扫范围内。
-    stealthfw 不可用时退回只删记录的那一个。
-    """
-    print("  [2/4] 正在清扫旧影子运行时...")
+    """[2/3] 清扫本项目所有旧影子（复用 stealthfw，识别/保护单源）。"""
+    print("  [2/3] 正在清扫旧影子运行时...")
     try:
         sys.path.insert(0, WORKING)
         from stealthfw import shadow as shadow_module
@@ -164,8 +152,8 @@ def _sweep_old_shadows() -> None:
 
 
 def _generate_new_seed() -> None:
-    """[3/4] 生成 32 位 hex 新 seed 写入 stealth.json（其余键原样保留）。"""
-    print("  [3/4] 正在生成新 seed...")
+    """[3/3] 生成 32 位 hex 新 seed 写入 stealth.json（其余键原样保留）。"""
+    print("  [3/3] 正在生成新 seed...")
     try:
         with open(STEALTH_JSON, "r", encoding="utf-8-sig") as handle:
             settings = json.load(handle)
@@ -181,47 +169,36 @@ def _generate_new_seed() -> None:
         print(f"        写入失败: {error}（本次沿用旧 seed）")
 
 
-def _launch() -> None:
-    """[4/4] 启动 OKWW-GB（启动器 repair 会再清扫一遍作为第二道网）。"""
-    print("  [4/4] 启动 OKWW-GB...")
+def rotate() -> None:
+    """换身份三步：关旧宿主 → 清旧影子 → 换新 seed。由主启动器调用。"""
     print()
-    os.startfile(LAUNCHER)
+    print("  ===== 每次启动换身份 =====")
+    print()
+    _kill_previous(_read_shadow_exe())
+    _sweep_old_shadows()
+    _generate_new_seed()
+    print()
 
 
 def main(argv: list[str]) -> int:
+    """独立运行入口（测试/排障用）。主启动器正常运行走 import rotate()。"""
     no_launch = "--no-launch" in argv
-
-    def finish() -> int:
-        if no_launch:
-            print("  (--no-launch) 跳过启动，流程到此结束")
-            return 0
-        _launch()
-        return 0
-
-    # 第一次启动：无 stealth.json → 直接启动
+    # 首次启动无 seed：load_settings 会自动生成，无需轮换
     if not os.path.isfile(STEALTH_JSON):
-        print("  首次启动，直接启动")
-        return finish()
-
+        print("  首次启动，无 seed 可换（软件会自动生成）")
+        return 0
     try:
         with open(STEALTH_JSON, "r", encoding="utf-8-sig") as handle:
             settings = json.load(handle)
     except (OSError, ValueError):
         settings = {}
-
     if not settings.get("seed"):
-        # 无 seed → 首次启动，load_settings 会自动生成
-        print("  无 seed，首次启动，直接启动")
-        return finish()
-
-    # 第二次及以后：关旧宿主 → 清扫旧影子 → 换 seed → 启动
-    print()
-    print("  ===== 换seed启动器 =====")
-    print()
-    _kill_previous(_read_shadow_exe())
-    _sweep_old_shadows()
-    _generate_new_seed()
-    return finish()
+        print("  无 seed，首次启动，跳过轮换")
+        return 0
+    rotate()
+    if no_launch:
+        print("  (--no-launch) 只换 seed，不启动软件")
+    return 0
 
 
 if __name__ == "__main__":

@@ -1,3 +1,16 @@
+2026-12-15 v3.8.30.25：单启动器 + 每次启动自动换身份（重做 .24 双启动器方案）
+  - 按维护者要求：包根有且只有一个启动器「OKWW-GB 启动.cmd」，删除 .24 新增的
+    「换seed启动器.cmd」；seed_rotator.py 改为被主启动器调用的模块（rotate()），
+    保留 root_files 登记随更新分发。
+  - 每次双击唯一启动器：提权后先调 seed_rotator.rotate()（关上次宿主→cleanup_others
+    清扫全部旧影子→写新 32hex seed），再把原参数透传 stealthun.ps1；repair 用新
+    seed 重建影子+启动。-Restore 不换 seed。
+  - 修 %~dp0 尾部反斜杠导致 python -c 字面量语法错的坑：改用 %CD%（run.cmd 已
+    cd 到包根），r'%CD%' 无尾反斜杠。CMD 纯 ASCII+CRLF。
+  - 本机实测：测试副本（去 UAC 块）跑 -NoLaunch 全链路——轮换 seed 生效、
+    run.ps1 收到参数、退出码透传；-Restore 不换 seed；rotate() 独立测试旧影子
+    真删+二次 sweep 幂等。UAC 提权弹窗未真点（非交互 shell 拦截，如实标注）。
+
 2026-12-13 v3.8.28.10：软件内自动更新（pyappify package_update）
   - 打包时生成官方格式 `pyappify-package.json`（全量文件 sha256 清单）与
     `dist/okww-gb-win32-update.json` 索引；清单排除用户数据（stealth.json/seed、
