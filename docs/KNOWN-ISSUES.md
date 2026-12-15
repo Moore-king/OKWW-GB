@@ -14,8 +14,17 @@
 摘掉，外部工具（py-spy）因此认不出这是 Python 进程，报
 `Failed to find python version from target process`。
 
-需要抓栈时：把 `unlink_modules` 改成 `[]` → 重启复现 → `python tools\dump_hang.py` →
-抓完改回。窗口卡死时进程内线程也会一起停，所以只能用这种外部方式。
+需要抓栈时（v3.8.30.26 起有诊断模式开关，不再手工改 JSON）：
+
+```
+python tools\hang_diag.py on      # 备份并把 unlink_modules 置空
+# 重启软件复现卡死
+python tools\dump_hang.py         # 抓栈（会先自查 unlink_modules 并提示）
+python tools\hang_diag.py off     # 还原 stealth.json
+```
+
+`dump_hang.py` 开抓前会自动检查 unlink_modules，仍生效时会提示上述流程，
+避免抓完才发现白抓。窗口卡死时进程内线程也会一起停，所以只能用外部方式抓。
 
 ## 3. 关闭时偶发多等（已缓解）
 

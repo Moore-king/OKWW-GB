@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import json
 import ctypes.wintypes as wt
 import os
 import subprocess
@@ -84,6 +85,19 @@ def main() -> int:
     if not PYSPY.is_file():
         log(f"[x] 找不到 py-spy: {PYSPY}")
         return 2
+
+    # KNOWN-ISSUES #2: unlink_modules 生效时 py-spy 认不出 Python 进程，先检查免白抓
+    try:
+        stealth_json = ROOT / "ok-ww" / "data" / "apps" / "ok-ww" / "working" / "stealth.json"
+        modules = (json.loads(stealth_json.read_text(encoding="utf-8"))
+                   .get("identity", {}).get("unlink_modules")) or []
+        if modules:
+            log(f"[!] unlink_modules 仍生效（{modules}），py-spy 大概率抓不到堆栈"
+                f"（报 Failed to find python version）。")
+            log("[!] 请先: python tools\\hang_diag.py on → 重启软件复现 → 再来抓 →"
+                " python tools\\hang_diag.py off")
+    except (OSError, ValueError):
+        pass
 
     candidates = [args.pid] if args.pid else appservice_pids()
     if not candidates:
