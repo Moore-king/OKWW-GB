@@ -606,3 +606,15 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
   兼容旧明文；跨项目防互删锚点不变。
 - 位置池扩到 12：shadow_parents() 池化扫描天然覆盖迁移；同 seed 派生结果
   会因词池长度变化而重派 → 旧影子由 cleanup_others 全池扫描清掉。
+
+2026-12-15 v3.8.30.24：换seed启动器（一次启动 = 一套全新身份）
+  - 包根新增「换seed启动器.cmd」+ seed_rotator.py（维护者同意入包，root_files 登记：
+    build_share_zip.py root_names 加入两项，collect 自动收录进 zip）。
+  - 流程：psutil 按 exe 完整路径精确杀上次宿主（缺失降级 taskkill 按名）→
+    stealthfw.cleanup_others 清扫全部位置池旧影子（结构识别不依赖 seed、owner hex
+    锚点防跨项目误删、junction 只删链接、in-use 保护）→ 新 32hex seed 写
+    stealth.json（其余键原样保留）→ 调主启动器，repair 二次清扫兜底。
+  - stealthfw 不可用降级为定点删除 stealth_shadow.txt 记录的影子，不拦启动。
+  - --no-launch 参数：只换 seed 不启动（测试/排障用）。
+  - 本机实测：dry-run 识别正确 → --no-launch 真实轮换（旧影子 04dbc5c6 删除、
+    seed 更换、9 键保留）→ 二次 sweep 结果为空（幂等删干净）；cmd 纯 ASCII+CRLF。
