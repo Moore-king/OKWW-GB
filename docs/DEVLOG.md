@@ -1,9 +1,11 @@
+2026-12-15 v3.8.30.26：内置插件 ok_coco_battle 升级 v2.1.0（引擎对齐上游 v2.0.3 + 自动打本页打法下拉），宿主/更新机制零改动
 2026-12-15 v3.8.30.25：单启动器 + 每次启动自动换身份（重做 .24 双启动器方案）
   - 按维护者要求：包根有且只有一个启动器「OKWW-GB 启动.cmd」，删除 .24 新增的
     「换seed启动器.cmd」；seed_rotator.py 改为被主启动器调用的模块（rotate()），
     保留 root_files 登记随更新分发。
   - 每次双击唯一启动器：提权后先调 seed_rotator.rotate()（关上次宿主→cleanup_others
-    清扫全部旧影子→写新 32hex seed），再把原参数透传 stealthun.ps1；repair 用新
+    清扫全部旧影子→写新 32hex seed），再把原参数透传 stealth
+un.ps1；repair 用新
     seed 重建影子+启动。-Restore 不换 seed。
   - 修 %~dp0 尾部反斜杠导致 python -c 字面量语法错的坑：改用 %CD%（run.cmd 已
     cd 到包根），r'%CD%' 无尾反斜杠。CMD 纯 ASCII+CRLF。
