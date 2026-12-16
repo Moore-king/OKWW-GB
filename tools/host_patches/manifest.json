@@ -43,6 +43,12 @@
       "base_sha1": "2f201a166e960591d7ee94f1dba3e676c7b078c3",
       "patched_sha1": "4bef59571c89f4d48b5268c1f0f000af31d06cd2",
       "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 680 条, gettext 回读校验 PASS)"
+    },
+    {
+      "path": "ok/util/GlobalConfig.py",
+      "base_sha1": "8486315fcbc9a22b77c358df5cf6f859387be32f",
+      "patched_sha1": "b6f028ba4050b9039f3fe96b0008456b08f5eeac",
+      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑"
     }
   ]
 }
