@@ -19,6 +19,10 @@ import sys
 # (模块名, 最低版本或 None, 用途)
 REQUIRED = [
     ("websockets", "17.4", "云游戏 DevTools / 兑换码任务（v3.8.28 新增）"),
+    ("dulwich", None, "云游戏/任务相关懒加载（v3.8.31 实测运行时需带齐）"),
+    ("truststore", None, "HTTPS 信任链懒加载（v3.8.31 实测）"),
+    ("starlette", None, "MCP 服务端依赖（v3.8.31 实测）"),
+    ("uvicorn", None, "MCP 服务端依赖（v3.8.31 实测）"),
 ]
 
 

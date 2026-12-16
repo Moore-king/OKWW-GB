@@ -12,7 +12,30 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v3.8.30.27**（上游基线 ok-ww v3.8.30，2026-12-13）
+当前版本：**v3.8.31.00**（上游基线 ok-ww v3.8.31，2026-12-16 同步）
+
+## v3.8.31.00 — 2026-12-16
+
+**上游同步 ok-ww v3.8.31**（upgrade_from_zip.py 全量同步 + 宿主补丁三方合并移植；
+修订位按规则归零）：
+
+- 上游变更随包生效：新增纯 Python WGC 采集实现（ok/capture/windows/python_wgc.py）、
+  云游戏模式（Cloud Game / 兼容模式 / 画面分辨率，zh 翻译已并入）、ntfy 通知渠道、
+  「Resize Game Window To」窗口尺寸设置、pyappify 更新器强化（validate_identity
+  身份校验 / RecoveryRequired 恢复流程 / 便携版启动器同步 / 更严格的清单校验）；
+- 本项目全部宿主改动经三方合并保留（10 条目，登记表 sha31 口径全核对）：
+  插件启停（plugins/task_manager/PluginTab）、侧栏加宽、自动启动游戏门禁
+  （start_controller，移植到上游 resize 新功能版之上）、发行包默认自动启动游戏
+  （GlobalConfig）、zh 文案（po/mo，含云游戏新增条目，686 条回读校验 PASS）；
+- 【修复】pyappify 更新机制补丁（package_apply/package_range：两级顶层、root_files
+  随更、app.json 版本推进、增量含根级条目）本次同步时发现被上游覆盖——建表
+  （v3.8.30.21）之前的改动漏登记。已三方合并移植回新版并**补登记** host_patches；
+- 【修复】upgrade_from_zip.py 的 sha 比较增加 CRLF→LF 归一（上游 zip 恒 CRLF、
+  git 恒 LF，不归一会把行尾差异误判成"官方改动"）；
+- 运行时依赖实测：websockets/dulwich/truststore/starlette/uvicorn 均已带齐
+  （check_runtime_deps.py 清单扩充）；
+- 兼容性说明：WGC 可用性仍按上游 20348 门限判定（Win10 19044 自动回退
+  BitBlt_RenderFull），上游新增的 python_wgc 行为以真机为准。
 
 ## v3.8.30.27 — 2026-12-16
 
