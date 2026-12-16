@@ -99,6 +99,7 @@ DEFAULTS: dict = {
         "logger": True,
         "mutex_owner": True,
         "shortcut": True,
+        "settings_cleanup": True,
         "overlay_class": True,
         "analytics": True,
         "legacy_input": True,
@@ -315,6 +316,13 @@ def configure(config) -> dict:
     if enabled("artifacts.sanitize_logs", True):
         from stealthfw import adapters
         applied["log_page"] = adapters.patch_log_page()
+    # 快捷方式被禁用时，设置页里的两个"创建快捷方式"开关也要隐藏——
+    # 必须在 OK 构造前执行，register_basic_options 才会读到替换后的判定。
+    # （启动器死设置清理不放这里：config.py 在 configure 之前导入并预创建
+    #   basic_config_option，必须在 install/adapters.apply 阶段打补丁才拦得住。）
+    if enabled("artifacts.disable_shortcuts", False):
+        from stealthfw import adapters
+        applied["shortcut_options"] = adapters.disable_shortcut_options()
     return applied
 
 
