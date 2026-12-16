@@ -52,6 +52,7 @@ def apply() -> str:
         ("logger", patch_logger),
         ("mutex_owner", patch_mutex_owner),
         ("shortcut", patch_shortcut),
+        ("settings_cleanup", cleanup_launcher_settings),
         ("overlay_class", patch_overlay_class),
         ("window_title", patch_window_title),
         ("window_icon", patch_window_icon),
@@ -297,6 +298,12 @@ def cleanup_launcher_settings() -> str:
     * 「自动更新」——启动器不参与 okwwgb 的更新链路
     * 「打开启动器」——只会弹出官方启动器界面，与自有更新机制并存徒增困惑
     * 「启动后关闭启动器」——Basic Options 里残留的同名项一并隐藏
+
+    必须在 install() 阶段（adapters.apply）执行，不能放 configure()：
+    config.py 在 configure 之前导入并预创建 basic_config_option
+    （config.py:129 create_basic_options 快照），OK 初始化会先注册这个旧对象，
+    register_basic_options 复用它——configure 时点打补丁拦不住那条 UI 路径
+    （2026-12-16 真机 22:05 会话实证：启动器组消失但开关仍在应用组）。
     """
     from ok.util import GlobalConfig
 
