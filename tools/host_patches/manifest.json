@@ -25,6 +25,24 @@
       "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
       "patched_sha1": "af6652bff833535bad85dbd1854e803e019526e5",
       "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin"
+    },
+    {
+      "path": "ok/core/start_controller.py",
+      "base_sha1": "f243d0901c23b2736ae24f0b52a03cef88e7def4",
+      "patched_sha1": "fc174075807b53a20c28e657d2d953f242116673",
+      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)"
+    },
+    {
+      "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
+      "base_sha1": "611019e163058f52b045419963af72ecadae17a5",
+      "patched_sha1": "c51b919ae369bc8da81fbc69445786162f5ef1ce",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路"
+    },
+    {
+      "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
+      "base_sha1": "2f201a166e960591d7ee94f1dba3e676c7b078c3",
+      "patched_sha1": "4bef59571c89f4d48b5268c1f0f000af31d06cd2",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 680 条, gettext 回读校验 PASS)"
     }
   ]
 }

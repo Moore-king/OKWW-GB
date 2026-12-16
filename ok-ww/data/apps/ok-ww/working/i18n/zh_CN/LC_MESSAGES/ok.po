@@ -469,7 +469,10 @@ msgid "Auto Start Game"
 msgstr "自动启动游戏"
 
 msgid "Auto Start Game When App Starts"
-msgstr "APP启动后自动启动游戏"
+msgstr "自动启动游戏"
+
+msgid "Game is not running. Please start the game manually!"
+msgstr "游戏未运行，请先手动启动游戏"
 
 msgid "Auto Login Success"
 msgstr "自动登录成功"

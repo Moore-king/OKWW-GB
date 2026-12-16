@@ -170,6 +170,21 @@ class StartController:
             self._discard_pending(task)
             self.starting = False
 
+    def _may_launch_game(self):
+        """「自动启动游戏」开关：允许 app 自己拉起游戏时返回 True。
+
+        关闭时游戏未运行就不再代启，提示用户手动开游戏。开关语义（2026-12-16
+        维护者确认）同时覆盖两处：app 启动时的自动开游戏（OK.__init__ 已按此
+        开关分流）与点「启动鸣潮」按钮时游戏未运行的代启。任务运行中自己重启
+        游戏的路径（直接调 start_device）不受此门禁影响。
+        """
+        try:
+            basic = og.global_config.get_config('Basic Options')
+            return bool(basic.get('Auto Start Game When App Starts', False))
+        except Exception as e:
+            logger.warning(f'_may_launch_game read failed, fallback to True: {e}')
+            return True
+
     def _do_start(self, task=None, exit_after=False):
         if (owner := getattr(getattr(og, 'executor', None), 'exclusive_owner', None)) is not None:
             logger.info(f'do_start refused, executor held by {owner}')
@@ -216,6 +231,15 @@ class StartController:
 
         try:
             if self.start_exe:
+                if not self._may_launch_game():
+                    device = og.device_manager.get_preferred_device()
+                    if (device and device.get('device') == 'windows'
+                            and not device.get('connected')):
+                        logger.info('auto start game disabled and the game is not '
+                                    'running, ask for manual start')
+                        communicate.starting_emulator.emit(
+                            True, self.tr('Game is not running. Please start the game manually!'), 0)
+                        return False
                 if not self.start_device(initial_refresh_done=True):
                     return False
             else:

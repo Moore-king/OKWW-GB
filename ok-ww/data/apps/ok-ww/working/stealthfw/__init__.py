@@ -99,6 +99,7 @@ DEFAULTS: dict = {
         "logger": True,
         "mutex_owner": True,
         "shortcut": True,
+        "settings_cleanup": True,
         "overlay_class": True,
         "analytics": True,
         "legacy_input": True,
@@ -315,6 +316,16 @@ def configure(config) -> dict:
     if enabled("artifacts.sanitize_logs", True):
         from stealthfw import adapters
         applied["log_page"] = adapters.patch_log_page()
+    # 快捷方式被禁用时，设置页里的两个"创建快捷方式"开关也要隐藏——
+    # 必须在 OK 构造前执行，register_basic_options 才会读到替换后的判定。
+    if enabled("artifacts.disable_shortcuts", False):
+        from stealthfw import adapters
+        applied["shortcut_options"] = adapters.disable_shortcut_options()
+    # okwwgb 没有 pyappify 启动器（入口是启动.cmd），"应用启动器"整组设置
+    # 是死项，连同残留的"启动后关闭启动器"一起隐藏（OK 构造前生效）。
+    if enabled("integrate.settings_cleanup", True):
+        from stealthfw import adapters
+        applied["settings_cleanup"] = adapters.cleanup_launcher_settings()
     return applied
 
 

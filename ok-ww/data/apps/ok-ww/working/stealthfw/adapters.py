@@ -262,6 +262,52 @@ def patch_shortcut() -> str:
     return overrides["name"]
 
 
+def disable_shortcut_options() -> str:
+    """设置页的"创建快捷方式"开关随 ``disable_shortcuts`` 一起失效。
+
+    ``GlobalConfig.shortcut_supported()`` 只判 ``pyappify.create_shortcut`` 是否
+    callable，而 disable 分支的 no-op 包装仍是 callable——设置页照常显示
+    "创建开始菜单/桌面快捷方式"两个开关且默认开启，实际却永远不创建
+    （2026-12-16 用户指出）。把判定函数一并替换成恒 False 后，
+    ``register_basic_options`` 会按其既有的"不支持则隐藏"逻辑把两个开关隐藏。
+    必须在 OK 构造之前调用（``configure`` 时点），注册时才会读到替换后的结果。
+    """
+    from ok.util import GlobalConfig
+
+    if getattr(GlobalConfig.shortcut_supported, "_sfw_off", False):
+        return "already"
+
+    def shortcut_supported():
+        return False
+
+    shortcut_supported._sfw_off = True
+    GlobalConfig.shortcut_supported = shortcut_supported
+    return "off"
+
+
+def cleanup_launcher_settings() -> str:
+    """隐藏依附原版 pyappify 启动器（Studio Console）的设置项。
+
+    原版 ok-ww 由启动器托管：登录自启、启动器装更新、启动器进程管理，所以
+    设置页的「应用启动器」组才有意义。okwwgb 的唯一入口是「OKWW-GB 启动.cmd」
+    （直启 python，无启动器进程，更新走自家更新卡片），整组设置全是死的
+    （2026-12-16 维护者确认删除）：
+
+    * 「自动启动 Studio Console」——没有 Studio Console 可自启
+    * 「自动更新」——启动器不参与 okwwgb 的更新链路
+    * 「打开启动器」——只会弹出官方启动器界面，与自有更新机制并存徒增困惑
+    * 「启动后关闭启动器」——Basic Options 里残留的同名项一并隐藏
+    """
+    from ok.util import GlobalConfig
+
+    # 返回 None → register_app_launcher_options 直接跳过整组注册
+    GlobalConfig.create_app_launcher_options = lambda *args, **kwargs: None
+    # 无启动器进程，「启动后关闭启动器」也没有意义；hidden=True 会被
+    # _apply_basic_option_groups 保留（见快捷方式隐藏的同一机制）
+    GlobalConfig._basic_options_type[GlobalConfig.KILL_LAUNCHER_AFTER_START] = {'hidden': True}
+    return "launcher-options-off"
+
+
 # --------------------------------------------------------------------------
 # 6. 覆盖层窗口类名
 # --------------------------------------------------------------------------
