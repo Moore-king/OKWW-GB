@@ -1,3 +1,4 @@
+2026-12-16 v3.8.31.02：恢复 assets/char_heads 头像（上游 .31 整删被同步带走，插件灰头像回归）+ upgrade_from_zip PROTECTED_SUBPATHS 保护机制
 2026-12-16 v3.8.31.01：任务等待随机化（stealthfw 层包装 TaskExecutor.sleep，只加不减 0~25%，零宿主改动）+ stealth_selfcheck 新增 E 组层状态检查（23 项）；修复 CI 部署源落后
 2026-12-16 v3.8.31.00：同步上游 ok-ww v3.8.31（python_wgc/云游戏/ntfy/resize/pyappify 强化）；宿主补丁 10 条目三方合并移植；修复 pyappify 两文件漏登记被覆盖事故（补登记）+ upgrade_from_zip sha 行尾归一
 2026-12-16 v3.8.30.27：设置页清理（启动器死设置+快捷方式开关隐藏）+ 自动启动游戏门禁（关闭时按钮不代启，提示手动启动）；宿主改动 start_controller.py 已登记 host_patches

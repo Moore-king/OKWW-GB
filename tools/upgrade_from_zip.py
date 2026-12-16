@@ -49,6 +49,13 @@ PRESERVE = {
     # 测试若以后加回仓库，升级时不能被“官方没有就删”清掉
     "tests",
 }
+# 顶层目录内部的受保护子路径（前缀匹配）：上游删了、但我们的内置插件仍依赖的
+# 资源。v3.8.31 上游整删 assets/char_heads（其原生界面不再用），ok_coco_battle
+# 的自动打本/编队页头像全灰（v3.8.31.00/.01 发行包事故源）。加入这里后，
+# “官方没有就删”的清理跳过这些前缀；新增/变更仍按官方 zip 走。
+PROTECTED_SUBPATHS = (
+    "assets/char_heads/",
+)
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
 ROOT_PREFIX = "ok-ww/"
 # 官方包根下的启动脚本也要跟着换。以前只换 working/，导致 ok-ww.cmd 一直停在
@@ -176,7 +183,7 @@ def build_plan(zf: zipfile.ZipFile, working: Path) -> tuple[list, list, list]:
             for sub in entry.rglob("*"):
                 if sub.is_file():
                     rel = sub.relative_to(working).as_posix()
-                    if rel not in incoming:
+                    if rel not in incoming and not rel.startswith(PROTECTED_SUBPATHS):
                         removed.append(rel)
         else:
             if entry.name not in incoming:
@@ -334,7 +341,24 @@ def main() -> int:
             for entry in list(working.iterdir()):
                 if entry.name in PRESERVE:
                     continue
-                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+                if entry.is_dir() and any(
+                        p.startswith(entry.name + "/") for p in PROTECTED_SUBPATHS):
+                    # 目录内含受保护子路径（如 assets/char_heads）：逐文件删除、
+                    # 跳过受保护前缀——整目录 rmtree 会把插件仍依赖的官方已删
+                    # 资源一起带走（v3.8.31.00/.01 头像全灰事故源）。残壳无碍，
+                    # 下面的重铺会填回官方内容。
+                    for sub in list(entry.rglob("*")):
+                        if not sub.is_file():
+                            continue
+                        rel = sub.relative_to(working).as_posix()
+                        if rel.startswith(PROTECTED_SUBPATHS):
+                            continue
+                        try:
+                            sub.unlink()
+                        except OSError as error:
+                            raise SystemExit(f"无法删除 {sub}: {error}（文件被占用？关掉软件后重跑）")
+                else:
+                    shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
             for entry in fresh.joinpath("working").iterdir():
                 if entry.name in PRESERVE:
                     continue
