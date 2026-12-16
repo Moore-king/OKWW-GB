@@ -1,14 +1,17 @@
 """隐蔽层一键自检（P4：影子宿主启动 / 标题清扫 / seed 轮换的回归验证脚本化）。
 
-把改动 stealthfw 后需要人工验证的事变成一条命令：
+**必须用仓库内置运行时跑**（E 组要 import psutil/PySide6 等内置运行时才有的库，
+系统 python 会大面积假 FAIL——§10"构建运行时"同款坑）：
 
-    python tools\\stealth_selfcheck.py              # 全部（含影子宿主启动）
-    python tools\\stealth_selfcheck.py --skip-host  # 只跑离线检查（不拉起宿主进程）
+    ok-ww\\data\\apps\\ok-ww\\python\\python.exe tools\\stealth_selfcheck.py              # 全部（含影子宿主启动）
+    ok-ww\\data\\apps\\ok-ww\\python\\python.exe tools\\stealth_selfcheck.py --skip-host  # 只跑离线检查（不拉起宿主进程）
 
 四组检查：
   A 配置    stealth.json 可解析、开关齐全、seed 就位（只显长度，不回显内容）；
   B 命名回归 naming.install 确定性 / seed 轮换互异 / 表值中性化 / 线程名与文本清扫；
   C 影子就绪 用部署 seed 复现名字表 → shadow.is_ready()（不启动任何进程）；
+  E 层状态  adapters.apply 真实执行，逐层断言无 failed + 确定性层精确状态
+            （v3.8.31.01 起，覆盖 window/input/capture/artifacts 各层生效面）；
   D 宿主自检 拉起影子宿主跑 `-m stealthfw selfcheck --out`（GUI 程序无 stdout，
             走报告文件；报告写临时目录，读完即删）。
 
@@ -201,10 +204,73 @@ def check_host() -> None:
             pass
 
 
+# ---------------------------------------------------------------- E 补丁层生效状态
+# 关键层必须无 failed；确定性层断言精确状态。window_title 在无 Qt 环境返回
+# no-qt 属正常（宿主内才有 Qt），只查 failed。v3.8.31.01 新增（薄弱点盘点：
+# 原来自检只覆盖 naming/影子/宿主，window/input/capture/artifacts 各层的
+# 实际生效状态没纳入检查面——adapters.apply 的返回值本身就是各层状态）。
+LAYER_EXPECT = {
+    # name -> 接受的 detail 前缀集合（None = 只要求非 failed）
+    "input": None,
+    "logger": None,
+    "mutex_owner": None,
+    "settings_cleanup": None,
+    "analytics": None,
+    "capture_jitter": {"wrapped", "already"},
+    "task_wait_jitter": {"wrapped", "already"},
+    "dc_cleanup": None,
+    "window_sweep": None,
+}
+
+
+def check_layers() -> None:
+    print("[E] 补丁层生效状态（adapters.apply 真实执行，宿主环境）")
+    try:
+        from stealthfw import _state, adapters
+        from stealthfw import load_settings
+    except Exception as e:
+        check("layers.import", False, f"{type(e).__name__}: {e}")
+        return
+    try:
+        _state.settings = load_settings(str(APP))
+        _state.enabled = True
+    except Exception as e:
+        check("layers.settings", False, f"{type(e).__name__}: {e}")
+        return
+    try:
+        adapters.apply()
+    except Exception as e:
+        check("layers.apply", False, f"{type(e).__name__}: {e}")
+        return
+    steps = {}
+    for name, detail in adapters.applied():
+        steps[name] = detail  # 后次覆盖前次（幂等重跑取最终态）
+    failed = [n for n, d in steps.items() if d.startswith("failed(")]
+    check("layers.no_failures", not failed,
+          "全部层无 failed" if not failed else f"failed 层: {failed}")
+
+    for name, accepted in LAYER_EXPECT.items():
+        detail = steps.get(name)
+        if detail is None:
+            check(f"layer.{name}", False, "apply 输出里没有这一层（登记表遗漏？）")
+        elif accepted is not None:
+            check(f"layer.{name}", detail.split(",")[0] in accepted
+                  or any(detail.startswith(a) for a in accepted),
+                  f"detail={detail}")
+        else:
+            check(f"layer.{name}", not detail.startswith("failed("), f"detail={detail}")
+
+    # 确定性层：settings_cleanup 必须是 launcher-options-off（死设置清理生效）
+    check("layer.settings_cleanup_value",
+          steps.get("settings_cleanup") == "launcher-options-off",
+          f"detail={steps.get('settings_cleanup')}")
+
+
 def main() -> int:
     config = check_config()
     check_naming()
     check_shadow_ready(config)
+    check_layers()
     check_host() if "--skip-host" not in sys.argv else skip("host.selfcheck", "--skip-host")
 
     fails = [r for r in RESULTS if not r[1]]

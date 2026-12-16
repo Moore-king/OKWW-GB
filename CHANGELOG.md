@@ -12,7 +12,25 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v3.8.31.00**（上游基线 ok-ww v3.8.31，2026-12-16 同步）
+当前版本：**v3.8.31.01**（上游基线 ok-ww v3.8.31，2026-12-16 同步）
+
+## v3.8.31.01 — 2026-12-16
+
+**行为随机化 + 自检扩展**（隐蔽层薄弱点盘点的落地项；零宿主文件改动）：
+
+- **任务等待随机化**：新增 stealthfw 层 `task_wait_jitter`——所有任务的衔接
+  等待汇于 `TaskExecutor.sleep`，固定节拍的等待本身是可识别特征。对 ≥2s 的
+  等待只加不减放大 0~25%（功能性等待不会被缩短，任务逻辑无硬性上限风险）；
+  debug 模式保持精确；幅度/阈值由 stealth.json `behavior.*` 可调（0 = 关闭）。
+  与既有的输入侧 human_delay、采集节拍 capture_jitter 组成三层节奏随机化；
+  **零宿主文件改动**（纯 stealthfw 包装，上游升级不丢）。
+- **自检扩展（E 组·层状态）**：`stealth_selfcheck.py` 从 4 组检查扩到 23 项——
+  新增 adapters.apply 真实执行后逐层断言（input/logger/mutex_owner/settings_cleanup/
+  analytics/capture_jitter/task_wait_jitter/dc_cleanup/window_sweep 无 failed，
+  确定性层精确状态），补齐 window/input/capture/artifacts 各层的检查面。
+  注意：**必须用内置运行时跑**（E 组依赖内置运行时才有的库）。
+- 修复 CI 连红根因：部署源 stealth/files 与运行时副本对齐（sync_framework，
+  v3.8.30.27 起漏跑，详见 v3.8.31.00 资产勘误）。
 
 ## v3.8.31.00 — 2026-12-16
 
