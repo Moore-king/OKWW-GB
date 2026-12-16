@@ -260,7 +260,23 @@ def build_incremental(url, size, old_package, version, target, timeout, user_age
         missing = [rel for rel in writes if prefix + rel not in full.NameToInfo]
         if missing:
             raise RangeError("the full package lacks {}".format(missing[0]))
-        spans = merge_spans(entry_spans(full, [prefix + rel for rel in writes]))
+        # 根级/stealth 文件差异（v3.8.30.14）：变更的 root_files 条目并入增量包，
+        # 增量更新也能保持安装根（含 stealth 树）与发行包完全一致
+        # 安装根 = 包内顶层文件夹（第一段）——之前用 data/apps 前切会把
+        # ok-ww 层也带上（.14 实测：根级条目被映射到 OKWW-GB/ok-ww/ 下，
+        # 增量永远回退整包）
+        top = prefix.split("/")[0] + "/"
+        old_rf = old_package.get("root_files") or {}
+        new_rf = new_package.get("root_files") or {}
+        root_changed = sorted(k for k, meta in new_rf.items()
+                              if old_rf.get(k, {}).get("sha256") != meta.get("sha256"))
+        root_removed = sorted(k for k in old_rf if k not in new_rf)
+        root_entries = [top + k for k in root_changed if top]
+        root_missing = [e for e in root_entries if e not in full.NameToInfo]
+        if root_missing:
+            raise RangeError("the full package lacks {}".format(root_missing[0]))
+        root_spans = merge_spans(entry_spans(full, root_entries))
+        spans = merge_spans(entry_spans(full, [prefix + rel for rel in writes]) + root_spans)
         needed = sum(end - start for start, end in spans)
         if needed > max_ratio * remote.size:
             raise TooLarge("{:.0f}% of the full package changed".format(100 * needed / remote.size))
@@ -278,8 +294,13 @@ def build_incremental(url, size, old_package, version, target, timeout, user_age
                     with full.open(prefix + rel) as source,                             output.open(prefix + rel, "w", force_zip64=True) as sink:
                         shutil.copyfileobj(source, sink, COPY_CHUNK)
                 output.writestr(package_name, new_bytes)
-                output.writestr(CHANGES_FILE, json.dumps(
-                    {key: [prefix + rel for rel in rels] for key, rels in changes.items()}, indent=2))
+                for entry in root_entries:
+                    with full.open(entry) as source,                         output.open(entry, "w", force_zip64=True) as sink:
+                        shutil.copyfileobj(source, sink, COPY_CHUNK)
+                changes_out = {key: [prefix + rel for rel in rels] for key, rels in changes.items()}
+                changes_out["root"] = root_entries
+                changes_out["root_deleted"] = [top + k for k in root_removed if top]
+                output.writestr(CHANGES_FILE, json.dumps(changes_out, indent=2))
             os.replace(partial, target)
         except BaseException:
             if os.path.exists(partial):

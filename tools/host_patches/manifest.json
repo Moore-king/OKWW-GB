@@ -49,6 +49,18 @@
       "base_sha1": "1b2d8f1358c5ceec701d9927fdec72e2a5e9b5bb",
       "patched_sha1": "2a60bdd624411bffa7efd6ed86840159bc9f3d22",
       "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上"
+    },
+    {
+      "path": "pyappify/package_apply.py",
+      "base_sha1": "56f3a51231329e1ec6b0a5d09d82bd3e5b3d1557",
+      "patched_sha1": "522b7169c523070f6ab713092548a7eff8c7dc9f",
+      "note": "更新机制(2026-12-16 v3.8.31 同步时补登记——v3.8.30.21 建表时漏登记, 同步被上游覆盖): _is_package_file/_top_folder 支持两级顶层(OKWW-GB/ok-ww/); _root_writes 根级文件写入计划; apply_package 内 root_files 写入+旧根级删除+错位副本清理+app_dir normpath; 成功后推进 app.json current_version。已并入上游 .31 新功能(validate_identity/RecoveryRequired/sync_launcher/严格 manifest 校验)"
+    },
+    {
+      "path": "pyappify/package_range.py",
+      "base_sha1": "79e2dcfc6db5e9a763c04c9963da2cee53eb6642",
+      "patched_sha1": "da12b29b9784d4c133b208cd15deddced9d7b570",
+      "note": "增量更新(2026-12-16 v3.8.31 同步时补登记): 变更的 root_files 条目并入增量包(root/root_deleted 键), 增量更新保持安装根(含 stealth 树)与发行包一致。版本校验已改用上游 .31 原生 validate_identity(比旧补丁更强)"
     }
   ]
 }
