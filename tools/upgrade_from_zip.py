@@ -76,12 +76,23 @@ def load_host_patches() -> list:
     return json.loads(manifest.read_text(encoding="utf-8")).get("patches", [])
 
 
+def norm_sha(data: bytes) -> str:
+    """归一 CRLF -> LF 后再算 sha1。
+
+    上游 zip 一律 CRLF（windows 打包），git 里一律 LF（.gitattributes eol=lf），
+    登记表 base_sha1/patched_sha1 都是 LF 口径——不归一就会把行尾差异误判成
+    "官方改动/状态异常"，人工移植完还会被二遍 apply 再次拦住（v3.8.31 同步实证）。
+    二进制（.mo 等）不含 \\r\\n 概率极低且登记时同样按归一口径，统一处理。
+    """
+    return sha(data.replace(b"\r\n", b"\n"))
+
+
 def preview_host_patch_conflicts(zf: zipfile.ZipFile) -> None:
-    """预览阶段就报告：官方新版是否动了我们打过补丁的宿主文件。"""
+    """预览阶段就报告：官方新版是否动了我们打过补丁的宿主文件（行尾归一口径）。"""
     names = set(zf.namelist())
     for entry in load_host_patches():
         member = ZIP_PREFIX + "working/" + entry["path"]
-        if member in names and sha(zf.read(member)) != entry["base_sha1"]:
+        if member in names and norm_sha(zf.read(member)) != entry["base_sha1"]:
             print(f"  [补丁警告] 官方新版改动了 {entry['path']}（apply 后需人工移植补丁，脚本不会静默覆盖）")
 
 
@@ -104,9 +115,9 @@ def reapply_host_patches(working: Path) -> None:
             print(f"  [补丁警告] 新版 working 里没有 {rel}（官方删除？），需人工确认后处理登记表")
             pending.append(rel)
             continue
-        current_sha = sha(target.read_bytes())
-        if current_sha == sha(patched.read_bytes()):
-            continue  # 已是打过补丁的版本（幂等重跑）
+        current_sha = norm_sha(target.read_bytes())
+        if current_sha == norm_sha(patched.read_bytes()):
+            continue  # 已是打过补丁的版本（幂等重跑；行尾归一口径）
         if current_sha == entry["base_sha1"]:
             shutil.copy2(patched, target)
             print(f"  宿主补丁已重打: {rel} — {entry.get('note', '')}")

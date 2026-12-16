@@ -1,6 +1,6 @@
 {
   "_readme": "OKWW-GB 对上游 ok-ww 原文件的改动登记表(用户红线: 同步上游绝不能丢失这些改动)。upgrade_from_zip.py 每次同步后自动重打; base_sha1 = 打补丁时官方文件内容哈希, 上游若改了同文件脚本会报错拒绝静默覆盖, 此时人工移植后更新本表(base_sha1/patched_sha1/files 副本)。",
-  "base_upstream": "ok-ww v3.8.30 (git 53cf3dc)",
+  "base_upstream": "ok-ww v3.8.31 (2026-12-16 同步; 8 条目全部经三方合并人工移植, 行尾已归一 LF)",
   "patches": [
     {
       "path": "ok/core/plugins.py",
@@ -28,27 +28,27 @@
     },
     {
       "path": "ok/core/start_controller.py",
-      "base_sha1": "f243d0901c23b2736ae24f0b52a03cef88e7def4",
-      "patched_sha1": "fc174075807b53a20c28e657d2d953f242116673",
-      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)"
+      "base_sha1": "0659128e04d1a1193137339fd06ff74606108660",
+      "patched_sha1": "24b7467fcf4526d2db950159185b860d2081705c",
+      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
-      "base_sha1": "611019e163058f52b045419963af72ecadae17a5",
-      "patched_sha1": "c51b919ae369bc8da81fbc69445786162f5ef1ce",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路"
+      "base_sha1": "3c4e1232e3ee56d266e64c7feab1e0331c8c84b1",
+      "patched_sha1": "65e9845048335cacc2a8eed8ca364f9fdd458a08",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
-      "base_sha1": "2f201a166e960591d7ee94f1dba3e676c7b078c3",
-      "patched_sha1": "4bef59571c89f4d48b5268c1f0f000af31d06cd2",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 680 条, gettext 回读校验 PASS)"
+      "base_sha1": "898aa58a177d697947674ba428f0744fe45543ad",
+      "patched_sha1": "cc05c94c8d82245f9e8ce4e31426595b2dc930c2",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS)"
     },
     {
       "path": "ok/util/GlobalConfig.py",
-      "base_sha1": "8486315fcbc9a22b77c358df5cf6f859387be32f",
-      "patched_sha1": "b6f028ba4050b9039f3fe96b0008456b08f5eeac",
-      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑"
+      "base_sha1": "1b2d8f1358c5ceec701d9927fdec72e2a5e9b5bb",
+      "patched_sha1": "2a60bdd624411bffa7efd6ed86840159bc9f3d22",
+      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上"
     }
   ]
 }
