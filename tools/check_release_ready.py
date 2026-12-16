@@ -215,11 +215,29 @@ def main() -> int:
         check("更新索引 size 一致", full.get("size") == zip_path.stat().st_size,
               f"index={full.get('size')}")
 
-    # 7. dist 只留最新（okww-gb-win32-update.json 是当前索引本体，单独按内容校验）
-    stale = [p.name for p in (ROOT / "dist").glob("*") if p.is_file()
-             and version not in p.name and p.name != "okww-gb-win32-update.json"
-             and (p.suffix in (".zip", ".sha256", ".json"))]
-    check("dist 只留最新版本", not stale, ", ".join(stale[:6]))
+    # 7. dist 保留最近 4 版发行包（维护者 2026-12-17 要求：旧版资源事故恢复用，
+    #    不再"只留最新"删旧包——v3.8.31 头像事故靠 .27 旧包完成对账）。
+    #    规则：当前版本必在；旧版 zip 必须配对 .sha256 sidecar；超过 4 版才提醒清理。
+    import re as _re
+    dist = ROOT / "dist"
+    zips = sorted(
+        (m.group(1), p)
+        for p in dist.glob("OKWW-GB_v*_share.zip")
+        if (m := _re.match(r"OKWW-GB_(v.+)_share\.zip", p.name))
+    )
+    KEEP_N = 4
+    keep = {v for v, _ in zips[-KEEP_N:]}
+    if version not in keep:
+        check("dist 保留最近 4 版", False, f"当前版本 {version} 的 zip 不在 dist/")
+    else:
+        keep.add(version)
+    unpaired = [p.name for v, p in zips if v in keep
+                and not p.with_suffix(".zip.sha256").exists()]
+    check("dist 旧版包 sha 配对", not unpaired, ", ".join(unpaired[:6]))
+    stale = [p.name for v, p in zips if v not in keep]
+    stale += [p.name for p in dist.glob("*.sha256")
+              if not any(p.name.startswith(f"OKWW-GB_{v}_share.zip") for v in keep)]
+    check("dist 保留最近 4 版（超期清理提醒）", not stale, ", ".join(stale[:6]))
 
     return report()
 
