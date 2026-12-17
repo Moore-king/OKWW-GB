@@ -52,13 +52,11 @@ ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.github.com"
 
 # 每个 Release 正文末尾固定附上的使用提示；{tag} 会替换成本次版本号。
-RELEASE_TIPS = """---
-
-## 下载与使用
+RELEASE_TIPS = """## 下载与使用
 
 1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`。
 2. 解压后**请先仔细阅读 `首次使用.txt`**，再按里面的步骤启动（首次运行会自动提权、完成初始化并跑一遍预检）。
-3. **软件内更新**：zip 安装的用户在「关于」页直接检查并增量更新（一般只下载变化的几 MB），更新源依次尝试 GitHub → CNB → AtomGit，国内连不上会自动换下一个；「关于」页还可以手动指定优先源。旧版本（.09 及更早，还没有更新机制）先手动换一次本包。
+3. **软件内更新**：zip 安装的用户在「关于」页直接检查并增量更新（一般只下载变化的几 MB），更新源依次尝试 GitHub → CNB → AtomGit，国内连不上会自动换下一个；「关于」页还可以手动指定优先源。
 4. 如果某个 release 只是文档修正（版本号最后两位变化，例如 `v3.8.28.06 → v3.8.28.07`），可以不用急着更新。
 
 ## 关于 `okww-gb-win32-update.json` 文件
@@ -102,6 +100,19 @@ def repo() -> str:
     if not found:
         raise SystemExit(f"看不懂远程地址：{url!r}")
     return found.group(1)
+
+
+# 发布正文（notes + 固定提示拼接后）的内部词黑名单——v3.8.31.05/.06 事故后加：
+# check_release_ready 只查发行说明文件，固定提示段 RELEASE_TIPS 的词不在其中，
+# 曾让"隐蔽模式/stealth.json"漏到公开页（2026-12-17 维护者指出）。
+BODY_BAD_WORDS = ("隐蔽", "stealth.json", "stealthfw", "宿主", "补丁",
+                  "host_patches", "pyappify", "junction", "零宿主")
+
+
+def check_body_words(body: str) -> None:
+    hits = [w for w in BODY_BAD_WORDS if w in body]
+    if hits:
+        raise SystemExit(f"发布正文含内部词 {hits}——请先修正 RELEASE_TIPS / 发行说明")
 
 
 def release_body(tag: str, slug: str = "") -> str:
@@ -217,6 +228,7 @@ def main() -> int:
     slug = repo()
     name = args.name or f"OKWW-GB {tag}"
     body = release_body(tag, slug)
+    check_body_words(body)
     print(f"仓库  ：{slug}")
     print(f"标签  ：{tag}")
     print(f"标题  ：{name}")
