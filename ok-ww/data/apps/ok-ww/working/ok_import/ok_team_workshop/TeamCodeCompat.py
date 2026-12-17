@@ -188,12 +188,27 @@ def _wrap_load_chars(load_chars):
     return load_chars_with_team_code
 
 
+def _code_mentions_apply(code):
+    """字节码级检测：函数体内（含嵌套函数）是否引用 apply_team_char_classes。
+
+    替代 inspect.getsource（2026-12-17）：getsource 读源码文本，框架字节码化
+    （发行包删 .py 留 .pyc）后不可得——改为查 code 对象的 co_names/co_consts，
+    源码形态与字节码形态下行为完全一致。
+    """
+    target = 'apply_team_char_classes'
+    if target in code.co_names or target in code.co_consts:
+        return True
+    for const in code.co_consts:
+        if hasattr(const, 'co_code') and _code_mentions_apply(const):
+            return True
+    return False
+
+
 def _host_applies_team_code(load_chars):
     try:
-        source = inspect.getsource(load_chars)
-    except (OSError, TypeError):
+        return _code_mentions_apply(load_chars.__code__)
+    except AttributeError:
         return False
-    return 'apply_team_char_classes' in source
 
 
 def ensure_load_hook():
