@@ -45,8 +45,14 @@ MANIFEST_BAD = ("working/logs/", "working/cache/", "working/screenshots/",
                 "working/stealth.json", "working/configs/main_window.json",
                 "working/configs/devices.json", "working/configs/tasks_page.json",
                 "working/configs/log_window.json", "working/configs/Notification.json")
-# 公开说明里的内部词（warn 级：OKWW 历史发行正文含"隐蔽层"等词，先提示不拦）
-PUBLIC_WARN_WORDS = ("stealthfw", "window_sweep", "MCWW", "补装源")
+# 公开说明里的内部词（FAIL 级：v3.8.31.01~.03 把开发向 CHANGELOG 直接挂上
+# Release 页暴露内部实现，2026-12-17 事故后升级为硬拦截）
+PUBLIC_BAD_WORDS = ("stealthfw", "stealth.json", "stealth/", "宿主", "补丁",
+                    "隐蔽层", "host_patches", "pyappify", "junction",
+                    "上游基线", "修订位", "零宿主", "window_sweep", "MCWW",
+                    "补装源")
+# CHANGELOG（开发向文档）只做 warn 提示
+PUBLIC_WARN_WORDS = ("stealthfw", "隐蔽层", "宿主", "补丁")
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -196,6 +202,16 @@ def main() -> int:
                     mism.append(rel)
             check(f"内置插件与插件仓一致（{len(plugin_names)} 文件）", not mism,
                   ", ".join(mism[:6]))
+        # 发行说明（公开措辞）必须存在且无内部词——FAIL 级
+        notes_path = ROOT / "docs" / "release-notes" / f"{version}.md"
+        if notes_path.is_file():
+            nbody = notes_path.read_text(encoding="utf-8")
+            nhits = [w for w in PUBLIC_BAD_WORDS if w in nbody]
+            check("发行说明无内部词", not nhits, ", ".join(nhits[:6]))
+        else:
+            check("发行说明文件存在", False,
+                  f"缺 docs/release-notes/{version}.md（公开措辞，勿用 CHANGELOG）")
+
         # 内部词提示（warn 级，不打断发布）
         section = changelog.split("##", 2)[1] if changelog.count("##") >= 2 else ""
         hits = [w for w in PUBLIC_WARN_WORDS if w in section]

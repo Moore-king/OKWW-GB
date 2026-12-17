@@ -105,7 +105,24 @@ def repo() -> str:
 
 
 def release_body(tag: str, slug: str = "") -> str:
-    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    # 优先用公开措辞的发行说明文件（docs/release-notes/<tag>.md）——CHANGELOG
+    # 是开发向文档，直接挂 Release 页会暴露内部实现（v3.8.31.01~.03 事故，
+    # 2026-12-17 已修正三版 body）。文件缺失时 fallback 并强提示。
+    notes = ROOT / "docs" / "release-notes" / f"{tag}.md"
+    if notes.is_file():
+        text = notes.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        if lines and lines[0].startswith("# "):
+            lines = lines[1:]  # 去掉 H1（Release 页已有标题）
+        body = "\n".join(lines).strip()
+        if body:
+            text = body
+        else:
+            raise SystemExit(f"{notes} 是空文件")
+    else:
+        print(f"!! 警告: 缺 {notes}（公开措辞的发行说明），将使用 CHANGELOG 小节——"
+              f"CHANGELOG 是开发向文档，请先写好发行说明再发布")
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     lines = text.splitlines()
     start = None
     for index, line in enumerate(lines):
