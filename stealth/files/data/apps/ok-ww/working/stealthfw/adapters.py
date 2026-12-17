@@ -542,9 +542,12 @@ def patch_task_wait_jitter() -> str:
     这里补齐任务编排层）。只加不减：功能性等待不会被缩短，任务逻辑没有硬性
     上限风险；debug_mode 保持精确（调试需要确定性）；短等待不抖
     （behavior.task_wait_min_wait，默认 2s）。幅度可调
-    （behavior.task_wait_max_extra，默认 25%）。三档：>=5s 超长纯流程等待
-    加 0~35%（战斗内几乎无此类等待，不影响自动战斗）、2~5s 加 0~25%、
-    0.5~2s 加 0~8%，均 behavior.task_wait_* 可调（0=关）。
+    （behavior.task_wait_max_extra，默认 30%）。四档：>=5s 超长纯流程等待
+    加 0~35%、2~5s 加 0~30%、0.5~2s 加 0~25%、0.05~0.5s 微等待加 0~10%
+    （战斗里出现最频繁的技能间隔/转身缓冲——最后一块空白，v3.8.31.06），
+    均 behavior.task_wait_* 可调（0=关）。限时内容的整体 DPS 影响 ~3.5%
+    （Beta 重尾：多数只加 5%），实测打不满时把 task_wait_max_extra 调回
+    0.15 即可收敛。
     """
     import random as _random
     from ok.task.TaskExecutor import TaskExecutor
@@ -563,11 +566,15 @@ def patch_task_wait_jitter() -> str:
                 min_raw = setting("behavior.task_wait_min_wait")
                 min_wait = 2.0 if min_raw is None else float(min_raw)
                 extra_raw = setting("behavior.task_wait_max_extra")
-                max_extra = 0.25 if extra_raw is None else float(extra_raw)
+                max_extra = 0.30 if extra_raw is None else float(extra_raw)
                 long_raw = setting("behavior.task_wait_long_min")
                 long_min = 5.0 if long_raw is None else float(long_raw)
                 lextra_raw = setting("behavior.task_wait_long_extra")
                 long_extra = 0.35 if lextra_raw is None else float(lextra_raw)
+                micro_raw = setting("behavior.task_wait_micro_min")
+                micro_min = 0.05 if micro_raw is None else float(micro_raw)
+                mextra_raw = setting("behavior.task_wait_micro_extra")
+                micro_extra = 0.10 if mextra_raw is None else float(mextra_raw)
                 if timeout >= long_min and long_extra > 0:
                     # 超长档（v3.8.31.05）：[long_min, ∞) 的纯流程等待（领奖励
                     # -> 打本的间隔等）加 0~35%——战斗内几乎不存在 >=5s 的等待
@@ -587,10 +594,17 @@ def patch_task_wait_jitter() -> str:
                     # 等待不碰。behavior.task_wait_short_extra 可调（0=关）。
                     short_min = min_wait / 4.0
                     short_raw = setting("behavior.task_wait_short_extra")
-                    short_max = 0.08 if short_raw is None else float(short_raw)
+                    short_max = 0.25 if short_raw is None else float(short_raw)
                     if timeout >= short_min and short_max > 0:
                         factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
                         timeout = timeout + timeout * factor * short_max
+                    elif timeout >= micro_min and micro_extra > 0:
+                        # 微档（v3.8.31.06，最后一块空白）：<0.5s 的任务编排
+                        # 等待（技能间隔/转身缓冲，战斗中出现最频繁）加
+                        # 0~10%——0.1s 最多多 10ms，人手误差之内；只加不减
+                        # 无"界面没出来"风险。0.05s 以下不碰。
+                        factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
+                        timeout = timeout + timeout * factor * micro_extra
         except Exception:
             logger.debug("task wait jitter skipped", exc_info=True)
         return current(self, timeout)
