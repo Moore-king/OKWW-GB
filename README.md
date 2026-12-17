@@ -19,7 +19,7 @@
 
 | | |
 |---|---|
-| **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v3.8.30（游戏逻辑、识别模型、任务流程一行未改） |
+| **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v3.8.31（游戏逻辑、识别模型、任务流程一行未改） |
 | **附带** | 队伍工坊插件 [1.2.x](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
 | **形态** | 便携目录，解压即用；自带 Python 3.12 运行时，不需要装环境 |
 | **更新** | 软件内一键更新（v3.8.28.11 起，GitHub → CNB → AtomGit 三源自动切换）；手动整包保留为兜底 |
@@ -126,9 +126,9 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 | 安装 | 官方提供 setup 安装器和绿色 zip，均自带运行时 | 同样是解压即用的绿色包，自带运行时 |
 | 队伍工坊 | 需另装插件 | 已内置并默认加载 |
 | 进程与窗口 | 原名 | 中性名（由 seed 生成，每台机器不同） |
-| 输入方式 | 前台 / 后台常规 API | 后台私有 syscall + 随机抖动 |
+| 输入方式 | 前台 / 后台常规 API | 后台私有 syscall + 拟人化随机节奏（落点散布 / 间隙与按键时长随机 / 任务等待浮动） |
 | 更新 | 自动更新（源=官方/MirrorChyan） | 自动更新（v3.8.28.11 起，源=本仓库+CNB/AtomGit 镜像，不会被上游冲掉） |
-| 版本号 | `v3.8.30` | `v3.8.30.NN`（两位修订位） |
+| 版本号 | `v3.8.31` | `v3.8.31.NN`（两位修订位） |
 
 游戏逻辑、角色代码、识别模型与官方一致；差异只在“怎么启动、怎么呈现”。
 
@@ -218,8 +218,8 @@ OKWW-GB\
 ├─ NOTICE.md            来源、许可、修改记录
 ├─ LICENSE              AGPL-3.0
 ├─ stealth\             运行时处理的部署包（files\ 是补装用的部署源）
-├─ tools\               升级 / 打包 / 取证 / 部署源同步
-├─ docs\                开发文档（DEVLOG、GIT-LOG、PACKAGE、KNOWN-ISSUES）
+├─ tools\               升级 / 打包 / 发布 / 自检 / 部署源同步
+├─ docs\                开发文档（DEVLOG、GIT-LOG、PACKAGE、KNOWN-ISSUES、MAINTENANCE、release-notes）
 └─ ok-ww\               程序本体（含 python 运行时）
 ```
 

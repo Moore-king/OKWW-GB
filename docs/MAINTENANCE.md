@@ -13,10 +13,35 @@ python -m stealthfw prepare --force        :: 在 working 目录下，重建影�
 python tools\sync_framework.py             :: 部署源同步（CI 会检查）
 :: 影子：启动时自动清掉除当前外的本项目旧影子；手动检查用 python -m stealthfw cleanup --purge-others --dry-run
 python tools\check_runtime_deps.py         :: 新增功能依赖是否齐（缺库拒绝打包）
+python tools\stealth_selfcheck.py --skip-host  :: 隐蔽层 23 项自检（须全 PASS）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
-git push                                   :: 源码先推 master；Release 要等维护者确认
-python tools\publish_release.py --tag v3.8.28.07  :: 说明取 CHANGELOG 对应小节，自动传资产
+git push                                   :: 源码先推 master；Release 要等维护者当轮确认
+python tools\publish_release.py --tag v3.8.31.04  :: 发布正文取 docs\release-notes\<tag>.md，自动传资产
 ```
+
+> 以上构建/自检命令**必须用仓库内置运行时**跑：
+> `ok-ww\data\apps\ok-ww\python\python.exe tools\<脚本>`（系统 python 缺内置
+> 依赖会假报错）。同步上游后改了 `stealthfw/` 还必须先跑 `tools\sync_framework.py`。
+
+## 发行说明（v3.8.31.04 起）
+
+发布正文**只取 `docs\release-notes\<tag>.md`**（面向用户的干净措辞）——CHANGELOG
+是开发向文档，绝不直接挂 Release 页（v3.8.31.01~.03 曾暴露内部词）。写发布版本时
+同步写好对应发行说明；`check_release_ready.py` 会对"文件存在 + 无内部词（15 词
+黑名单）"做 FAIL 级拦截。
+
+## 发布后三源复核（硬步骤）
+
+发完必须逐源独立复核并把结果**三个都列出来**（缺一不写结论）：
+
+```
+GitHub=远端 sha==本地？/ latest=新 tag？
+CNB stable 的 okww-gb-win32-update.json 含新版本？
+AtomGit stable 的 okww-gb-win32-update.json 含新版本？
+```
+
+raw 直链被限流（403）时用 `git clone --depth 1 --branch <分支>` 兜底验证，别在
+raw 上死磕。dist 保留最近 4 版发行包（旧包配 .sha256），超期由 check_release_ready 提醒清理。
 
 ## 升级时容易漏的两件事
 
@@ -28,7 +53,7 @@ python tools\publish_release.py --tag v3.8.28.07  :: 说明取 CHANGELOG 对应�
 
 ## 发版前必须复验
 
-升级后必须用管理员跑一次 `OKWW-GB 启动.cmd -NoLaunch` 复验 12 项预检，再发 Release。
+升级后必须用管理员跑一次 `OKWW-GB 启动.cmd -NoLaunch` 复验预检，再发 Release。
 未提权时 `elevated` 一项为红属正常；其余项必须为 `[ok]`。
 
 `publish_release.py` 可重复执行（已存在的资产会跳过）；凭据直接用你 `git push` 时的那份，
