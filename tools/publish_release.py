@@ -115,14 +115,18 @@ def release_body(tag: str, slug: str = "") -> str:
         if lines and lines[0].startswith("# "):
             lines = lines[1:]  # 去掉 H1（Release 页已有标题）
         body = "\n".join(lines).strip()
-        if body:
-            text = body
-        else:
+        if not body:
             raise SystemExit(f"{notes} 是空文件")
-    else:
-        print(f"!! 警告: 缺 {notes}（公开措辞的发行说明），将使用 CHANGELOG 小节——"
-              f"CHANGELOG 是开发向文档，请先写好发行说明再发布")
-        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        if slug:
+            # Release 页面里的相对链接会 404，换成仓库里的绝对地址
+            body = re.sub(r"\]\((?!https?://)([^)]+)\)",
+                          lambda m: f"](https://github.com/{slug}/blob/{tag}/{m.group(1)})", body)
+        # 发行说明自成一体，不走 CHANGELOG 的节解析（发行说明里没有 "## tag"
+        # 标题——2026-12-17 曾因此误报"没有这一节"并整体漏发）
+        return body + "\n\n" + RELEASE_TIPS.replace("{tag}", tag)
+    print(f"!! 警告: 缺 {notes}（公开措辞的发行说明），将使用 CHANGELOG 小节——"
+          f"CHANGELOG 是开发向文档，请先写好发行说明再发布")
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     lines = text.splitlines()
     start = None
     for index, line in enumerate(lines):
