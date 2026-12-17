@@ -16,6 +16,7 @@ capture.
 from __future__ import annotations
 
 import logging
+import math as _math
 import random
 import time
 
@@ -48,7 +49,9 @@ def tick() -> None:
     if probability <= 0 or _rng.random() >= probability:
         return
     ceiling = max(float(setting("capture.max_extra_ms", 6.0) or 0.0) / 1000.0, 0.001)
-    time.sleep(_rng.uniform(0.001, ceiling))
+    # 对数正态（多数偏小偶尔偏大），比均匀分布更接近真实节拍波动
+    delay = min(max(_rng.lognormvariate(_math.log(ceiling / 3.0), 0.55), 0.001), ceiling)
+    time.sleep(delay)
     _jittered_frames += 1
 
 

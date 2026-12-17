@@ -563,7 +563,10 @@ def patch_task_wait_jitter() -> str:
                 extra_raw = setting("behavior.task_wait_max_extra")
                 max_extra = 0.25 if extra_raw is None else float(extra_raw)
                 if timeout >= min_wait and max_extra > 0:
-                    timeout = timeout + timeout * rng.uniform(0.0, max_extra)
+                    # Beta(1.2, 4) 偏左重尾：多数只加 5% 左右，偶尔顶到上限——
+                    # 比均匀分布更接近人类任务间隔的统计形态（P2 优化）
+                    factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)  # 截断到上限
+                    timeout = timeout + timeout * factor * max_extra
         except Exception:
             logger.debug("task wait jitter skipped", exc_info=True)
         return current(self, timeout)
