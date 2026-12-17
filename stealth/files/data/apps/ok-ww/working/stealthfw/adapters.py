@@ -542,7 +542,9 @@ def patch_task_wait_jitter() -> str:
     这里补齐任务编排层）。只加不减：功能性等待不会被缩短，任务逻辑没有硬性
     上限风险；debug_mode 保持精确（调试需要确定性）；短等待不抖
     （behavior.task_wait_min_wait，默认 2s）。幅度可调
-    （behavior.task_wait_max_extra，默认 25%）。
+    （behavior.task_wait_max_extra，默认 25%）。三档：>=5s 超长纯流程等待
+    加 0~35%（战斗内几乎无此类等待，不影响自动战斗）、2~5s 加 0~25%、
+    0.5~2s 加 0~8%，均 behavior.task_wait_* 可调（0=关）。
     """
     import random as _random
     from ok.task.TaskExecutor import TaskExecutor
@@ -562,7 +564,17 @@ def patch_task_wait_jitter() -> str:
                 min_wait = 2.0 if min_raw is None else float(min_raw)
                 extra_raw = setting("behavior.task_wait_max_extra")
                 max_extra = 0.25 if extra_raw is None else float(extra_raw)
-                if timeout >= min_wait and max_extra > 0:
+                long_raw = setting("behavior.task_wait_long_min")
+                long_min = 5.0 if long_raw is None else float(long_raw)
+                lextra_raw = setting("behavior.task_wait_long_extra")
+                long_extra = 0.35 if lextra_raw is None else float(lextra_raw)
+                if timeout >= long_min and long_extra > 0:
+                    # 超长档（v3.8.31.05）：[long_min, ∞) 的纯流程等待（领奖励
+                    # -> 打本的间隔等）加 0~35%——战斗内几乎不存在 >=5s 的等待
+                    # （连招间隔 0.5~2s 级），此档不影响自动战斗节奏。
+                    factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
+                    timeout = timeout + timeout * factor * long_extra
+                elif timeout >= min_wait and max_extra > 0:
                     # Beta(1.2, 4) 偏左重尾：多数只加 5% 左右，偶尔顶到上限——
                     # 比均匀分布更接近人类任务间隔的统计形态（P2 优化）
                     factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)  # 截断到上限
