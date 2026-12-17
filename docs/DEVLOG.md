@@ -1,3 +1,4 @@
+2026-12-17 v3.8.31.03 补：P4 短等待第二档（0.5~2s 加 0~8%，task_wait_short_extra 可调）
 2026-12-17 v3.8.31.03：输入特征拟人化三件套（坐标散布 ±3px/分布对数正态化/按下时长方差，全部 stealthfw 层零宿主改动）
 2026-12-16 v3.8.31.02：恢复 assets/char_heads 头像（上游 .31 整删被同步带走，插件灰头像回归）+ upgrade_from_zip PROTECTED_SUBPATHS 保护机制
 2026-12-16 v3.8.31.01：任务等待随机化（stealthfw 层包装 TaskExecutor.sleep，只加不减 0~25%，零宿主改动）+ stealth_selfcheck 新增 E 组层状态检查（23 项）；修复 CI 部署源落后

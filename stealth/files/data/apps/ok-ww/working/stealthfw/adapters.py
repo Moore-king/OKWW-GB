@@ -567,6 +567,18 @@ def patch_task_wait_jitter() -> str:
                     # 比均匀分布更接近人类任务间隔的统计形态（P2 优化）
                     factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)  # 截断到上限
                     timeout = timeout + timeout * factor * max_extra
+                else:
+                    # 短等待第二档（P4，v3.8.31.03）：[min_wait/4, min_wait) 的
+                    # 等待加 0~8% 极小抖动——0.5s 最多多 40ms，在人类操作误差
+                    # 之内（随机化只加不减，不会出现"界面没出来就往下识别"），
+                    # 但足以打散 0.5s/1.0s 固定值的统计聚集。0.5s 以下的微
+                    # 等待不碰。behavior.task_wait_short_extra 可调（0=关）。
+                    short_min = min_wait / 4.0
+                    short_raw = setting("behavior.task_wait_short_extra")
+                    short_max = 0.08 if short_raw is None else float(short_raw)
+                    if timeout >= short_min and short_max > 0:
+                        factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
+                        timeout = timeout + timeout * factor * short_max
         except Exception:
             logger.debug("task wait jitter skipped", exc_info=True)
         return current(self, timeout)

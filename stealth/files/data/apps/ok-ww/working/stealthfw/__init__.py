@@ -113,6 +113,7 @@ DEFAULTS: dict = {
     "behavior": {
         "task_wait_min_wait": 2.0,
         "task_wait_max_extra": 0.25,
+        "task_wait_short_extra": 0.08,
         "click_up_extra_ms": [0, 20],
     },
     "shadow": {
