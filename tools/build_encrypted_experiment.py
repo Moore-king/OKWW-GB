@@ -34,12 +34,12 @@ def _key() -> bytes:
 
 
 STUB_TEMPLATE = '''"""ok 包加载 stub：真实实现加密在 ok.enc 容器（方案 B 实验形态）。"""
-import struct
+import importlib.util  # 必须在顶层导入——find_spec 里 import 会自我递归（已踩坑）
+import hashlib
 import json
-import json
+import marshal
 import struct
 import sys
-import marshal
 from pathlib import Path
 
 _container = Path(__file__).resolve().parent / "ok.enc"
@@ -48,7 +48,6 @@ _passphrase = {passphrase!r}
 
 def _decrypt_blob(data: bytes) -> bytes:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    import hashlib
     key = hashlib.sha256(_passphrase).digest()
     nonce, body = data[:12], data[12:]
     return AESGCM(key).decrypt(nonce, body, None)
@@ -60,7 +59,6 @@ class _EncFinder:
         self._payload = payload
 
     def find_spec(self, fullname, path=None, target=None):
-        import importlib.util
         entry = self._entries.get(fullname)
         if entry is None or fullname in sys.modules:
             return None
@@ -71,12 +69,6 @@ class _EncLoader:
     def __init__(self, finder, entry):
         self._finder = finder
         self._entry = entry
-
-    def is_package(self, fullname):
-        # spec_from_loader 依赖此方法设置 submodule_search_locations/parent——
-        # 缺它时包的 __package__ 会算成父包, 相对导入(from . import x)解析错位
-        entry = self._finder._entries.get(fullname)
-        return bool(entry and entry.get("is_pkg"))
 
     def is_package(self, fullname):
         # spec_from_loader 依赖此方法设置 submodule_search_locations/parent——
@@ -102,6 +94,11 @@ def _boot():
     assert raw[:8] == b"OKENC1\\n\\0", "ok.enc 容器头不对"
     (header_len,) = struct.unpack("<I", raw[8:12])
     header = json.loads(_decrypt_blob(raw[12:12 + header_len]))
+    # marshal 数据跨 Python 版本不兼容：容器必须由与运行时同版本的 Python 构建
+    want = "%d.%d" % sys.version_info[:2]
+    if header.get("python") != want:
+        raise SystemExit("ok.enc 由 Python %s 构建，当前运行时是 %s——marshal 不兼容，"
+                         "请用发行包内置 python 重新构建" % (header.get("python"), want))
     payload = _decrypt_blob(raw[12 + header_len:])
     sys.meta_path.insert(0, _EncFinder(header["entries"], payload))
     # 原始 ok/__init__ 的 code 在容器里, exec 到本 stub 的命名空间
@@ -136,28 +133,47 @@ def main() -> int:
     key = _key()
 
     print("2. 编译全部模块为 code objects")
-    entries = {}   # name -> {off,len,src}
-    blobs = []
-    offset = 0
+    # 先收集 (name, rel, is_pkg, code)，再统一分配偏移——命名空间包合成条目要插进来
+    compiled = []  # (name, rel, is_pkg, code)
+    rel_set = set()
     for py in sorted(ok_dir.rglob("*.py")):
         rel = py.relative_to(ok_dir).as_posix()
         name = "ok" if rel == "__init__.py" else "ok." + rel[:-3].replace("/", ".")
         if name.endswith(".__init__"):
             name = name[:-9]
         code = compile(py.read_text(encoding="utf-8"), f"<ok.enc:{rel}>", "exec")
+        compiled.append((name, rel, rel.endswith("__init__.py"), code))
+        rel_set.add(rel)
+    # 有 .py 但没有 __init__.py 的目录：源码形态靠 PEP 420 命名空间包导入成功，
+    # 容器形态目录没了就断（如 agent_resources/examples/mcp_observe，
+    # 2026-12-17 验证暴露的容器回归）。注入空 code 的合成包条目，补齐同等可导入性。
+    synthetic = 0
+    seen_dirs = {rel.rsplit("/", 1)[0] for rel in rel_set if "/" in rel}
+    for d in sorted(seen_dirs):
+        if f"{d}/__init__.py" not in rel_set:
+            name = "ok." + d.replace("/", ".")
+            code = compile("", f"<ok.enc:{d}/__init__.py(合成命名空间包)>", "exec")
+            compiled.append((name, f"{d}/__init__.py", True, code))
+            synthetic += 1
+            print(f"   合成命名空间包: {name}")
+    entries = {}   # name -> {off,len,src}
+    blobs = []
+    offset = 0
+    for name, rel, is_pkg, code in compiled:
         blob = marshal.dumps(code)
-        is_pkg = rel.endswith("__init__.py")
         entries[name] = {"off": offset, "len": len(blob), "src": rel, "is_pkg": is_pkg}
         blobs.append(blob)
         offset += len(blob)
-    print(f"   {len(entries)} 个模块, 明文合计 {offset/1024/1024:.1f} MB")
+    print(f"   {len(entries)} 个模块（含 {synthetic} 个合成命名空间包）, 明文合计 {offset/1024/1024:.1f} MB")
 
     print("3. AES-GCM 加密打容器")
     payload = b"".join(blobs)
     import os as _os
     nonce = _os.urandom(12)
     enc_payload = nonce + AESGCM(key).encrypt(nonce, payload, None)
-    header = json.dumps({"entries": entries}, ensure_ascii=False).encode("utf-8")
+    header = json.dumps({"entries": entries,
+                         "python": "%d.%d" % sys.version_info[:2],  # marshal 跨版本不兼容的守卫
+                         }, ensure_ascii=False).encode("utf-8")
     nonce2 = _os.urandom(12)
     enc_header = nonce2 + AESGCM(key).encrypt(nonce2, header, None)
     container = MAGIC + struct.pack("<I", len(enc_header)) + enc_header + enc_payload
