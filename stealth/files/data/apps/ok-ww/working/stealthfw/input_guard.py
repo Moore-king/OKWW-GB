@@ -207,8 +207,11 @@ def post_message(hwnd: int, message: int, wparam: int = 0, lparam: int = 0) -> b
             logger.debug("syscall PostMessage failed, falling back", exc_info=True)
     _jitter_for(message)
     _click_up_extra_wait(hwnd, message)
-    import win32gui
-    win32gui.PostMessage(hwnd, message, wparam, lparam)
+    # 注意不能用 win32gui.PostMessage——patch_post_message 已把它全局替换成
+    # 调 input_guard.post_message 的 wrapper，fallback 再调它会无限递归
+    # （export 模式死循环，2026-12-17 verify 暴露）。ctypes 直调绕开 patch。
+    import ctypes
+    ctypes.windll.user32.PostMessageW(int(hwnd), int(message), int(wparam), int(lparam))
     return True
 
 
