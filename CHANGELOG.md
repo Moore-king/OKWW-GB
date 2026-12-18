@@ -37,7 +37,21 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   - 开始/暂停/跳过当前/停止控制；结束后自动恢复各任务原有启用状态；
   - 队列项只存编排参数，游戏参数仍在各任务自己的配置页改；
   - 全部在应用层实现（config.py custom_tabs + src/task_queue/），零 ok/ 框架
-    文件改动，上游同步零冲突。
+    文件改动，上游同步零冲突；
+  - 队列页不再空白：没有保存过方案时默认按任务页顺序预填充全部 onetime 任务。
+
+- **增强日常任务**（移植自 ok-ww-enhanced，参考 OKWW-DualPC 任务形态）：
+  - 新增 5 个任务：⭐ Daily Task（增强每日编排）、⭐ Tacet Suppression（无音区
+    按次数刷到清体力）、⭐ Forgery Challenge（凝素领域按次数清体力）、
+    ⭐ Simulation Challenge（模拟领域按次数清体力）、⭐ 4C Echo and Advanced
+    Skill Material（4C 声骸与高级技能材料，按周本剩余次数自动定刷取量）；
+  - 增强点：每个阶段独立重试（默认 5 次）、失败自动截图留档、重试耗尽发中文
+    通知（方便无人值守排查）；体力本支持配置次数（设大数即清空体力）、双倍
+    体力优先消耗；
+  - 增强每日可附加任务：周度幻梦游园 / 全梦魇巢穴 / 弃置声骸融合 / 传送刷4C /
+    高级技能材料，多选项自由组合；
+  - 全部为新增任务文件（src/task/*Task2.py、EnhancedUtils.py、DailyTask2.py），
+    原版任务一个字没动，两套并存可任选。
 
 - Moonlight 模式注意事项：切换模式需重启软件生效；串流模式下请勿开启
   "Launch with DX11"（会污染 moonlight 命令行）；串流窗口须保持前台。

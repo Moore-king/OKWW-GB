@@ -149,6 +149,10 @@ class TaskQueueTab(CustomTab):
         data = load_plan()
         valid = self.valid_tasks
         self.items = sanitize_queue(data['queue'], valid)
+        if not self.items:
+            # 没有保存过方案时默认预填充全部 onetime 任务(顺序=任务页默认顺序),
+            # 页面不出现空队列; 用户改过并保存后以保存的方案为准
+            self.items = [QueueItem(task, 1) for task in valid]
         self.plans = {name: sanitize_queue(items, valid) for name, items in data['plans'].items()}
         self.plan_combo.clear()
         self.plan_combo.addItem('(当前队列)')
