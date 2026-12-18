@@ -26,8 +26,11 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
     `ok.util.window.find_hwnd` 定义处包装并同步重绑两个调用方；
   - 点选瞬间同时把交互从 PostMessage 切到 Pynput（上一版只改显示值，实际发送
     类没变），切回游戏窗口时自动恢复原交互；
-  - 刷新稳定：moonlight 设备身份归一（`pc_ml_<hwnd>`），游戏窗口在下拉里常驻，
-    可来回切换；卸载时三处补丁与 `find_hwnd` 对称恢复。
+  - 刷新稳定：moonlight 设备身份归并为固定 `pc_moonlight`，游戏窗口在下拉里常驻，
+    可来回切换；卸载时三处补丁与 `find_hwnd` 对称恢复；
+  - Moonlight 项始终在下拉里：没开串流时显示"Moonlight（未运行）"（与游戏未启动
+    一样是断开项），先点 Moonlight 再开串流会自动接上，不用再点第二次；游戏没开时
+    也保留断开的游戏项，随时能切回。
 - **串流输入加固改为随选中状态生效**（借鉴 OKWW-DualPC 双机实测经验，
   stealthfw/moonlight_stream.py）：
   - 选中 moonlight 时点击/按键按下时长放宽到 ≥40ms（10ms 的窗口消息时序在串流

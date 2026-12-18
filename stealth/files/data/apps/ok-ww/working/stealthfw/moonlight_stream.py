@@ -34,6 +34,9 @@ _MARK = "_sfw_moonlight_wrapped"
 # "DESKTOP-xxx - Moonlight" 这种标题——维护者明确：别人机器上的标题不一定带 host 名。
 MOONLIGHT_EXE_NAMES = ('moonlight-qt.exe', 'moonlight.exe')
 
+# 下拉里固定的 moonlight 项——和上游"游戏窗口"一样始终可见, 不依赖 Moonlight 是否已启动
+MOONLIGHT_DEVICE_ID = 'pc_moonlight'
+
 _held_lock = threading.Lock()
 _held_keys: list = []    # (keyboard.Controller, parsed_key)
 _held_mouse: list = []   # (mouse.Controller, button)
@@ -56,8 +59,7 @@ def _streaming_active() -> bool:
         from ok import og
         device_manager = getattr(og, 'device_manager', None)
         device = device_manager.get_preferred_device() if device_manager else None
-        if device and (str(device.get('imei') or '').startswith('pc_ml_')
-                       or _window_is_moonlight(device.get('real_hwnd') or 0)):
+        if _is_moonlight_device(device):
             return True
     except Exception:  # noqa: BLE001
         pass
@@ -210,6 +212,14 @@ def _window_exe_name(hwnd):
 
 def _is_moonlight_exe(name):
     return str(name or '').casefold() in MOONLIGHT_EXE_NAMES
+
+
+def _is_moonlight_device(device):
+    if not device or device.get('device') != 'windows':
+        return False
+    imei = str(device.get('imei') or '')
+    return (imei == MOONLIGHT_DEVICE_ID or imei.startswith('pc_ml_')
+            or _window_is_moonlight(device.get('real_hwnd') or 0))
 
 
 def _enumerate_moonlight_windows():
@@ -369,28 +379,39 @@ def patch_live_window_switch():
     def replace_and_merge(self, pc_devices):
         original_replace(self, pc_devices)
         try:
-            # 选中权威分支会让 update_pc_device 用 moonlight hwnd 生成 pc_<hwnd>,
-            # 与下拉点选生成的 pc_ml_<hwnd> 不是同一个 imei——刷新一次首选就跳变。
-            # 统一归一到 pc_ml_<hwnd>, 身份和交互钳制都稳定。
+            # 维护者截图: Moonlight 没开时下拉里"啥都没有"。和上游"游戏窗口"一样,
+            # moonlight 项必须始终在下拉里——先找运行中窗口(最大那个), 没开就放一个
+            # 未连接的固定项, 点选后窗口出现会自动接上。
+            from ok.util import win32_window
+            best = None
+            for hwnd, wtitle in _enumerate_moonlight_windows():
+                try:
+                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
+                except Exception:  # noqa: BLE001
+                    continue
+                if width <= 10 or height <= 10:
+                    continue
+                area = width * height
+                if best is None or area > best[0]:
+                    best = (area, hwnd, wtitle, x, y, width, height)
+
+            # 旧身份 pc_<hwnd>/pc_ml_<hwnd> 归一到固定 pc_moonlight, 首选不跳变
             for key, device in list(self.device_dict.items()):
-                if not key.startswith('pc_') or key.startswith('pc_ml_'):
+                if key == MOONLIGHT_DEVICE_ID or not key.startswith('pc_'):
                     continue
-                hwnd_value = device.get('real_hwnd') or 0
-                if not hwnd_value or not _window_is_moonlight(hwnd_value):
+                if not (key.startswith('pc_ml_')
+                        or _window_is_moonlight(device.get('real_hwnd') or 0)):
                     continue
-                stable_key = f'pc_ml_{hwnd_value}'
-                device['imei'] = stable_key
                 if self.config.get('preferred') == key:
-                    self.config['preferred'] = stable_key
-                self.device_dict[stable_key] = device
+                    self.config['preferred'] = MOONLIGHT_DEVICE_ID
                 del self.device_dict[key]
-                logger.info('moonlight device identity normalized: %s -> %s', key, stable_key)
 
             # 选中 moonlight 后, update_pc_device 走"选中即权威"只生成 moonlight 设备,
             # 游戏窗口会从下拉里消失——用户再也切不回去。用【原始】find_hwnd
             # (selected_hwnd=0, 不递归)按游戏 exe 把游戏窗口补回清单, 两项常驻。
             selected = self.config.get('selected_hwnd') or 0
-            if selected and _window_is_moonlight(selected):
+            if _is_moonlight_device(self.get_preferred_device()) or (
+                    selected and _window_is_moonlight(selected)):
                 import ok.util.window as window_util
                 original_find = getattr(window_util.find_hwnd, '_sfw_original', None) or window_util.find_hwnd
                 win_cfg = self.windows_capture_config or {}
@@ -414,35 +435,53 @@ def patch_live_window_switch():
                             'resolution': f'{width}x{height}' if width and height else '',
                         }
                         logger.info('game window kept in dropdown while moonlight selected: %s', key)
+                    elif not game_hwnd:
+                        # 游戏没开时也要留一个断开的游戏项(和上游未启动时一样), 否则
+                        # 用户点了 moonlight 后连切回游戏的入口都没有。
+                        self.device_dict['pc'] = {
+                            'address': '', 'imei': 'pc', 'device': 'windows',
+                            'model': '', 'nick': exe_names[0] if exe_names else 'PC',
+                            'width': 0, 'height': 0, 'capture': 'windows',
+                            'connected': False, 'real_hwnd': 0,
+                            'full_path': self.config.get('pc_full_path') or '',
+                            'exe': exe_names, 'resolution': '',
+                        }
                 except Exception:  # noqa: BLE001
                     logger.debug('keep game window failed', exc_info=True)
 
-            existing = {d.get('real_hwnd') for d in self.device_dict.values()
-                        if isinstance(d, dict) and d.get('device') == 'windows'}
-            merged = 0
-            for hwnd, wtitle in _enumerate_moonlight_windows():
-                if hwnd in existing:
-                    continue
-                from ok.util import win32_window
-                try:
-                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
-                except Exception:  # noqa: BLE001
-                    continue
-                if width <= 10 or height <= 10:
-                    continue
-                # 下拉里必须一眼能认出是 moonlight——标题不含 Moonlight 的机器也如此
+            exe_names = ['moonlight-qt.exe', 'Moonlight.exe']
+            if best is not None:
+                _area, hwnd, wtitle, x, y, width, height = best
                 label = wtitle if 'moonlight' in wtitle.lower() else f'Moonlight · {wtitle}'
-                self.device_dict[f'pc_ml_{hwnd}'] = {
-                    'address': '', 'imei': f'pc_ml_{hwnd}', 'device': 'windows',
+                entry = {
+                    'address': '', 'imei': MOONLIGHT_DEVICE_ID, 'device': 'windows',
                     'model': '', 'nick': label, 'width': width, 'height': height,
-                    'hwnd': wtitle, 'capture': 'windows', 'connected': True,
-                    'full_path': '', 'real_hwnd': hwnd,
-                    'exe': ['Moonlight.exe', 'moonlight-qt.exe'],
+                    'hwnd': label, 'capture': 'windows', 'connected': True,
+                    'full_path': '', 'real_hwnd': hwnd, 'exe': exe_names,
                     'resolution': f'{width}x{height}',
                 }
-                merged += 1
-            if merged:
-                logger.info('moonlight windows merged into device list: %d', merged)
+                # "先点 moonlight、后开串流"也成立: 窗口一出现自动接上, 不用再点一次
+                if (self.config.get('preferred') == MOONLIGHT_DEVICE_ID
+                        and not (self.config.get('selected_hwnd') or 0)):
+                    self.select_hwnd(exe_names, hwnd)
+                    self.start()
+                    logger.info('moonlight window appeared, auto attached hwnd=%s', hwnd)
+            else:
+                try:
+                    from config import _find_moonlight_exe
+                    moonlight_path = _find_moonlight_exe() or ''
+                except Exception:  # noqa: BLE001
+                    moonlight_path = ''
+                entry = {
+                    'address': '', 'imei': MOONLIGHT_DEVICE_ID, 'device': 'windows',
+                    'model': '', 'nick': 'Moonlight（未运行）', 'width': 0, 'height': 0,
+                    'hwnd': 'Moonlight', 'capture': 'windows', 'connected': False,
+                    'full_path': moonlight_path, 'real_hwnd': 0, 'exe': exe_names,
+                    'resolution': '',
+                }
+            self.device_dict[MOONLIGHT_DEVICE_ID] = entry
+            logger.info('moonlight dropdown entry ready: %s connected=%s hwnd=%s',
+                        entry['nick'], entry['connected'], entry['real_hwnd'])
         except Exception:  # noqa: BLE001
             logger.debug('moonlight device merge skipped', exc_info=True)
 
@@ -454,11 +493,8 @@ def patch_live_window_switch():
 
     def gpi_with_clamp(self):
         try:
-            device = self.get_preferred_device()
-            if device and device.get('device') == 'windows':
-                imei = str(device.get('imei') or '')
-                if imei.startswith('pc_ml_') or _window_is_moonlight(device.get('real_hwnd') or 0):
-                    return 'Pynput'
+            if _is_moonlight_device(self.get_preferred_device()):
+                return 'Pynput'
         except Exception:  # noqa: BLE001
             logger.debug('interaction clamp check failed', exc_info=True)
         return original_gpi(self)
@@ -475,10 +511,13 @@ def patch_live_window_switch():
     def spd_with_clamp(self, imei=None, index=-1):
         result = original_spd(self, imei, index)
         try:
-            device = self.get_preferred_device()
-            is_moonlight = bool(device and (
-                str(device.get('imei') or '').startswith('pc_ml_')
-                or _window_is_moonlight(device.get('real_hwnd') or 0)))
+            is_moonlight = _is_moonlight_device(self.get_preferred_device())
+            if is_moonlight and not (self.get_preferred_device() or {}).get('real_hwnd'):
+                # 点了"未运行"的 moonlight 项: 清掉上一次选中的游戏 hwnd, 否则
+                # 它会被当成权威继续截游戏; 也让"后开串流自动接上"的条件成立。
+                if self.config.get('selected_hwnd'):
+                    self.config['selected_hwnd'] = 0
+                    self.config.save_file()
             if is_moonlight and self._active_interaction() != 'Pynput':
                 self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
                 self.set_interaction('Pynput')
