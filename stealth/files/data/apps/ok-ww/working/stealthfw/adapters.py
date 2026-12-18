@@ -36,7 +36,8 @@ import sys
 import threading
 
 from stealthfw import enabled, naming, setting
-from stealthfw.moonlight_stream import patch_moonlight_stream
+from stealthfw.moonlight_stream import (patch_moonlight_stream, patch_dm_find_hwnd,
+                                        patch_live_window_switch)
 
 logger = logging.getLogger("stealthfw.adapters")
 
@@ -63,6 +64,8 @@ def apply() -> str:
         ("task_wait_jitter", patch_task_wait_jitter),
         ("dc_cleanup", patch_dc_cleanup),
         ("window_sweep", install_window_sweep),
+        ("dm_find_hwnd", patch_dm_find_hwnd),
+        ("window_switch", patch_live_window_switch),
         ("moonlight_stream", patch_moonlight_stream),
     ):
         try:
@@ -1102,16 +1105,21 @@ def uninstall() -> None:
     original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
     if original is not None:
         MainWindow._startup_update_check = original
-    from stealthfw.moonlight_stream import release_all, unpatch_start_gate, unpatch_find_hwnd_fallback
+    from stealthfw.moonlight_stream import (release_all, unpatch_start_gate,
+                                            unpatch_dm_find_hwnd, unpatch_live_window_switch)
     release_all("uninstall")
     try:
         unpatch_start_gate()
     except Exception:  # noqa: BLE001
         logger.debug("moonlight gate uninstall skipped", exc_info=True)
     try:
-        unpatch_find_hwnd_fallback()
+        unpatch_dm_find_hwnd()
     except Exception:  # noqa: BLE001
-        logger.debug("moonlight find_hwnd uninstall skipped", exc_info=True)
+        logger.debug("dm find_hwnd uninstall skipped", exc_info=True)
+    try:
+        unpatch_live_window_switch()
+    except Exception:  # noqa: BLE001
+        logger.debug("live window switch uninstall skipped", exc_info=True)
     try:
         from ok.device.interaction_methods.pynput import PynputInteraction
         for attr in ("click", "send_key", "send_key_down", "send_key_up",

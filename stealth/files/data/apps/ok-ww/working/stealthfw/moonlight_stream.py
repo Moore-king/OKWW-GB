@@ -189,68 +189,177 @@ def _enumerate_moonlight_windows():
     return found
 
 
-def patch_find_hwnd_fallback() -> str:
-    """串流模式: 窗口匹配的标题兜底。
+def _window_is_moonlight(hwnd):
+    """窗口是否 moonlight 客户端: 标题含 Moonlight(免 psutil)或进程名含 moonlight。"""
+    if not hwnd:
+        return False
+    try:
+        import win32gui
+        title = (win32gui.GetWindowText(hwnd) or '').lower()
+        if 'moonlight' in title:
+            return True
+        import win32process
+        import psutil
+        _tid, pid = win32process.GetWindowThreadProcessId(hwnd)
+        if pid > 0:
+            try:
+                if 'moonlight' in psutil.Process(pid).name().lower():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception:  # noqa: BLE001
+        pass
+    return False
 
-    框架 find_hwnd → find_all_visible_windows 靠 psutil 查"窗口属于哪个进程"，
-    AccessDenied 时该窗口被枚举直接丢弃（win32_window.py:479-480）→ 串流窗口
-    匹配不到 → real_hwnd 恒 0 → 闸门拒绝/无法附加(2026-12-18 维护者实测撞上)。
-    兜底: 自行 EnumWindows 按窗口标题匹配——Moonlight 串流窗口标题必含
-    "Moonlight"(如 "DESKTOP-JJAKI28 - Moonlight"), 与进程权限无关。
-    只在串流模式生效; DeviceManager 模块内绑定的是 import 时的函数引用, 因此
-    补丁必须打在 ok.device.DeviceManager 命名空间上。
-    """
+
+def patch_dm_find_hwnd():
+    """DeviceManager.find_hwnd 统一包装(任何模式安装):
+    ①选中即权威: selected_hwnd 是 moonlight 窗口时直接返回——框架 select_hwnd
+      的本意是"用户点谁截谁", 但原实现只在通过 exe 白名单的候选里找 selected,
+      普通模式(白名单=游戏 exe)下点 moonlight 窗口被直接排除, 切换失灵。
+      游戏窗口的选择不走此快捷通道(游戏登录依赖 overlay 子窗口检测), 零变化。
+    ②标题兜底: 串流模式下原匹配落空时按标题找(枚举层 psutil 丢弃窗口时)。"""
     import ok.device.DeviceManager as dm
     original = dm.find_hwnd
-    if getattr(original, "_sfw_moonlight_title_fallback", False):
-        return "already"
+    if getattr(original, '_sfw_dm_wrapper', False):
+        return 'already'
 
-    def find_hwnd_with_fallback(title, exe_names, frame_width, frame_height,
-                                player_id=-1, class_name=None, selected_hwnd=0,
-                                top_hwnd_class=None, last_hwnd=0):
+    def find_hwnd_wrapper(title, exe_names, frame_width, frame_height, player_id=-1,
+                          class_name=None, selected_hwnd=0, top_hwnd_class=None, last_hwnd=0):
+        if selected_hwnd and _window_is_moonlight(selected_hwnd):
+            try:
+                import win32gui
+                if win32gui.IsWindow(selected_hwnd) and win32gui.IsWindowVisible(selected_hwnd):
+                    from ok.util import win32_window
+                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(selected_hwnd)
+                    if width > 10 and height > 10:
+                        title_text = win32gui.GetWindowText(selected_hwnd)
+                        full_path = ''
+                        try:
+                            import psutil
+                            import win32process
+                            _tid, pid = win32process.GetWindowThreadProcessId(selected_hwnd)
+                            full_path = psutil.Process(pid).exe()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        logger.info('selected_hwnd authoritative: hwnd=%s title=%r %dx%d',
+                                    selected_hwnd, title_text, width, height)
+                        return (title_text, selected_hwnd, full_path, x, y, width, height, [])
+            except Exception:  # noqa: BLE001
+                logger.debug('authoritative selected failed', exc_info=True)
         result = original(title, exe_names, frame_width, frame_height, player_id,
                           class_name, selected_hwnd, top_hwnd_class, last_hwnd)
-        if result[1] or not moonlight_mode():
-            return result
-        if not exe_names or not any('moonlight' in str(e).lower() for e in exe_names):
-            return result
-        # 兜底: 按窗口标题匹配 Moonlight 串流窗口, 取面积最大的可见窗口
+        if not result[1] and moonlight_mode() and exe_names and \
+                any('moonlight' in str(e).lower() for e in exe_names):
+            try:
+                from ok.util import win32_window
+                best = None
+                for hwnd, wtitle in _enumerate_moonlight_windows():
+                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
+                    if width <= 10 or height <= 10:
+                        continue
+                    area = width * height
+                    if best is None or area > best[0]:
+                        best = (area, hwnd, wtitle, x, y, width, height)
+                if best is not None:
+                    _area, hwnd, wtitle, x, y, width, height = best
+                    logger.info('moonlight title fallback matched hwnd=%s title=%r %dx%d',
+                                hwnd, wtitle, width, height)
+                    return (wtitle, hwnd, '', x, y, width, height, [])
+                logger.warning('moonlight title fallback: no visible window titled *Moonlight*')
+            except Exception:  # noqa: BLE001
+                logger.debug('moonlight title fallback failed', exc_info=True)
+        return result
+
+    find_hwnd_wrapper._sfw_dm_wrapper = True
+    find_hwnd_wrapper._sfw_original = original
+    dm.find_hwnd = find_hwnd_wrapper
+    logger.info('dm.find_hwnd unified wrapper installed (selected-authoritative + moonlight fallback)')
+    return 'installed'
+
+
+def unpatch_dm_find_hwnd():
+    import ok.device.DeviceManager as dm
+    current = getattr(dm, 'find_hwnd', None)
+    restore = getattr(current, '_sfw_original', None)
+    if restore is not None and getattr(current, '_sfw_dm_wrapper', False):
+        dm.find_hwnd = restore
+
+
+def patch_live_window_switch():
+    """游戏窗口下拉零重启切换 moonlight(任何模式安装):
+    ①设备清单合并: 框架 _replace_pc_devices 只放行 exe 白名单内的窗口, 普通模式
+      下拉里根本看不到 moonlight(维护者截图实录)——把 moonlight 窗口合并进清单;
+    ②交互钳制: 选中 moonlight 窗口时交互强制 Pynput(PostMessage 类打不到主机)。"""
+    import ok.device.DeviceManager as dm
+
+    original_replace = dm.DeviceManager._replace_pc_devices
+    if getattr(original_replace, '_sfw_ml_merge', False):
+        return 'already'
+
+    def replace_and_merge(self, pc_devices):
+        original_replace(self, pc_devices)
         try:
-            from ok.util import win32_window
-            best = None
+            existing = {d.get('real_hwnd') for d in self.device_dict.values()
+                        if isinstance(d, dict) and d.get('device') == 'windows'}
+            merged = 0
             for hwnd, wtitle in _enumerate_moonlight_windows():
-                if selected_hwnd and hwnd == selected_hwnd:
-                    pass  # 用户手动选定同样参与面积比较
-                x, y, _, _, width, height, _m = win32_window.get_window_bounds(hwnd)
+                if hwnd in existing:
+                    continue
+                from ok.util import win32_window
+                try:
+                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
+                except Exception:  # noqa: BLE001
+                    continue
                 if width <= 10 or height <= 10:
                     continue
-                area = width * height
-                if best is None or area > best[0]:
-                    best = (area, hwnd, wtitle, x, y, width, height)
-            if best is None:
-                logger.warning("moonlight title fallback: no visible window titled *Moonlight*")
-                return result
-            _area, hwnd, wtitle, x, y, width, height = best
-            logger.info("moonlight title fallback matched hwnd=%s title=%r %dx%d",
-                        hwnd, wtitle, width, height)
-            return (wtitle, hwnd, "", x, y, width, height, [])
+                self.device_dict[f'pc_ml_{hwnd}'] = {
+                    'address': '', 'imei': f'pc_ml_{hwnd}', 'device': 'windows',
+                    'model': '', 'nick': wtitle, 'width': width, 'height': height,
+                    'hwnd': wtitle, 'capture': 'windows', 'connected': True,
+                    'full_path': '', 'real_hwnd': hwnd,
+                    'exe': ['Moonlight.exe', 'moonlight-qt.exe'],
+                    'resolution': f'{width}x{height}',
+                }
+                merged += 1
+            if merged:
+                logger.info('moonlight windows merged into device list: %d', merged)
         except Exception:  # noqa: BLE001
-            logger.debug("moonlight title fallback failed", exc_info=True)
-            return result
+            logger.debug('moonlight device merge skipped', exc_info=True)
 
-    find_hwnd_with_fallback._sfw_moonlight_title_fallback = True
-    find_hwnd_with_fallback._sfw_original = original
-    dm.find_hwnd = find_hwnd_with_fallback
-    logger.info("moonlight find_hwnd title fallback installed")
-    return "title-fallback-installed"
+    replace_and_merge._sfw_ml_merge = True
+    replace_and_merge._sfw_original = original_replace
+    dm.DeviceManager._replace_pc_devices = replace_and_merge
+
+    original_gpi = dm.DeviceManager.get_preferred_interaction
+
+    def gpi_with_clamp(self):
+        try:
+            device = self.get_preferred_device()
+            if device and device.get('device') == 'windows':
+                imei = str(device.get('imei') or '')
+                if imei.startswith('pc_ml_') or _window_is_moonlight(device.get('real_hwnd') or 0):
+                    return 'Pynput'
+        except Exception:  # noqa: BLE001
+            logger.debug('interaction clamp check failed', exc_info=True)
+        return original_gpi(self)
+
+    gpi_with_clamp._sfw_ml_clamp = True
+    gpi_with_clamp._sfw_original = original_gpi
+    dm.DeviceManager.get_preferred_interaction = gpi_with_clamp
+    logger.info('live window switch installed (device merge + interaction clamp)')
+    return 'installed'
 
 
-def unpatch_find_hwnd_fallback() -> None:
+def unpatch_live_window_switch():
     import ok.device.DeviceManager as dm
-    current = getattr(dm, "find_hwnd", None)
-    restore = getattr(current, "_sfw_original", None)
-    if restore is not None:
-        dm.find_hwnd = restore
+    for name in ('_replace_pc_devices', 'get_preferred_interaction'):
+        current = getattr(dm.DeviceManager, name, None)
+        if current is not None and (getattr(current, '_sfw_ml_merge', False)
+                                    or getattr(current, '_sfw_ml_clamp', False)):
+            restore = getattr(current, '_sfw_original', None)
+            if restore is not None:
+                setattr(dm.DeviceManager, name, restore)
 
 
 def patch_moonlight_stream() -> str:
@@ -332,7 +441,6 @@ def patch_moonlight_stream() -> str:
         threading.Thread(target=_start_watcher_lazy, name="sfw-moonlight-watch-starter",
                          daemon=True).start()
     patch_start_gate()
-    patch_find_hwnd_fallback()
     return f"timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
 
 
