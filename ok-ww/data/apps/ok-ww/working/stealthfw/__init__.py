@@ -83,6 +83,13 @@ DEFAULTS: dict = {
     },
     "capture": {
         "prefer": ["WGC", "WGC_HDR", "BitBlt_RenderFull"],
+        # Win10(build 19041~20347) 强开 WGC: 原版把可用性绑在 20348(无边框门槛),
+        # 但 WGC API 本身 19041 起就有。关掉无边框请求即可在 Win10 用 WGC 截
+        # 硬件加速窗口。设 false 可恢复原版行为。
+        "force_wgc_win10": True,
+        # true=选中 moonlight 时回退 BitBlt_RenderFull(绕开 WGC); false=跟随
+        # capture.prefer(WGC 优先)。强开 Win10 WGC 后应为 false 才生效。
+        "moonlight_force_bitblt": False,
         "jitter": True,
         "sweep_every": 0.125,
         "max_extra_ms": 6.0,

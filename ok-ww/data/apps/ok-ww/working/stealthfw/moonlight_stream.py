@@ -570,13 +570,19 @@ def patch_live_window_switch():
                     self.config['selected_hwnd'] = 0
                     self.config.save_file()
             if is_moonlight:
-                # 原版 WGC_NO_BORDER_MIN_BUILD=20348, Win10 直接不可用; WGC_HDR 更不合适;
-                # BitBlt_RenderFull 是屏幕像素复制(串流窗保持前台即可), 对串流最稳。
-                if self._active_capture() != 'BitBlt_RenderFull':
+                # 强开 WGC 后跟随 capture.prefer(WGC 优先, 硬件加速串流窗才截得到);
+                # 仅在 capture.moonlight_force_bitblt=true 时回退 BitBlt_RenderFull。
+                try:
+                    from stealthfw import setting
+                    force_bitblt = bool(setting('capture.moonlight_force_bitblt', False))
+                except Exception:  # noqa: BLE001
+                    force_bitblt = False
+                wanted = 'BitBlt_RenderFull' if force_bitblt else None
+                if wanted and self._active_capture() != wanted:
                     self._sfw_ml_prev_capture = self._active_capture() or 'windows'
-                    self.set_capture('BitBlt_RenderFull')
-                    logger.info('moonlight picked: capture -> BitBlt_RenderFull (saved %s)',
-                                self._sfw_ml_prev_capture)
+                    self.set_capture(wanted)
+                    logger.info('moonlight picked: capture -> %s (saved %s)',
+                                wanted, self._sfw_ml_prev_capture)
                 if self._active_interaction() != 'Pynput':
                     self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
                     self.set_interaction('Pynput')
@@ -739,3 +745,103 @@ def _start_watcher_lazy(timeout=600):
     threading.Thread(target=_watch, args=(exit_event,),
                      name="sfw-moonlight-release", daemon=True).start()
     logger.info("moonlight release watcher started")
+
+
+# --------------------------------------------------------------------------
+# Win10 强开 WGC（capture.force_wgc_win10，默认开）
+# --------------------------------------------------------------------------
+_WGC_ORIGINALS: dict = {}
+
+
+def _wgc_should_force() -> bool:
+    """只在 WGC API 可用但被无边框门槛挡掉的版本区间强开。"""
+    try:
+        from stealthfw import enabled
+        if not enabled("capture.force_wgc_win10", True):
+            return False
+        import platform
+        build = int(platform.version().split(".")[-1])
+        from ok.util.window import WGC_MIN_BUILD, WGC_NO_BORDER_MIN_BUILD
+        return WGC_MIN_BUILD <= build < WGC_NO_BORDER_MIN_BUILD
+    except Exception:  # noqa: BLE001
+        logger.debug('wgc force check failed', exc_info=True)
+        return False
+
+
+def patch_wgc_win10() -> str:
+    """Win10(build 19041~20347) 强开 WGC 截图, 绕开原版的 20348 无边框门槛。
+
+    原版把 windows_graphics_available() 绑在 WGC_NO_BORDER_MIN_BUILD=20348,
+    但 WGC API 从 19041 就有; 20348 只是 IsBorderRequired=False(无边框)所需。
+    强开做法: 可用性函数对 19041+ 返回 True(配合真实 COM 探测),
+    并把 WGC_REQUEST_BORDERLESS 设为 False(不碰 Win10 不支持的无边框属性)。
+    失败时可用性函数回退原判定, 不影响启动。
+    """
+    if not _wgc_should_force():
+        return 'not-applicable'
+    if _WGC_ORIGINALS.get('done'):
+        return 'already'
+    try:
+        import sys
+        import ok.util.window as window_util
+        import ok.util.win32_window as win32_util
+        from ok.device.capture_methods import windows_graphics as wg
+
+        original = window_util.windows_graphics_available  # 转发层(动态解析走它)
+        _WGC_ORIGINALS['available'] = original
+        _WGC_ORIGINALS['modules'] = []
+
+        def available_forced():
+            # 先做真实 COM 探测(与上游同款), 探测通过才认可用
+            try:
+                from ok.rotypes import idldsl  # noqa: F401
+                from ok.rotypes.roapi import GetActivationFactory
+                from ok.rotypes.Windows.Graphics.Capture import IGraphicsCaptureItemInterop
+                GetActivationFactory('Windows.Graphics.Capture.GraphicsCaptureItem').astype(
+                    IGraphicsCaptureItemInterop)
+                return True
+            except Exception as exc:
+                logger.warning(f'force WGC build {win32_util.WINDOWS_BUILD_NUMBER} '
+                               f'COM probe failed, fallback: {exc}')
+                return bool(original())
+
+        available_forced._sfw_wgc = True
+        available_forced._sfw_original = original
+        window_util.windows_graphics_available = available_forced
+
+        # 重绑所有 from ok.util.window import windows_graphics_available 的模块
+        for name, module in list(sys.modules.items()):
+            if module is None or module is window_util:
+                continue
+            if getattr(module, 'windows_graphics_available', None) is original:
+                module.windows_graphics_available = available_forced
+                _WGC_ORIGINALS['modules'].append((name, module))
+
+        # 不请求无边框: Win10 上 IsBorderRequired=False 不可用
+        _WGC_ORIGINALS['borderless'] = wg.WGC_REQUEST_BORDERLESS
+        wg.WGC_REQUEST_BORDERLESS = False
+        _WGC_ORIGINALS['done'] = True
+        logger.info('force WGC on Win10 build %s (borderless off)',
+                    win32_util.WINDOWS_BUILD_NUMBER)
+        return f'forced(build={win32_util.WINDOWS_BUILD_NUMBER},borderless=off)'
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f'force WGC failed, keep original: {exc}')
+        unpatch_wgc_win10()
+        return f'failed({type(exc).__name__})'
+
+
+def unpatch_wgc_win10() -> None:
+    if not _WGC_ORIGINALS.get('done'):
+        return
+    try:
+        import ok.util.window as window_util
+        original = _WGC_ORIGINALS.get('available')
+        if original is not None:
+            window_util.windows_graphics_available = original
+            for _name, module in _WGC_ORIGINALS.get('modules', []):
+                module.windows_graphics_available = original
+        from ok.device.capture_methods import windows_graphics as wg
+        wg.WGC_REQUEST_BORDERLESS = _WGC_ORIGINALS.get('borderless', False)
+    except Exception:  # noqa: BLE001
+        logger.debug('unpatch wgc failed', exc_info=True)
+    _WGC_ORIGINALS.clear()

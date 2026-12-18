@@ -37,7 +37,7 @@ import threading
 
 from stealthfw import enabled, naming, setting
 from stealthfw.moonlight_stream import (patch_moonlight_stream, patch_dm_find_hwnd,
-                                        patch_live_window_switch)
+                                        patch_live_window_switch, patch_wgc_win10)
 
 logger = logging.getLogger("stealthfw.adapters")
 
@@ -67,6 +67,7 @@ def apply() -> str:
         ("dm_find_hwnd", patch_dm_find_hwnd),
         ("window_switch", patch_live_window_switch),
         ("moonlight_stream", patch_moonlight_stream),
+        ("wgc_win10", patch_wgc_win10),
     ):
         try:
             detail = func()
@@ -1106,8 +1107,13 @@ def uninstall() -> None:
     if original is not None:
         MainWindow._startup_update_check = original
     from stealthfw.moonlight_stream import (release_all, unpatch_start_gate,
-                                            unpatch_dm_find_hwnd, unpatch_live_window_switch)
+                                            unpatch_dm_find_hwnd, unpatch_live_window_switch,
+                                            unpatch_wgc_win10)
     release_all("uninstall")
+    try:
+        unpatch_wgc_win10()
+    except Exception:  # noqa: BLE001
+        logger.debug("wgc win10 uninstall skipped", exc_info=True)
     try:
         unpatch_start_gate()
     except Exception:  # noqa: BLE001
