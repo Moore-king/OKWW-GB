@@ -27,11 +27,13 @@ VERSION_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 PREFIX = "OKWW-GB/"
 WORK = PREFIX + "ok-ww/data/apps/ok-ww/working/"
 
-# 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 文档）
+# 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 诊断工具 + 文档）
 ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
-             "OKWW-GB一键更新.cmd", "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
+             "OKWW-GB一键更新.cmd", "OKWW-GB 串流诊断.cmd", "串流诊断.py",
+             "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
 # root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
 ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
+              "OKWW-GB 串流诊断.cmd", "串流诊断.py",
               "CHANGELOG.md", "NOTICE.md", "LICENSE", "首次使用.txt")
 
 # 发行包里绝不能出现的开发文件/本机文件（按包根相对路径判断）
@@ -154,8 +156,9 @@ def main() -> int:
         # 根级 cmd 白名单（唯一启动器 + 已登记的一键更新器）
         root_cmds = sorted(n for n in names if n.startswith(PREFIX) and n.count("/") == 1
                            and n.endswith(".cmd"))
-        check("根级启动器白名单（恰两个）",
-              root_cmds == [PREFIX + "OKWW-GB 启动.cmd", PREFIX + "OKWW-GB一键更新.cmd"],
+        check("根级 cmd 白名单（启动器/更新器/串流诊断）",
+              root_cmds == [PREFIX + "OKWW-GB 串流诊断.cmd", PREFIX + "OKWW-GB 启动.cmd",
+                            PREFIX + "OKWW-GB一键更新.cmd"],
               str(root_cmds))
         # root_files 登记文件齐全（§3）
         for need in ROOT_FILES:
