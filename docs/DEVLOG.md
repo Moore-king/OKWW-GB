@@ -1,4 +1,4 @@
-2026-12-18 v3.8.31.50：Moonlight 串流输入加固（点击/按键按下>=40ms + 按键释放看护线程, stealthfw/moonlight_stream.py, 借鉴 OKWW-DualPC）+ 任务队列页（src/task_queue/ 三件套, config custom_tabs 注册零框架改动, 方案持久化 configs/TaskQueue.json, 默认预填充全部任务, 参考 March7thAssistant plan.py + ok-ww-enhanced 重试范式）+ 增强日常任务（移植 ok-ww-enhanced: DailyTask2/TacetTask2/ForgeryTask2/SimulationTask2/FarmEchoTask2 + EnhancedUtils 体力双倍劫持, 每阶段独立重试+失败截图+中文通知, 原版任务零改动两套并存）
+2026-12-18 v3.8.31.50：Moonlight 串流输入加固（点击/按键按下>=40ms + 按键释放看护线程, stealthfw/moonlight_stream.py, 借鉴 OKWW-DualPC, 仅串流模式激活）。开发过程中曾实现任务队列页+增强任务(Task2 系列)后按维护者要求整体删除, 保留 stealthfw 层; 教训入册: 大特性先做最小可评审单元, 一步一步来
 2026-12-17 v3.8.31.05：任务衔接等待三档化（>=5s 超长档 0~35%，战斗不受影响）+ human_delay 上限 16->24ms
 2026-12-17 v3.8.31.04：修复 export 模式 fallback 无限递归（win32gui.PostMessage 被 patch 后 fallback 再调它；coco 侧验证暴露，两项目同修）
 2026-12-17 v3.8.31.03 补：P4 短等待第二档（0.5~2s 加 0~8%，task_wait_short_extra 可调）

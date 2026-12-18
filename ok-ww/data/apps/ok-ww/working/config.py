@@ -287,8 +287,6 @@ cloud_config_option = ConfigOption('Cloud Game', {
 config = {
     'debug': False,  # Optional, default: False
     'custom_tasks': True,
-    # 任务队列页(src/task_queue/queue_tab.py): 拖拽编排 onetime 任务, 方案存 configs/TaskQueue.json
-    'custom_tabs': [["src.task_queue.queue_tab", "TaskQueueTab"]],
     "gui": {
         "type": "qt",
     },
@@ -430,20 +428,15 @@ config = {
     'version': version,
     'onetime_tasks': [  # tasks to execute
         ["src.task.DailyTask", "DailyTask"],
-        ["src.task.DailyTask2", "DailyTask2"],
         # Listed only until the hard-coded codes expire.
         *([["src.task.RedeemCodeTask", "RedeemCodeTask"]] if codes_active() else []),
         ["src.task.GalGameTask", "GalGameTask"],
         ["src.task.RahaiBlocksTask", "RahaiBlocksTask"],
         ["src.task.FarmEchoTask", "FarmEchoTask"],
-        ["src.task.FarmEchoTask2", "FarmEchoTask2"],
         ["src.task.NightmareNestTask", "NightmareNestTask"],
         ["src.task.TacetTask", "TacetTask"],
-        ["src.task.TacetTask2", "TacetTask2"],
         ["src.task.ForgeryTask", "ForgeryTask"],
-        ["src.task.ForgeryTask2", "ForgeryTask2"],
         ["src.task.SimulationTask", "SimulationTask"],
-        ["src.task.SimulationTask2", "SimulationTask2"],
         ["src.task.CultivationTask", "CultivationTask"],
         ["src.task.MultiAccountDailyTask", "MultiAccountDailyTask"],
         ["src.task.MultiAccountConfigTask", "MultiAccountConfigTask"],
