@@ -1,4 +1,4 @@
-2026-12-18 v3.8.31.50：Moonlight 串流三项加固（stealthfw 层, 零框架改动）——①按压>=40ms+按键释放看护; ②F9 启动闸门放行(自动启动游戏总开关不再拦手动串流捕获); ③窗口匹配标题兜底(框架 find_hwnd 靠 psutil 查进程路径匹配, moonlight 与 okwwgb 权限不一致时 AccessDenied → 串流窗口被排除 real_hwnd 恒 0 → 串流进行中仍报"游戏未运行"——按标题兜底, 串流窗口标题必含 Moonlight)。开发过程中曾实现任务队列页+增强任务后按维护者要求整体删除; 教训入册: 大特性先做最小可评审单元; 串流适配必须真机全链路验证后才算完成
+2026-12-18 v3.8.31.50：Moonlight 串流加固三项（stealthfw 层, 零框架改动）——①按压>=40ms+按键释放看护; ②F9 启动闸门放行; ③窗口匹配标题兜底(真根因: win32_window.find_all_visible_windows 在 psutil AccessDenied 时直接丢弃窗口, 串流窗口在枚举层就消失; 兜底自建 user32 EnumWindows 零 psutil, 真实窗口端到端三场景验证)。开发过程曾实现任务队列页+增强任务后按维护者要求删除。教训: 窗口匹配类修复必须真窗口真 API 端到端验证, mock 冒烟测不出枚举层丢弃
 2026-12-17 v3.8.31.05：任务衔接等待三档化（>=5s 超长档 0~35%，战斗不受影响）+ human_delay 上限 16->24ms
 2026-12-17 v3.8.31.04：修复 export 模式 fallback 无限递归（win32gui.PostMessage 被 patch 后 fallback 再调它；coco 侧验证暴露，两项目同修）
 2026-12-17 v3.8.31.03 补：P4 短等待第二档（0.5~2s 加 0~8%，task_wait_short_extra 可调）
