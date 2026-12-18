@@ -343,7 +343,13 @@ def patch_dm_find_hwnd():
             try:
                 import win32gui
                 if win32gui.IsWindow(selected_hwnd):
-                    x, y, width, height, minimized = _moonlight_bounds(selected_hwnd)
+                    # _screen_x/_screen_y 是【屏幕绝对坐标】, 绝不能塞进 find_hwnd
+                    # 返回元组的 real_x_offset/real_y_offset 位: 那两位在框架里是
+                    # 【窗口 DC 内的裁剪偏移】(原版由 enum_child_windows 算, 通常 0)。
+                    # 维护者 VM 实测: 塞屏幕坐标后 BitBlt_RenderFull 从窗口 DC 的
+                    # (screen_x, screen_y) 处裁剪, 画面歪斜并混入别的窗口 UI。
+                    # 串流窗客户区即完整画面, 无子窗口裁剪 -> offset 固定 (0, 0)。
+                    _screen_x, _screen_y, width, height, minimized = _moonlight_bounds(selected_hwnd)
                     if width > 10 and height > 10:
                         title_text = win32gui.GetWindowText(selected_hwnd)
                         full_path = ''
@@ -354,9 +360,9 @@ def patch_dm_find_hwnd():
                             full_path = psutil.Process(pid).exe()
                         except Exception:  # noqa: BLE001
                             pass
-                        logger.info('selected_hwnd authoritative: hwnd=%s title=%r %dx%d minimized=%s',
-                                    selected_hwnd, title_text, width, height, minimized)
-                        return (title_text, selected_hwnd, full_path, x, y, width, height, [])
+                        logger.info('selected_hwnd authoritative: hwnd=%s title=%r %dx%d minimized=%s screen=(%s,%s)',
+                                    selected_hwnd, title_text, width, height, minimized, _screen_x, _screen_y)
+                        return (title_text, selected_hwnd, full_path, 0, 0, width, height, [])
             except Exception:  # noqa: BLE001
                 logger.debug('authoritative selected failed', exc_info=True)
         result = original(title, exe_names, frame_width, frame_height, player_id,
@@ -366,17 +372,17 @@ def patch_dm_find_hwnd():
             try:
                 best = None
                 for hwnd, wtitle in _enumerate_moonlight_windows():
-                    x, y, width, height, minimized = _moonlight_bounds(hwnd)
+                    _screen_x, _screen_y, width, height, minimized = _moonlight_bounds(hwnd)
                     if width <= 10 or height <= 10:
                         continue
                     rank = (0 if minimized else 1, width * height)
                     if best is None or rank > best[0]:
-                        best = (rank, hwnd, wtitle, x, y, width, height)
+                        best = (rank, hwnd, wtitle, width, height)
                 if best is not None:
-                    _rank, hwnd, wtitle, x, y, width, height = best
-                    logger.info('moonlight title fallback matched hwnd=%s title=%r %dx%d',
+                    _rank, hwnd, wtitle, width, height = best
+                    logger.info('moonlight title fallback matched hwnd=%s title=%r %dx%d (offset forced 0,0)',
                                 hwnd, wtitle, width, height)
-                    return (wtitle, hwnd, '', x, y, width, height, [])
+                    return (wtitle, hwnd, '', 0, 0, width, height, [])
                 logger.warning('moonlight title fallback: no visible window titled *Moonlight*')
             except Exception:  # noqa: BLE001
                 logger.debug('moonlight title fallback failed', exc_info=True)
