@@ -122,6 +122,40 @@ def _watch(exit_event) -> None:
             release_all(reason)
 
 
+def patch_start_gate() -> str:
+    """串流模式: F9/启动鸣潮 不再被'程序启动后自动启动游戏'总开关拦死。
+
+    框架 _do_start 的闸门(ok/core/start_controller.py): 总开关关 + 设备未
+    connected → 直接弹'游戏未运行，请先手动启动游戏'并拒绝。串流形态下这是
+    错的——用户可以手动串流好后直接 F9 捕获串流窗口(维护者 2026-12-18 确认的
+    工作流)。此补丁让串流模式始终允许走 start_device: 串流窗口在 → 直接捕获;
+    不在 → 拉起 moonlight(主机地址留空则只开应用, 由用户手动连接)。
+    """
+    from ok.core.start_controller import StartController
+    original = StartController._may_launch_game
+    if getattr(original, "_sfw_moonlight_gate", False):
+        return "already"
+
+    def may_launch_game(self):
+        if moonlight_mode():
+            return True
+        return original(self)
+
+    may_launch_game._sfw_moonlight_gate = True
+    may_launch_game._sfw_moonlight_gate_original = original
+    StartController._may_launch_game = may_launch_game
+    logger.info("moonlight start gate patched: F9 always allowed in streaming mode")
+    return "gate-patched"
+
+
+def unpatch_start_gate() -> None:
+    from ok.core.start_controller import StartController
+    current = StartController._may_launch_game
+    restore = getattr(current, "_sfw_moonlight_gate_original", None)
+    if restore is not None:
+        StartController._may_launch_game = restore
+
+
 def patch_moonlight_stream() -> str:
     """串流模式激活时: 放宽 Pynput 点击时序 + 装按键释放看护。失败不影响应用。"""
     if not moonlight_mode():
@@ -200,6 +234,7 @@ def patch_moonlight_stream() -> str:
         # apply 阶段 og.ok 还没创建(框架稍后才建应用对象), 惰性等它就位再启动看护
         threading.Thread(target=_start_watcher_lazy, name="sfw-moonlight-watch-starter",
                          daemon=True).start()
+    patch_start_gate()
     return f"timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
 
 
