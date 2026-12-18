@@ -171,7 +171,9 @@ def _find_moonlight_exe(user_path=''):
         import psutil
         for proc in psutil.process_iter(['name', 'exe']):
             name = (proc.info.get('name') or '').casefold()
-            if name in tuple(e.casefold() for e in MOONLIGHT_EXES):
+            # 维护者 2026-12-18 换社区版 Moonlight V+ 后按名字含 moonlight 认,
+            # 不再只匹配 moonlight-qt.exe/Moonlight.exe 两个写死的名字。
+            if 'moonlight' in name or name in tuple(e.casefold() for e in MOONLIGHT_EXES):
                 exe = proc.info.get('exe')
                 if exe and Path(exe).is_file():
                     return exe

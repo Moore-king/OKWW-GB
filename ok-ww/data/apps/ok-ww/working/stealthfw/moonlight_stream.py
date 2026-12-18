@@ -211,7 +211,10 @@ def _window_exe_name(hwnd):
 
 
 def _is_moonlight_exe(name):
-    return str(name or '').casefold() in MOONLIGHT_EXE_NAMES
+    # 维护者 2026-12-18 换社区版 Moonlight V+ 后下拉认不出窗口: 进程名不再是
+    # moonlight-qt.exe/Moonlight.exe 二选一。改成"名字含 moonlight 即认", 覆盖
+    # 任意第三方壳(Moonlight V+ / moonlight-plus / 便携改名等); 标题兜底照旧。
+    return 'moonlight' in str(name or '').casefold()
 
 
 def _is_moonlight_device(device):
@@ -543,8 +546,13 @@ def patch_live_window_switch():
     original_gpi = dm.DeviceManager.get_preferred_interaction
 
     def gpi_with_clamp(self):
+        # 维护者 2026-12-18 要求: moonlight 下交互方式由用户自己选、自己测,
+        # 不再强制 Pynput。仅在 stealth.json 显式 config.moonlight_force_pynput=true
+        # 时才钳制(默认关), 用户选 PostMessage/StealthPostMessage 一律尊重。
         try:
-            if _is_moonlight_device(self.get_preferred_device()):
+            from stealthfw import setting
+            if (setting('moonlight.force_pynput', False)
+                    and _is_moonlight_device(self.get_preferred_device())):
                 return 'Pynput'
         except Exception:  # noqa: BLE001
             logger.debug('interaction clamp check failed', exc_info=True)
@@ -583,7 +591,14 @@ def patch_live_window_switch():
                     self.set_capture(wanted)
                     logger.info('moonlight picked: capture -> %s (saved %s)',
                                 wanted, self._sfw_ml_prev_capture)
-                if self._active_interaction() != 'Pynput':
+                # 交互方式不再强制: 用户自己选什么就用什么。只有显式开了
+                # moonlight.force_pynput 才钳到 Pynput(默认关)。
+                try:
+                    from stealthfw import setting
+                    force_pynput = bool(setting('moonlight.force_pynput', False))
+                except Exception:  # noqa: BLE001
+                    force_pynput = False
+                if force_pynput and self._active_interaction() != 'Pynput':
                     self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
                     self.set_interaction('Pynput')
                     logger.info('moonlight picked: interaction -> Pynput (saved %s)',
