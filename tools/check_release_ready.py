@@ -29,7 +29,7 @@ WORK = PREFIX + "ok-ww/data/apps/ok-ww/working/"
 
 # 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 诊断工具 + 文档）
 ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
-             "OKWW-GB一键更新.cmd", "OKWW-GB 串流诊断.cmd", "串流诊断.py",
+             "OKWW-GB一键更新.cmd", "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
              "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
 # root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
 ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
