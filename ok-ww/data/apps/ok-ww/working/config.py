@@ -126,7 +126,10 @@ def calculate_pc_exe_path(running_path):
 # (前台输入经 Moonlight 传给主机, PostMessage 到 Moonlight 窗口到不了游戏)。
 # 全部在应用层实现, 不改 ok/ 框架文件。切换模式后需重启软件生效(config 导入期读开关)。
 
+# Moonlight 客户端进程名两种形态: 安装版 moonlight-qt.exe / 便携版 Moonlight.exe
+# (MoonlightPortable-x64 解压即用, 维护者 VM 实测形态)
 MOONLIGHT_EXE = 'moonlight-qt.exe'
+MOONLIGHT_EXES = ('moonlight-qt.exe', 'Moonlight.exe')
 MOONLIGHT_CONFIG_NAME = 'Moonlight Streaming'
 MOONLIGHT_DEFAULTS = {
     '启用 Moonlight 串流模式': False,
@@ -161,9 +164,23 @@ def _find_moonlight_exe(user_path=''):
         path = os.path.expandvars(str(user_path).strip().strip('"'))
         if path.casefold().endswith('.exe') and Path(path).is_file():
             return path
-    found = shutil.which(MOONLIGHT_EXE)
-    if found:
-        return found
+    # 1) 已在运行 → 直接取进程 exe 路径(便携版装在哪都有效, 最可靠)
+    try:
+        import psutil
+        for proc in psutil.process_iter(['name', 'exe']):
+            name = (proc.info.get('name') or '').casefold()
+            if name in tuple(e.casefold() for e in MOONLIGHT_EXES):
+                exe = proc.info.get('exe')
+                if exe and Path(exe).is_file():
+                    return exe
+    except Exception:
+        pass
+    # 2) PATH
+    for exe_name in MOONLIGHT_EXES:
+        found = shutil.which(exe_name)
+        if found:
+            return found
+    # 3) 常见安装目录(安装版)
     env_candidates = (
         Path(os.environ.get('ProgramFiles', r'C:\Program Files')),
         Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')),
@@ -172,9 +189,31 @@ def _find_moonlight_exe(user_path=''):
     for base in env_candidates:
         if not str(base):
             continue
-        candidate = base / 'Moonlight Game Streaming Project' / MOONLIGHT_EXE
-        if candidate.is_file():
-            return str(candidate)
+        for exe_name in MOONLIGHT_EXES:
+            candidate = base / 'Moonlight Game Streaming Project' / exe_name
+            if candidate.is_file():
+                return str(candidate)
+    # 4) 便携版常见位置: Desktop/Downloads 等目录下 Moonlight*.exe 或 Moonlight* 目录内
+    portable_bases = (
+        Path(os.environ.get('USERPROFILE', '')) / 'Desktop',
+        Path(os.environ.get('USERPROFILE', '')) / 'Downloads',
+        Path(os.environ.get('USERPROFILE', '')),
+    )
+    for base in portable_bases:
+        if not str(base) or not base.is_dir():
+            continue
+        try:
+            for child in base.iterdir():
+                name = child.name.casefold()
+                if child.is_file() and name.startswith('moonlight') and name.endswith('.exe'):
+                    return str(child)
+                if child.is_dir() and 'moonlight' in name:
+                    for sub in child.iterdir():
+                        sname = sub.name.casefold()
+                        if sub.is_file() and sname.startswith('moonlight') and sname.endswith('.exe'):
+                            return str(sub)
+        except OSError:
+            continue
     try:
         import winreg
     except ImportError:
@@ -198,7 +237,9 @@ def _find_moonlight_exe(user_path=''):
                                     folder = Path(text)
                                     if folder.suffix.casefold() == '.exe':
                                         folder = folder.parent
-                                    for candidate in (folder / MOONLIGHT_EXE, folder.parent / MOONLIGHT_EXE):
+                                    for candidate in tuple(
+                                        folder / exe for exe in MOONLIGHT_EXES
+                                    ) + tuple(folder.parent / exe for exe in MOONLIGHT_EXES):
                                         if candidate.is_file():
                                             return str(candidate)
                         except OSError:
@@ -337,10 +378,10 @@ config = {
                              'a_garden_restart', 'suisui_forte2', 'e_forte', 'f_break_full']
     },
     'windows': (  # required  when supporting windows game
-        {  # Moonlight 串流模式: 窗口=moonlight-qt.exe 的串流窗, 启动=moonlight stream 命令行
+        {  # Moonlight 串流模式: 窗口=moonlight 客户端(安装版/便携版)的串流窗, 启动=stream 命令行
             'calculate_pc_exe_path': calculate_moonlight_exe_path,
             'launch_arguments': get_moonlight_launch_arguments,
-            'exe': MOONLIGHT_EXE,
+            'exe': list(MOONLIGHT_EXES),
             'interaction': ['Pynput'],  # PostMessage 到串流窗口传不到主机游戏, 只能前台真实输入
             'capture_method': ['WGC', 'BitBlt_RenderFull'],  # 串流画面是硬件解码渲染, WGC 优先
             'check_hdr': False,
