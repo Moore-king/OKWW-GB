@@ -9,8 +9,9 @@
   （串流下用户按 Ctrl+Alt+Q 之前键一直按着）。释放看护线程周期巡检，异常时
   释放全部被按住的键。
 
-激活条件：configs/Moonlight Streaming.json 的"启用 Moonlight 串流模式"为真
-（模式切换本就要求重启，安装期读一次即可）。普通模式零改动。
+激活条件：运行时选中的设备是 moonlight 窗口(下拉点选即生效, 无需开关/重启)。
+保留"启用 Moonlight 串流模式"开关只为旧的 auto-launch 语义, 不再作为输入加固
+的门槛——维护者明确: 不开关不重启, 点下拉就切。
 """
 from __future__ import annotations
 
@@ -29,6 +30,10 @@ WATCH_INTERVAL = 0.5
 
 _MARK = "_sfw_moonlight_wrapped"
 
+# 与 config.py 的 MOONLIGHT_EXES 保持一致（安装版/便携版）。窗口匹配绝不依赖
+# "DESKTOP-xxx - Moonlight" 这种标题——维护者明确：别人机器上的标题不一定带 host 名。
+MOONLIGHT_EXE_NAMES = ('moonlight-qt.exe', 'moonlight.exe')
+
 _held_lock = threading.Lock()
 _held_keys: list = []    # (keyboard.Controller, parsed_key)
 _held_mouse: list = []   # (mouse.Controller, button)
@@ -43,6 +48,24 @@ def moonlight_mode() -> bool:
         return bool(data.get('启用 Moonlight 串流模式'))
     except (OSError, ValueError):
         return False
+
+
+def _streaming_active() -> bool:
+    """当前真正选中的是 moonlight 窗口吗? 点下拉即时生效, 不依赖开关/重启。"""
+    try:
+        from ok import og
+        device_manager = getattr(og, 'device_manager', None)
+        device = device_manager.get_preferred_device() if device_manager else None
+        if device and (str(device.get('imei') or '').startswith('pc_ml_')
+                       or _window_is_moonlight(device.get('real_hwnd') or 0)):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return moonlight_mode()
+
+
+def _press_seconds(down_time):
+    return max(float(down_time), MIN_PRESS_SECONDS) if _streaming_active() else float(down_time)
 
 
 def _remember_key(controller, key):
@@ -156,14 +179,48 @@ def unpatch_start_gate() -> None:
         StartController._may_launch_game = restore
 
 
-def _enumerate_moonlight_windows():
-    """直接 EnumWindows 按标题收集 Moonlight 窗口——绝不经过 psutil。
+def _window_exe_name(hwnd):
+    """窗口所属进程的可执行文件名；用 kernel32 直查，不依赖 psutil。
 
-    win32_window.find_all_visible_windows 在 psutil 查进程抛 AccessDenied 时
-    直接丢弃该窗口（win32_window.py:479-480 return True 不 append）——串流窗口
-    在枚举这一步就已消失，用它的清单找它等于没找（b049418 的缺陷，维护者实测
-    串流进行中 real_hwnd 仍恒 0 的真根因）。本函数只依赖 user32 可见性/标题，
-    与目标进程权限完全无关。
+    psutil.Process(pid).name()/exe() 对高权限进程会抛 AccessDenied——框架枚举
+    丢窗口就是这么来的。QueryFullProcessImageNameW + LIMITED_INFORMATION 句柄
+    在低权限下也能拿到进程路径，这是"仿照 okwwgb 按 exe 认鸣潮窗口"的等价做法。
+    """
+    try:
+        import ctypes
+        import win32process
+        _tid, pid = win32process.GetWindowThreadProcessId(hwnd)
+        if not pid:
+            return ''
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ''
+        try:
+            buffer = ctypes.create_unicode_buffer(32768)
+            size = ctypes.c_ulong(len(buffer))
+            if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                return Path(buffer.value).name
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001
+        logger.debug('query window exe failed hwnd=%s', hwnd, exc_info=True)
+    return ''
+
+
+def _is_moonlight_exe(name):
+    return str(name or '').casefold() in MOONLIGHT_EXE_NAMES
+
+
+def _enumerate_moonlight_windows():
+    """直接 EnumWindows 收集 Moonlight 窗口——按 exe 认，标题只做兜底。
+
+    1) 主判据: 窗口进程 = moonlight-qt.exe(安装版) 或 Moonlight.exe(便携版)。
+       维护者明确说过别人的机器不叫 "DESKTOP-xxx - Moonlight"，标题不能当唯一依据。
+    2) 兜底: 标题含 moonlight（老版本/特殊壳），仍不经过 psutil。
+    win32_window.find_all_visible_windows 在 psutil 抛 AccessDenied 时直接丢弃
+    窗口（win32_window.py:479-480）——本函数只依赖 user32/kernel32，与目标进程
+    的 psutil 权限无关。
     """
     import win32gui
     import win32con
@@ -175,10 +232,10 @@ def _enumerate_moonlight_windows():
                 return True
             if win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) & 0x00000080:
                 return True  # WS_EX_TOOLWINDOW
-            title = win32gui.GetWindowText(hwnd)
+            title = win32gui.GetWindowText(hwnd) or ''
         except Exception:  # noqa: BLE001
             return True
-        if title and "moonlight" in title.lower():
+        if _is_moonlight_exe(_window_exe_name(hwnd)) or 'moonlight' in title.lower():
             found.append((hwnd, title))
         return True
 
@@ -190,37 +247,35 @@ def _enumerate_moonlight_windows():
 
 
 def _window_is_moonlight(hwnd):
-    """窗口是否 moonlight 客户端: 标题含 Moonlight(免 psutil)或进程名含 moonlight。"""
+    """窗口是否 moonlight 客户端: exe 名优先(标题无关), 标题兜底。"""
     if not hwnd:
         return False
     try:
-        import win32gui
-        title = (win32gui.GetWindowText(hwnd) or '').lower()
-        if 'moonlight' in title:
+        if _is_moonlight_exe(_window_exe_name(hwnd)):
             return True
-        import win32process
-        import psutil
-        _tid, pid = win32process.GetWindowThreadProcessId(hwnd)
-        if pid > 0:
-            try:
-                if 'moonlight' in psutil.Process(pid).name().lower():
-                    return True
-            except Exception:  # noqa: BLE001
-                pass
+        import win32gui
+        return 'moonlight' in (win32gui.GetWindowText(hwnd) or '').lower()
     except Exception:  # noqa: BLE001
-        pass
-    return False
+        return False
 
 
 def patch_dm_find_hwnd():
-    """DeviceManager.find_hwnd 统一包装(任何模式安装):
+    """在 ok.util.window.find_hwnd 的【定义处】统一包装(任何模式安装)。
+
+    血的教训(维护者 2026-12-18 实测): find_hwnd 定义在 ok.util.window,
+    DeviceManager 与 hwnd_window 都是 `from ok.util.window import find_hwnd`
+    的模块级引用。上一版只换掉 DeviceManager.find_hwnd 这个名字, 截图真正
+    调用的 hwnd_window.find_hwnd 完全没被拦住——下拉点了 moonlight 仍截鸣潮。
+    这里换定义处 + 重绑所有已导入模块的引用, 两条链路都覆盖。
+
     ①选中即权威: selected_hwnd 是 moonlight 窗口时直接返回——框架 select_hwnd
       的本意是"用户点谁截谁", 但原实现只在通过 exe 白名单的候选里找 selected,
       普通模式(白名单=游戏 exe)下点 moonlight 窗口被直接排除, 切换失灵。
       游戏窗口的选择不走此快捷通道(游戏登录依赖 overlay 子窗口检测), 零变化。
-    ②标题兜底: 串流模式下原匹配落空时按标题找(枚举层 psutil 丢弃窗口时)。"""
-    import ok.device.DeviceManager as dm
-    original = dm.find_hwnd
+    ②标题兜底: 串流模式下原匹配落空时按 exe/标题找(枚举层丢窗口时)。"""
+    import sys
+    import ok.util.window as window_util
+    original = window_util.find_hwnd
     if getattr(original, '_sfw_dm_wrapper', False):
         return 'already'
 
@@ -273,17 +328,31 @@ def patch_dm_find_hwnd():
 
     find_hwnd_wrapper._sfw_dm_wrapper = True
     find_hwnd_wrapper._sfw_original = original
-    dm.find_hwnd = find_hwnd_wrapper
-    logger.info('dm.find_hwnd unified wrapper installed (selected-authoritative + moonlight fallback)')
+    window_util.find_hwnd = find_hwnd_wrapper
+    rebound = []
+    for module_name, module in list(sys.modules.items()):
+        if module is None or module is window_util:
+            continue
+        if getattr(module, 'find_hwnd', None) is original:
+            module.find_hwnd = find_hwnd_wrapper
+            rebound.append(module_name)
+    logger.info('find_hwnd wrapper at definition + rebound: %s', ','.join(rebound))
     return 'installed'
 
 
 def unpatch_dm_find_hwnd():
-    import ok.device.DeviceManager as dm
-    current = getattr(dm, 'find_hwnd', None)
+    import sys
+    import ok.util.window as window_util
+    current = getattr(window_util, 'find_hwnd', None)
     restore = getattr(current, '_sfw_original', None)
-    if restore is not None and getattr(current, '_sfw_dm_wrapper', False):
-        dm.find_hwnd = restore
+    if restore is None or not getattr(current, '_sfw_dm_wrapper', False):
+        return
+    window_util.find_hwnd = restore
+    for module in list(sys.modules.values()):
+        if module is None or module is window_util:
+            continue
+        if getattr(module, 'find_hwnd', None) is current:
+            module.find_hwnd = restore
 
 
 def patch_live_window_switch():
@@ -300,6 +369,54 @@ def patch_live_window_switch():
     def replace_and_merge(self, pc_devices):
         original_replace(self, pc_devices)
         try:
+            # 选中权威分支会让 update_pc_device 用 moonlight hwnd 生成 pc_<hwnd>,
+            # 与下拉点选生成的 pc_ml_<hwnd> 不是同一个 imei——刷新一次首选就跳变。
+            # 统一归一到 pc_ml_<hwnd>, 身份和交互钳制都稳定。
+            for key, device in list(self.device_dict.items()):
+                if not key.startswith('pc_') or key.startswith('pc_ml_'):
+                    continue
+                hwnd_value = device.get('real_hwnd') or 0
+                if not hwnd_value or not _window_is_moonlight(hwnd_value):
+                    continue
+                stable_key = f'pc_ml_{hwnd_value}'
+                device['imei'] = stable_key
+                if self.config.get('preferred') == key:
+                    self.config['preferred'] = stable_key
+                self.device_dict[stable_key] = device
+                del self.device_dict[key]
+                logger.info('moonlight device identity normalized: %s -> %s', key, stable_key)
+
+            # 选中 moonlight 后, update_pc_device 走"选中即权威"只生成 moonlight 设备,
+            # 游戏窗口会从下拉里消失——用户再也切不回去。用【原始】find_hwnd
+            # (selected_hwnd=0, 不递归)按游戏 exe 把游戏窗口补回清单, 两项常驻。
+            selected = self.config.get('selected_hwnd') or 0
+            if selected and _window_is_moonlight(selected):
+                import ok.util.window as window_util
+                original_find = getattr(window_util.find_hwnd, '_sfw_original', None) or window_util.find_hwnd
+                win_cfg = self.windows_capture_config or {}
+                exe_names = win_cfg.get('exe') or self.config.get('selected_exe')
+                if isinstance(exe_names, str):
+                    exe_names = [exe_names]
+                try:
+                    name, game_hwnd, full_path, x, y, width, height, _hwnds = original_find(
+                        win_cfg.get('title'), exe_names, 0, 0, player_id=-1,
+                        class_name=win_cfg.get('hwnd_class'), selected_hwnd=0,
+                        top_hwnd_class=win_cfg.get('top_hwnd_class'))
+                    if game_hwnd and game_hwnd != selected:
+                        key = f'pc_{game_hwnd}'
+                        self.device_dict[key] = {
+                            'address': '', 'imei': key, 'device': 'windows',
+                            'model': '', 'nick': name or (exe_names[0] if exe_names else 'PC'),
+                            'width': width, 'height': height, 'hwnd': name or 'PC',
+                            'capture': 'windows', 'connected': True,
+                            'full_path': full_path or '', 'real_hwnd': game_hwnd,
+                            'exe': exe_names,
+                            'resolution': f'{width}x{height}' if width and height else '',
+                        }
+                        logger.info('game window kept in dropdown while moonlight selected: %s', key)
+                except Exception:  # noqa: BLE001
+                    logger.debug('keep game window failed', exc_info=True)
+
             existing = {d.get('real_hwnd') for d in self.device_dict.values()
                         if isinstance(d, dict) and d.get('device') == 'windows'}
             merged = 0
@@ -313,9 +430,11 @@ def patch_live_window_switch():
                     continue
                 if width <= 10 or height <= 10:
                     continue
+                # 下拉里必须一眼能认出是 moonlight——标题不含 Moonlight 的机器也如此
+                label = wtitle if 'moonlight' in wtitle.lower() else f'Moonlight · {wtitle}'
                 self.device_dict[f'pc_ml_{hwnd}'] = {
                     'address': '', 'imei': f'pc_ml_{hwnd}', 'device': 'windows',
-                    'model': '', 'nick': wtitle, 'width': width, 'height': height,
+                    'model': '', 'nick': label, 'width': width, 'height': height,
                     'hwnd': wtitle, 'capture': 'windows', 'connected': True,
                     'full_path': '', 'real_hwnd': hwnd,
                     'exe': ['Moonlight.exe', 'moonlight-qt.exe'],
@@ -347,25 +466,58 @@ def patch_live_window_switch():
     gpi_with_clamp._sfw_ml_clamp = True
     gpi_with_clamp._sfw_original = original_gpi
     dm.DeviceManager.get_preferred_interaction = gpi_with_clamp
-    logger.info('live window switch installed (device merge + interaction clamp)')
+
+    # 点下拉的那一瞬间就把真实交互切到 Pynput。上一版只改了
+    # get_preferred_interaction 的【显示值】, 真正发给串流窗口的
+    # win_interaction_class 仍是 PostMessage——用户点了 moonlight 照样打不到主机。
+    original_spd = dm.DeviceManager.set_preferred_device
+
+    def spd_with_clamp(self, imei=None, index=-1):
+        result = original_spd(self, imei, index)
+        try:
+            device = self.get_preferred_device()
+            is_moonlight = bool(device and (
+                str(device.get('imei') or '').startswith('pc_ml_')
+                or _window_is_moonlight(device.get('real_hwnd') or 0)))
+            if is_moonlight and self._active_interaction() != 'Pynput':
+                self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
+                self.set_interaction('Pynput')
+                logger.info('moonlight picked: interaction -> Pynput (saved %s)',
+                            self._sfw_ml_prev_interaction)
+            elif not is_moonlight and getattr(self, '_sfw_ml_prev_interaction', None) is not None:
+                previous = self._sfw_ml_prev_interaction
+                self._sfw_ml_prev_interaction = None
+                if self._active_interaction() == 'Pynput':
+                    self.set_interaction(previous)
+                    logger.info('game window picked: interaction restored -> %s', previous)
+        except Exception:  # noqa: BLE001
+            logger.debug('interaction switch on device pick failed', exc_info=True)
+        return result
+
+    spd_with_clamp._sfw_ml_spd = True
+    spd_with_clamp._sfw_original = original_spd
+    dm.DeviceManager.set_preferred_device = spd_with_clamp
+    logger.info('live window switch installed (device merge + interaction clamp + pick switch)')
     return 'installed'
 
 
 def unpatch_live_window_switch():
     import ok.device.DeviceManager as dm
-    for name in ('_replace_pc_devices', 'get_preferred_interaction'):
+    for name in ('_replace_pc_devices', 'get_preferred_interaction', 'set_preferred_device'):
         current = getattr(dm.DeviceManager, name, None)
         if current is not None and (getattr(current, '_sfw_ml_merge', False)
-                                    or getattr(current, '_sfw_ml_clamp', False)):
+                                    or getattr(current, '_sfw_ml_clamp', False)
+                                    or getattr(current, '_sfw_ml_spd', False)):
             restore = getattr(current, '_sfw_original', None)
             if restore is not None:
                 setattr(dm.DeviceManager, name, restore)
 
 
 def patch_moonlight_stream() -> str:
-    """串流模式激活时: 放宽 Pynput 点击时序 + 装按键释放看护。失败不影响应用。"""
-    if not moonlight_mode():
-        return "not-moonlight"
+    """安装 Pynput 时序/释放加固(任何模式), 仅选中 moonlight 窗口时真正放宽。
+
+    普通模式(选中的是游戏窗口)保持上游原时序, 不记按住键, 零行为变化。
+    """
     import importlib
     module = importlib.import_module("ok.device.interaction_methods.pynput")
     interaction_cls = getattr(module, "PynputInteraction", None)
@@ -380,11 +532,10 @@ def patch_moonlight_stream() -> str:
     original_mouse_up = interaction_cls.mouse_up
 
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.01, move=False, key="left"):
-        return original_click(self, x, y, move_back, name,
-                              max(float(down_time), MIN_PRESS_SECONDS), move, key)
+        return original_click(self, x, y, move_back, name, _press_seconds(down_time), move, key)
 
     def send_key(self, key, down_time=0.01):
-        original_send_key(self, key, max(float(down_time), MIN_PRESS_SECONDS))
+        original_send_key(self, key, _press_seconds(down_time))
 
     def send_key_down(self, key):
         # 框架在窗口不可交互时会直接早退不按下——先对齐同一条件, 避免把
@@ -394,7 +545,8 @@ def patch_moonlight_stream() -> str:
             return
         controller, parsed_key = self._key_controller(key)
         original_key_down(self, key)
-        _remember_key(controller, parsed_key)
+        if _streaming_active():
+            _remember_key(controller, parsed_key)
 
     def send_key_up(self, key):
         controller, parsed_key = self._key_controller(key)
@@ -408,7 +560,8 @@ def patch_moonlight_stream() -> str:
         from pynput import mouse
         controller = mouse.Controller()
         original_mouse_down(self, x, y, name, key)
-        _remember_mouse(controller, self.get_mouse_button(key))
+        if _streaming_active():
+            _remember_mouse(controller, self.get_mouse_button(key))
 
     def mouse_up(self, key="left"):
         from pynput import mouse
@@ -440,8 +593,9 @@ def patch_moonlight_stream() -> str:
         # apply 阶段 og.ok 还没创建(框架稍后才建应用对象), 惰性等它就位再启动看护
         threading.Thread(target=_start_watcher_lazy, name="sfw-moonlight-watch-starter",
                          daemon=True).start()
-    patch_start_gate()
-    return f"timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
+    if moonlight_mode():
+        patch_start_gate()  # 仅旧开关模式才放开 F9 代启, 普通模式闸门保持原语义
+    return f"conditional timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
 
 
 def _start_watcher_lazy(timeout=600):

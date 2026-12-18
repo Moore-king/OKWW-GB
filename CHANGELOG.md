@@ -16,16 +16,28 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 ## v3.8.31.50 — 2026-12-18
 
-**Moonlight 串流输入加固**（仅串流模式激活，普通模式零改动）：
+**Moonlight 串流适配：下拉点选即时切换**（普通模式零改动）：
 
-- **串流输入加固**（借鉴 OKWW-DualPC 双机实测经验，stealthfw/moonlight_stream.py）：
-  - 点击/按键按下时长放宽到 ≥40ms（10ms 的窗口消息时序在串流链路会丢点击）；
-  - 按键释放看护线程——截图断线/任务暂停/退出时自动释放全部按住的键，
-    防止主机上卡键；
-  - 仅 Moonlight 串流模式生效；普通模式（本机直接跑游戏）行为完全不变。
-
-- Moonlight 模式注意事项：切换模式需重启软件生效；串流模式下请勿开启
-  "Launch with DX11"（会污染 moonlight 命令行）；串流窗口须保持前台。
+- **游戏窗口下拉里直接列出 Moonlight**，点选即切，无需开关、无需重启（维护者指定交互）：
+  - 窗口按进程 exe 认（`moonlight-qt.exe` 安装版 / `Moonlight.exe` 便携版），
+    不依赖 "DESKTOP-xxx - Moonlight" 这种标题，别人机器上换主机名也能识别；
+  - 修复 `find_hwnd` 包装位置：上一版只换了 `DeviceManager.find_hwnd` 这个导入名，
+    截图真正调用的 `HwndWindow.find_hwnd` 没被拦住——点选后仍截鸣潮。现在在
+    `ok.util.window.find_hwnd` 定义处包装并同步重绑两个调用方；
+  - 点选瞬间同时把交互从 PostMessage 切到 Pynput（上一版只改显示值，实际发送
+    类没变），切回游戏窗口时自动恢复原交互；
+  - 刷新稳定：moonlight 设备身份归一（`pc_ml_<hwnd>`），游戏窗口在下拉里常驻，
+    可来回切换；卸载时三处补丁与 `find_hwnd` 对称恢复。
+- **串流输入加固改为随选中状态生效**（借鉴 OKWW-DualPC 双机实测经验，
+  stealthfw/moonlight_stream.py）：
+  - 选中 moonlight 时点击/按键按下时长放宽到 ≥40ms（10ms 的窗口消息时序在串流
+    链路会丢点击），并启用按键释放看护（断线/暂停/退出释放所有按住键）；
+  - 选中游戏窗口时保持上游原 10ms 时序、零行为变化；不再需要开串流开关。
+- 验证：真实 Portable Moonlight 进程 + 真实应用初始化六项全过（下拉列出 / 标题改成
+  不含 Moonlight 仍识别 / 点选即切截图+交互 / 连续刷新稳定 / 切回游戏恢复 / 卸载对称）。
+- 注意事项：串流时请勿开启 "Launch with DX11"（会污染 moonlight 命令行）；
+  Moonlight 串流窗口须保持前台。旧开关（Moonlight Streaming）仍可让软件启动时
+  就进串流模式，但日常不需要开。
 
 ## v3.8.31.07 — 2026-12-17
 

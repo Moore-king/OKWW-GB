@@ -147,6 +147,8 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 当前：**v3.8.31.50**（上游基线 ok-ww v3.8.31，2026-12-16 同步；内置插件 ok_coco_battle v2.1.0）。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+Moonlight 串流用法：主机跑游戏 + Sunshine，本机跑 Moonlight；在主界面右上角"游戏窗口"下拉里直接点 Moonlight 项即切换捕获目标与输入方式，无需开关或重启，点回游戏窗口即恢复。串流时请保持 Moonlight 窗口在前台，不要开启 "Launch with DX11"。
+
 ## 软件内自动更新（v3.8.28.11 起）
 
 更新源就是本仓库与 CNB / AtomGit 镜像：包内代码、隐蔽层补丁、工坊插件都在更新

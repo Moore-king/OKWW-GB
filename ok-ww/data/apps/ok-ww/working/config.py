@@ -124,7 +124,9 @@ def calculate_pc_exe_path(running_path):
 # 形态: 主机(物理机)跑鸣潮+Sunshine, 本机(如 Windows 虚拟机)跑 okwwgb+Moonlight。
 # 串流模式下"游戏窗口"= Moonlight 串流窗口: 截图走 WGC/BitBlt, 交互走 Pynput
 # (前台输入经 Moonlight 传给主机, PostMessage 到 Moonlight 窗口到不了游戏)。
-# 全部在应用层实现, 不改 ok/ 框架文件。切换模式后需重启软件生效(config 导入期读开关)。
+# 全部在应用层实现, 不改 ok/ 框架文件。日常用法: 不开开关, 直接在"游戏窗口"下拉
+# 点 Moonlight 项——截图目标与输入方式即时切换, 无需重启。开关只保留给"启动就进串流"
+# 的旧用法(config 导入期读一次)。
 
 # Moonlight 客户端进程名两种形态: 安装版 moonlight-qt.exe / 便携版 Moonlight.exe
 # (MoonlightPortable-x64 解压即用, 维护者 VM 实测形态)
@@ -267,7 +269,7 @@ moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS
                                        description='Run OK-WW against the Moonlight streaming window '
                                                    '(host runs the game + Sunshine, this machine streams via Moonlight)',
                                        config_description={
-                                           '启用 Moonlight 串流模式': '把"游戏窗口"定位到 Moonlight 串流窗口；切换后需重启软件生效。串流模式下交互固定为 Pynput(前台输入)，请保持 Moonlight 窗口在前台，且不要开启"Launch with DX11"',
+                                           '启用 Moonlight 串流模式': '可选：让软件启动时就把"游戏窗口"定位到 Moonlight（需重启）。日常不用开这个开关——点开右上角"游戏窗口"下拉选 Moonlight 项，截图和输入即时切换；选回游戏窗口即恢复。请保持 Moonlight 窗口在前台，不要开启"Launch with DX11"',
                                            'Moonlight 程序路径': 'moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',
                                            'Sunshine 主机地址': '运行 Sunshine 的主机 IP，例如 192.168.1.100；留空则"启动"只拉起 Moonlight 不自动串流',
                                            '串流应用名': 'Sunshine 里配置的应用名(在主机 Sunshine Web 页查看)，默认 Desktop 整个桌面',
