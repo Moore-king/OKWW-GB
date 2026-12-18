@@ -33,7 +33,7 @@ ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
              "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
 # root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
 ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
-              "OKWW-GB 串流诊断.cmd", "串流诊断.py",
+              "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
               "CHANGELOG.md", "NOTICE.md", "LICENSE", "首次使用.txt")
 
 # 发行包里绝不能出现的开发文件/本机文件（按包根相对路径判断）

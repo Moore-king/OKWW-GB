@@ -1,18 +1,27 @@
 @echo off
 rem ==========================================================================
-rem  OKWW-GB 串流诊断：在本机采集 moonlight 窗口匹配环境的真实数据，
-rem  结果打印到窗口并写入本目录的 串流诊断结果.txt。只读，不改任何东西。
-rem  与正式启动一致使用管理员权限（窗口枚举行为与权限等级相关）。
+rem  OKWW-GB streaming environment diagnostic (read-only).
+rem  ASCII-only content on purpose: cmd.exe parses batch files with the OEM
+rem  codepage, so any non-ASCII byte here would be mangled on double-click.
+rem  Runs elevated like the real launcher (window enumeration depends on the
+rem  integrity level); if UAC is declined it still runs non-elevated and the
+rem  report itself states which context was used.
 rem ==========================================================================
-chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 fltmc >nul 2>&1
 if errorlevel 1 (
     set "DIAG_SELF=%~f0"
-    powershell -NoProfile -Command "Start-Process -FilePath $env:DIAG_SELF -Verb RunAs"
+    powershell -NoProfile -Command "Start-Process -FilePath $env:DIAG_SELF -Verb RunAs" 2>nul
+    if errorlevel 1 goto RUN
     exit /b
 )
-"%~dp0ok-ww\data\apps\ok-ww\python\python.exe" "%~dp0串流诊断.py"
+:RUN
+"%~dp0ok-ww\data\apps\ok-ww\python\python.exe" "%~dp0streaming_diag.py"
+set "RC=%ERRORLEVEL%"
 echo.
+if not "%RC%"=="0" (
+    echo [exit code %RC%]
+)
 pause
+exit /b %RC%

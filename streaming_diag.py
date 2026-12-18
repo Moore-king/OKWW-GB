@@ -28,6 +28,32 @@ except Exception:
     os_cwd_ok = False
 
 out = io.StringIO()
+WRITTEN = {'done': False}
+
+
+def write_result_file():
+    if WRITTEN['done']:
+        return
+    try:
+        (ROOT / '串流诊断结果.txt').write_text(out.getvalue(), encoding='utf-8')
+        print('\n结果已写入: ' + str(ROOT / '串流诊断结果.txt'))
+        WRITTEN['done'] = True
+    except Exception as e:  # noqa: BLE001
+        print('结果文件写入失败:', e)
+
+
+import atexit
+atexit.register(write_result_file)
+
+
+def _crash_hook(tp, val, tb):
+    import traceback as _tb
+    out.write('\n[诊断脚本自身崩溃——把本文件整体发给维护者]\n')
+    out.write(_tb.format_exception(tp, val, tb)[-1] if isinstance(_tb.format_exception(tp, val, tb), list)
+              else str(_tb.format_exception(tp, val, tb)))
+
+
+sys.excepthook = _crash_hook
 
 
 def emit(line=''):
@@ -136,8 +162,8 @@ if win32gui:
 if not rows:
     emit('    (没有找到任何 moonlight 窗口——moonlight 没开? 或进程权限导致枚举不可见)')
 for hwnd, t, c, visible, enabled, tool in rows:
-    from ok.util import win32_window as _ww
     try:
+        from ok.util import win32_window as _ww
         b = _ww.get_window_bounds(hwnd)
         bounds = f'{b[4]}x{b[5]} @({b[0]},{b[1]})'
     except Exception as e:
@@ -170,6 +196,4 @@ except Exception as e:
 
 emit('')
 emit('诊断结束。请把本文件(串流诊断结果.txt)完整发给维护者。')
-
-(ROOT / '串流诊断结果.txt').write_text(out.getvalue(), encoding='utf-8')
-print('\n结果已写入: ' + str(ROOT / '串流诊断结果.txt'))
+write_result_file()
