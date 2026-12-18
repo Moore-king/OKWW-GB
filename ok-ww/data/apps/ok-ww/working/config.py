@@ -120,6 +120,120 @@ def calculate_pc_exe_path(running_path):
     return str(game_exe_folder / "Wuthering Waves.exe")
 
 
+# ---------------- Moonlight 串流模式 ----------------
+# 形态: 主机(物理机)跑鸣潮+Sunshine, 本机(如 Windows 虚拟机)跑 okwwgb+Moonlight。
+# 串流模式下"游戏窗口"= Moonlight 串流窗口: 截图走 WGC/BitBlt, 交互走 Pynput
+# (前台输入经 Moonlight 传给主机, PostMessage 到 Moonlight 窗口到不了游戏)。
+# 全部在应用层实现, 不改 ok/ 框架文件。切换模式后需重启软件生效(config 导入期读开关)。
+
+MOONLIGHT_EXE = 'moonlight-qt.exe'
+MOONLIGHT_CONFIG_NAME = 'Moonlight Streaming'
+MOONLIGHT_DEFAULTS = {
+    '启用 Moonlight 串流模式': False,
+    'Moonlight 程序路径': '',
+    'Sunshine 主机地址': '',
+    '串流应用名': 'Desktop',
+    '串流命令行参数': '--1080 --display-mode borderless',
+}
+
+
+def _moonlight_json_path():
+    return Path(__file__).resolve().parent / 'configs' / f'{MOONLIGHT_CONFIG_NAME}.json'
+
+
+def _moonlight_config():
+    import json
+    data = dict(MOONLIGHT_DEFAULTS)
+    try:
+        raw = json.loads(_moonlight_json_path().read_text(encoding='utf-8-sig'))
+        if isinstance(raw, dict):
+            for key, value in raw.items():
+                if key in data and value is not None:
+                    data[key] = value
+    except (OSError, ValueError):
+        pass
+    return data
+
+
+def _find_moonlight_exe(user_path=''):
+    import shutil
+    if user_path:
+        path = os.path.expandvars(str(user_path).strip().strip('"'))
+        if path.casefold().endswith('.exe') and Path(path).is_file():
+            return path
+    found = shutil.which(MOONLIGHT_EXE)
+    if found:
+        return found
+    env_candidates = (
+        Path(os.environ.get('ProgramFiles', r'C:\Program Files')),
+        Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')),
+        Path(os.environ.get('LOCALAPPDATA', '')),
+    )
+    for base in env_candidates:
+        if not str(base):
+            continue
+        candidate = base / 'Moonlight Game Streaming Project' / MOONLIGHT_EXE
+        if candidate.is_file():
+            return str(candidate)
+    try:
+        import winreg
+    except ImportError:
+        return None
+    uninstall_key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(root, uninstall_key, 0, winreg.KEY_READ | view) as key:
+                    for index in range(winreg.QueryInfoKey(key)[0]):
+                        try:
+                            with winreg.OpenKey(key, winreg.EnumKey(key, index)) as subkey:
+                                display = _read_registry_value(subkey, "DisplayName", winreg)
+                                if 'moonlight' not in display.casefold():
+                                    continue
+                                for value_name in ("InstallLocation", "InstallPath", "DisplayIcon", "UninstallString"):
+                                    text = os.path.expandvars(
+                                        _read_registry_value(subkey, value_name, winreg).strip().strip('"'))
+                                    if not text:
+                                        continue
+                                    folder = Path(text)
+                                    if folder.suffix.casefold() == '.exe':
+                                        folder = folder.parent
+                                    for candidate in (folder / MOONLIGHT_EXE, folder.parent / MOONLIGHT_EXE):
+                                        if candidate.is_file():
+                                            return str(candidate)
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+    return None
+
+
+def calculate_moonlight_exe_path(running_path):
+    return _find_moonlight_exe(_moonlight_config().get('Moonlight 程序路径'))
+
+
+def get_moonlight_launch_arguments():
+    cfg = _moonlight_config()
+    host = str(cfg.get('Sunshine 主机地址') or '').strip()
+    if not host:
+        return ''
+    app = str(cfg.get('串流应用名') or 'Desktop').strip() or 'Desktop'
+    extra = str(cfg.get('串流命令行参数') or '').strip()
+    return f'stream "{host}" "{app}"' + (f' {extra}' if extra else '')
+
+
+moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS,
+                                       description='Run OK-WW against the Moonlight streaming window '
+                                                   '(host runs the game + Sunshine, this machine streams via Moonlight)',
+                                       config_description={
+                                           '启用 Moonlight 串流模式': '把"游戏窗口"定位到 Moonlight 串流窗口；切换后需重启软件生效。串流模式下交互固定为 Pynput(前台输入)，请保持 Moonlight 窗口在前台，且不要开启"Launch with DX11"',
+                                           'Moonlight 程序路径': 'moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',
+                                           'Sunshine 主机地址': '运行 Sunshine 的主机 IP，例如 192.168.1.100；留空则"启动"只拉起 Moonlight 不自动串流',
+                                           '串流应用名': 'Sunshine 里配置的应用名(在主机 Sunshine Web 页查看)，默认 Desktop 整个桌面',
+                                           '串流命令行参数': '传给 moonlight stream 的额外参数，如分辨率/显示模式',
+                                       }, show_at_tab=True)
+
+
 def blur_area(width, height):
     blur_width = int(0.12 * width)
     blur_height = int(0.024 * height)
@@ -192,7 +306,8 @@ config = {
     'config_folder': 'configs',
     'blur_area': blur_area,
     'gui_icon': 'icons/icon.png',
-    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option, cloud_config_option],
+    'global_configs': [basic_config_option, key_config_option, char_config_option, monthly_card_config_option,
+                       cloud_config_option, moonlight_config_option],
     'ocr': {
         'lib': 'onnxocr',
         'auto_simplify': True,
@@ -221,23 +336,35 @@ config = {
                              'garden_get_confirm_gray', 'the_garden_max', 'garden_shop_close', 'garden_new_stage',
                              'a_garden_restart', 'suisui_forte2', 'e_forte', 'f_break_full']
     },
-    'windows': {  # required  when supporting windows game
-        'top_hwnd_class': [re.compile('CAgreementDlg'), re.compile('CLoginDlg_P_'),
-                           'CefBrowserWindow', 'Chrome_RenderWidgetHostHWND', '#32770',
-                           re.compile('CNativeLoginDlg'), 'Static', 'ComboBox', 'ComboLBox', 'Button'
-                           ],
-        'calculate_pc_exe_path': calculate_pc_exe_path,
-        'launch_arguments': get_game_launch_arguments,
-        'exe': 'Client-Win64-Shipping.exe',
-        'hwnd_class': 'UnrealWindow',
-        'interaction': ['PostMessage', 'Pynput'],
-        'capture_method': ['WGC', 'WGC_HDR','BitBlt_RenderFull'],  # Windows版本支持的话, 优先使用WGC, 否则使用BitBlt_Full
-        'check_hdr': False,
-        'force_no_hdr': False,
-        'check_auto_hdr': True,
-        'check_night_light': True,
-        'force_no_night_light': False,
-    },
+    'windows': (  # required  when supporting windows game
+        {  # Moonlight 串流模式: 窗口=moonlight-qt.exe 的串流窗, 启动=moonlight stream 命令行
+            'calculate_pc_exe_path': calculate_moonlight_exe_path,
+            'launch_arguments': get_moonlight_launch_arguments,
+            'exe': MOONLIGHT_EXE,
+            'interaction': ['Pynput'],  # PostMessage 到串流窗口传不到主机游戏, 只能前台真实输入
+            'capture_method': ['WGC', 'BitBlt_RenderFull'],  # 串流画面是硬件解码渲染, WGC 优先
+            'check_hdr': False,
+            'force_no_hdr': False,
+            'check_auto_hdr': False,
+            'check_night_light': False,
+        } if _moonlight_config().get('启用 Moonlight 串流模式') else {
+            'top_hwnd_class': [re.compile('CAgreementDlg'), re.compile('CLoginDlg_P_'),
+                               'CefBrowserWindow', 'Chrome_RenderWidgetHostHWND', '#32770',
+                               re.compile('CNativeLoginDlg'), 'Static', 'ComboBox', 'ComboLBox', 'Button'
+                               ],
+            'calculate_pc_exe_path': calculate_pc_exe_path,
+            'launch_arguments': get_game_launch_arguments,
+            'exe': 'Client-Win64-Shipping.exe',
+            'hwnd_class': 'UnrealWindow',
+            'interaction': ['PostMessage', 'Pynput'],
+            'capture_method': ['WGC', 'WGC_HDR','BitBlt_RenderFull'],  # Windows版本支持的话, 优先使用WGC, 否则使用BitBlt_Full
+            'check_hdr': False,
+            'force_no_hdr': False,
+            'check_auto_hdr': True,
+            'check_night_light': True,
+            'force_no_night_light': False,
+        }
+    ),
     # Optional: run the PC game in a Windows child session so tasks never move the
     # user's own mouse or keyboard. Uses the 'windows' settings above to find the game.
     'child_session': {
