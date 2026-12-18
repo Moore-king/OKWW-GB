@@ -269,6 +269,51 @@ def _window_is_moonlight(hwnd):
         return False
 
 
+def _moonlight_bounds(hwnd, fallback=None):
+    """取 moonlight 窗口边界; 最小化时 get_window_bounds 返回 0x0@-32000, 不能丢窗口。
+
+    维护者 VM 实测(串流诊断结果.txt): 真串流窗 hwnd=656732 类=SDL_app 可见=True,
+    但最小化状态下 DWM 边界 0x0 @(-32000,-32000)。原来的 `width<=10: continue`
+    会把真串流窗当无效窗口丢掉, 下拉就永远显示"未运行"。
+    依次尝试: DWM 边界 -> GetWindowRect -> 同进程可见 moonlight 窗的边界 ->
+    调用方给的兜底(配置分辨率)。返回 (x, y, width, height, minimized)。
+    """
+    import win32gui
+    from ok.util import win32_window
+    try:
+        x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
+        if width > 10 and height > 10:
+            return x, y, width, height, False
+    except Exception:  # noqa: BLE001
+        pass
+    # 最小化: GetWindowRect 仍给真实尺寸(被 -32000 偏移), 取宽高即可
+    try:
+        left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+        width, height = right - left, bottom - top
+        if width > 10 and height > 10:
+            return left, top, width, height, True
+    except Exception:  # noqa: BLE001
+        pass
+    # 同进程另一个 moonlight 窗(如隐藏的 Qt 主窗/其他 SDL 窗)的边界
+    try:
+        import win32process
+        _tid, pid = win32process.GetWindowThreadProcessId(hwnd)
+        for other_hwnd, _title in _enumerate_moonlight_windows():
+            if other_hwnd == hwnd:
+                continue
+            _tid2, pid2 = win32process.GetWindowThreadProcessId(other_hwnd)
+            if pid2 != pid:
+                continue
+            ox, oy, _ol, _ot, ow, oh, _om = win32_window.get_window_bounds(other_hwnd)
+            if ow > 10 and oh > 10:
+                return ox, oy, ow, oh, True
+    except Exception:  # noqa: BLE001
+        pass
+    if fallback and fallback[0] > 10 and fallback[1] > 10:
+        return 0, 0, fallback[0], fallback[1], True
+    return 0, 0, 0, 0, True
+
+
 def patch_dm_find_hwnd():
     """在 ok.util.window.find_hwnd 的【定义处】统一包装(任何模式安装)。
 
@@ -294,9 +339,8 @@ def patch_dm_find_hwnd():
         if selected_hwnd and _window_is_moonlight(selected_hwnd):
             try:
                 import win32gui
-                if win32gui.IsWindow(selected_hwnd) and win32gui.IsWindowVisible(selected_hwnd):
-                    from ok.util import win32_window
-                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(selected_hwnd)
+                if win32gui.IsWindow(selected_hwnd):
+                    x, y, width, height, minimized = _moonlight_bounds(selected_hwnd)
                     if width > 10 and height > 10:
                         title_text = win32gui.GetWindowText(selected_hwnd)
                         full_path = ''
@@ -307,8 +351,8 @@ def patch_dm_find_hwnd():
                             full_path = psutil.Process(pid).exe()
                         except Exception:  # noqa: BLE001
                             pass
-                        logger.info('selected_hwnd authoritative: hwnd=%s title=%r %dx%d',
-                                    selected_hwnd, title_text, width, height)
+                        logger.info('selected_hwnd authoritative: hwnd=%s title=%r %dx%d minimized=%s',
+                                    selected_hwnd, title_text, width, height, minimized)
                         return (title_text, selected_hwnd, full_path, x, y, width, height, [])
             except Exception:  # noqa: BLE001
                 logger.debug('authoritative selected failed', exc_info=True)
@@ -317,17 +361,16 @@ def patch_dm_find_hwnd():
         if not result[1] and moonlight_mode() and exe_names and \
                 any('moonlight' in str(e).lower() for e in exe_names):
             try:
-                from ok.util import win32_window
                 best = None
                 for hwnd, wtitle in _enumerate_moonlight_windows():
-                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
+                    x, y, width, height, minimized = _moonlight_bounds(hwnd)
                     if width <= 10 or height <= 10:
                         continue
-                    area = width * height
-                    if best is None or area > best[0]:
-                        best = (area, hwnd, wtitle, x, y, width, height)
+                    rank = (0 if minimized else 1, width * height)
+                    if best is None or rank > best[0]:
+                        best = (rank, hwnd, wtitle, x, y, width, height)
                 if best is not None:
-                    _area, hwnd, wtitle, x, y, width, height = best
+                    _rank, hwnd, wtitle, x, y, width, height = best
                     logger.info('moonlight title fallback matched hwnd=%s title=%r %dx%d',
                                 hwnd, wtitle, width, height)
                     return (wtitle, hwnd, '', x, y, width, height, [])
@@ -382,18 +425,26 @@ def patch_live_window_switch():
             # 维护者截图: Moonlight 没开时下拉里"啥都没有"。和上游"游戏窗口"一样,
             # moonlight 项必须始终在下拉里——先找运行中窗口(最大那个), 没开就放一个
             # 未连接的固定项, 点选后窗口出现会自动接上。
-            from ok.util import win32_window
+            fallback_size = None
+            try:
+                from config import config as _app_config
+                _res = (_app_config.get('window_size') or {}).get('resize_to') or []
+                if _res:
+                    fallback_size = tuple(_res[0])
+            except Exception:  # noqa: BLE001
+                pass
             best = None
             for hwnd, wtitle in _enumerate_moonlight_windows():
-                try:
-                    x, y, _l, _t, width, height, _m = win32_window.get_window_bounds(hwnd)
-                except Exception:  # noqa: BLE001
-                    continue
+                x, y, width, height, minimized = _moonlight_bounds(hwnd, fallback_size)
                 if width <= 10 or height <= 10:
                     continue
-                area = width * height
-                if best is None or area > best[0]:
-                    best = (area, hwnd, wtitle, x, y, width, height)
+                # 同样尺寸优先取真正显示串流的那个(非最小化); 最小化窗仅在
+                # 没有正常窗时才作为候选, 否则会选中隐藏的 Qt 主窗。
+                rank = (0 if minimized else 1, width * height)
+                if best is None or rank > best[0]:
+                    best = (rank, hwnd, wtitle, x, y, width, height)
+            if best is not None:
+                best = (best[0][1],) + best[1:]
 
             # 旧身份 pc_<hwnd>/pc_ml_<hwnd> 归一到固定 pc_moonlight, 首选不跳变
             for key, device in list(self.device_dict.items()):

@@ -175,20 +175,23 @@ emit('')
 try:
     import stealthfw.adapters as adapters
     result = adapters.apply()
-    tokens = [t for t in str(result).split() if 'moonlight' in t]
-    emit(f'[4] stealthfw 串流层安装: {tokens if tokens else "(未激活——检查 [1] 的模式开关)"}')
-    import ok.device.DeviceManager as dm
-    if isinstance(win_cfg, dict):
-        exe_filter = win_cfg.get('exe') or list(getattr(app_config, 'MOONLIGHT_EXES', []))
+    tokens = [t for t in str(result).split() if 'moonlight' in t or 'dm_find' in t or 'window_switch' in t]
+    emit(f'[4] stealthfw 串流层安装: {tokens if tokens else "(未激活——检查补丁是否装上)"}')
+    # 用我们补丁的真实路径测: 按 exe/标题枚举 moonlight 窗口(不经 psutil),
+    # 并且看下拉数据源里有没有固定项。原来用 win_cfg["exe"](游戏 exe)测是误报。
+    from stealthfw.moonlight_stream import _enumerate_moonlight_windows, _moonlight_bounds
+    found = _enumerate_moonlight_windows()
+    emit(f'[4b] okwwgb 的 moonlight 窗口枚举(exe/标题, 零psutil): {len(found)} 个')
+    for hwnd, title in found:
+        x, y, w, h, minimized = _moonlight_bounds(hwnd)
+        vis = win32gui.IsWindowVisible(hwnd) if win32gui else '?'
+        emit(f'    hwnd={hwnd} 标题={title!r} 可见={vis} 有效尺寸={w}x{h} 最小化={minimized}')
+        if w <= 10 or h <= 10:
+            emit('       ⚠ 该窗口尺寸无效(连 DWM/GetWindowRect 都拿不到)——请把本文件发给维护者')
+    if found:
+        emit('     → okwwgb 能识别 moonlight 窗口; 下拉里应有 Moonlight 项')
     else:
-        exe_filter = ['moonlight-qt.exe', 'Moonlight.exe']
-    r = dm.find_hwnd(None, exe_filter, 0, 0, player_id=-1, class_name=None,
-                     selected_hwnd=0, top_hwnd_class=None)
-    emit(f'[4b] find_hwnd(exe={exe_filter}) 结果: hwnd={r[1]} 标题={r[0]!r} 尺寸={r[5]}x{r[6]}')
-    if r[1]:
-        emit('     → okwwgb 能看到串流窗口, F9 应可正常捕获')
-    else:
-        emit('     → okwwgb 看不到串流窗口(把本文件发给维护者定位)')
+        emit('     → 枚举不到 moonlight 窗口(确认串流已开始、窗口标题含 Moonlight)')
 except Exception as e:
     import traceback
     emit(f'[4] 匹配测试异常: {type(e).__name__}: {e}')
