@@ -156,14 +156,47 @@ def unpatch_start_gate() -> None:
         StartController._may_launch_game = restore
 
 
+def _enumerate_moonlight_windows():
+    """直接 EnumWindows 按标题收集 Moonlight 窗口——绝不经过 psutil。
+
+    win32_window.find_all_visible_windows 在 psutil 查进程抛 AccessDenied 时
+    直接丢弃该窗口（win32_window.py:479-480 return True 不 append）——串流窗口
+    在枚举这一步就已消失，用它的清单找它等于没找（b049418 的缺陷，维护者实测
+    串流进行中 real_hwnd 仍恒 0 的真根因）。本函数只依赖 user32 可见性/标题，
+    与目标进程权限完全无关。
+    """
+    import win32gui
+    import win32con
+    found = []
+
+    def _cb(hwnd, _extra):
+        try:
+            if not win32gui.IsWindowVisible(hwnd):
+                return True
+            if win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) & 0x00000080:
+                return True  # WS_EX_TOOLWINDOW
+            title = win32gui.GetWindowText(hwnd)
+        except Exception:  # noqa: BLE001
+            return True
+        if title and "moonlight" in title.lower():
+            found.append((hwnd, title))
+        return True
+
+    try:
+        win32gui.EnumWindows(_cb, None)
+    except Exception:  # noqa: BLE001
+        logger.debug("moonlight enum windows failed", exc_info=True)
+    return found
+
+
 def patch_find_hwnd_fallback() -> str:
     """串流模式: 窗口匹配的标题兜底。
 
-    框架 find_hwnd 靠 psutil 查"窗口属于哪个进程"来匹配 exe——当 moonlight 与
-    okwwgb 权限等级不一致时 psutil AccessDenied, 进程名查不到 → 串流窗口被匹配
-    逻辑排除 → real_hwnd 恒 0 → 闸门拒绝/无法附加(2026-12-18 维护者实测撞上)。
-    兜底: exe 路径查询不可靠时, 按窗口标题匹配——Moonlight 串流窗口标题必含
-    "Moonlight"(如 "DESKTOP-JJJAKI28 - Moonlight"), 与进程权限无关。
+    框架 find_hwnd → find_all_visible_windows 靠 psutil 查"窗口属于哪个进程"，
+    AccessDenied 时该窗口被枚举直接丢弃（win32_window.py:479-480）→ 串流窗口
+    匹配不到 → real_hwnd 恒 0 → 闸门拒绝/无法附加(2026-12-18 维护者实测撞上)。
+    兜底: 自行 EnumWindows 按窗口标题匹配——Moonlight 串流窗口标题必含
+    "Moonlight"(如 "DESKTOP-JJAKI28 - Moonlight"), 与进程权限无关。
     只在串流模式生效; DeviceManager 模块内绑定的是 import 时的函数引用, 因此
     补丁必须打在 ok.device.DeviceManager 命名空间上。
     """
@@ -185,9 +218,9 @@ def patch_find_hwnd_fallback() -> str:
         try:
             from ok.util import win32_window
             best = None
-            for hwnd, wtitle, exe_name, full_path in win32_window.find_all_visible_windows():
-                if not wtitle or 'moonlight' not in wtitle.lower():
-                    continue
+            for hwnd, wtitle in _enumerate_moonlight_windows():
+                if selected_hwnd and hwnd == selected_hwnd:
+                    pass  # 用户手动选定同样参与面积比较
                 x, y, _, _, width, height, _m = win32_window.get_window_bounds(hwnd)
                 if width <= 10 or height <= 10:
                     continue
@@ -195,7 +228,7 @@ def patch_find_hwnd_fallback() -> str:
                 if best is None or area > best[0]:
                     best = (area, hwnd, wtitle, x, y, width, height)
             if best is None:
-                logger.warning("moonlight title fallback: no window titled *Moonlight*")
+                logger.warning("moonlight title fallback: no visible window titled *Moonlight*")
                 return result
             _area, hwnd, wtitle, x, y, width, height = best
             logger.info("moonlight title fallback matched hwnd=%s title=%r %dx%d",
