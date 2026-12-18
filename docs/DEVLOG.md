@@ -1,4 +1,4 @@
-2026-12-17 v3.8.31.07：内置默认首页背景图（assets/home_background.jpg，三级回退：自定义→内置→纯色）+ A 方案阶段一（TeamCodeCompat 字节码检测 + 字节码化实验包工具）\n2026-12-17 v3.8.31.06：拟人化全覆盖（微等待 0~10% 新增）+ 短/中档幅度放宽（25%/30%）+ human_delay 32ms + 按下时长 25ms
+2026-12-18 v3.8.31.50：Moonlight 串流输入加固（点击/按键按下>=40ms + 按键释放看护线程, stealthfw/moonlight_stream.py, 借鉴 OKWW-DualPC）+ 任务队列页（src/task_queue/ 三件套, config custom_tabs 注册零框架改动, 方案持久化 configs/TaskQueue.json, 拖拽排序/循环次数/前置条件/失败策略/四计数, 参考 March7thAssistant plan.py + ok-ww-enhanced 重试范式）\n2026-12-17 v3.8.31.07：内置默认首页背景图（assets/home_background.jpg，三级回退：自定义→内置→纯色）+ A 方案阶段一（TeamCodeCompat 字节码检测 + 字节码化实验包工具）\n2026-12-17 v3.8.31.06：拟人化全覆盖（微等待 0~10% 新增）+ 短/中档幅度放宽（25%/30%）+ human_delay 32ms + 按下时长 25ms
 2026-12-17 v3.8.31.05：任务衔接等待三档化（>=5s 超长档 0~35%，战斗不受影响）+ human_delay 上限 16->24ms
 2026-12-17 v3.8.31.04：修复 export 模式 fallback 无限递归（win32gui.PostMessage 被 patch 后 fallback 再调它；coco 侧验证暴露，两项目同修）
 2026-12-17 v3.8.31.03 补：P4 短等待第二档（0.5~2s 加 0~8%，task_wait_short_extra 可调）

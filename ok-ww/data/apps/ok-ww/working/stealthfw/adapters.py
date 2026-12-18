@@ -36,6 +36,7 @@ import sys
 import threading
 
 from stealthfw import enabled, naming, setting
+from stealthfw.moonlight_stream import patch_moonlight_stream
 
 logger = logging.getLogger("stealthfw.adapters")
 
@@ -62,6 +63,7 @@ def apply() -> str:
         ("task_wait_jitter", patch_task_wait_jitter),
         ("dc_cleanup", patch_dc_cleanup),
         ("window_sweep", install_window_sweep),
+        ("moonlight_stream", patch_moonlight_stream),
     ):
         try:
             detail = func()
@@ -1100,4 +1102,16 @@ def uninstall() -> None:
     original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
     if original is not None:
         MainWindow._startup_update_check = original
+    from stealthfw.moonlight_stream import release_all
+    release_all("uninstall")
+    try:
+        from ok.device.interaction_methods.pynput import PynputInteraction
+        for attr in ("click", "send_key", "send_key_down", "send_key_up",
+                     "mouse_down", "mouse_up"):
+            current = getattr(PynputInteraction, attr, None)
+            original = getattr(current, "_sfw_original", None)
+            if original is not None:
+                setattr(PynputInteraction, attr, original)
+    except Exception:  # noqa: BLE001
+        logger.debug("moonlight uninstall skipped", exc_info=True)
     _steps.clear()

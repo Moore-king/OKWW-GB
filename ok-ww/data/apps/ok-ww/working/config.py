@@ -9,7 +9,7 @@ from src.task.process_feature import process_feature
 from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
-version = "v3.8.31.07"
+version = "v3.8.31.50"
 
 
 def _find_most_recently_run_pc_exe():
@@ -287,6 +287,8 @@ cloud_config_option = ConfigOption('Cloud Game', {
 config = {
     'debug': False,  # Optional, default: False
     'custom_tasks': True,
+    # 任务队列页(src/task_queue/queue_tab.py): 拖拽编排 onetime 任务, 方案存 configs/TaskQueue.json
+    'custom_tabs': [["src.task_queue.queue_tab", "TaskQueueTab"]],
     "gui": {
         "type": "qt",
     },
