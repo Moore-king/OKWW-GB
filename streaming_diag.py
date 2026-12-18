@@ -197,6 +197,72 @@ except Exception as e:
     emit(f'[4] 匹配测试异常: {type(e).__name__}: {e}')
     emit(traceback.format_exc())
 
+# ---- 5. 抓一帧: PrintWindow 到底拿到了什么画面(不初始化整个应用) ----
 emit('')
-emit('诊断结束。请把本文件(串流诊断结果.txt)完整发给维护者。')
+emit('[5] 抓帧测试(PrintWindow 对 moonlight 窗口):')
+try:
+    import ctypes
+    import win32ui
+    import win32con
+    _frame = None
+    _target = None
+    # 优先抓标题含 Moonlight 且可见的串流窗(SDL_app), 其次任一 moonlight 窗
+    for hwnd, title in found:
+        if 'moonlight' in title.lower() and win32gui.IsWindowVisible(hwnd):
+            _target = (hwnd, title)
+            break
+    if _target is None and found:
+        _target = found[0]
+    if _target is None:
+        emit('    没有 moonlight 窗口, 跳过抓帧')
+    else:
+        hwnd, title = _target
+        _l, _t, _r, _b = win32gui.GetWindowRect(hwnd)
+        w, h = _r - _l, _b - _t
+        emit(f'    目标 hwnd={hwnd} 标题={title!r} GetWindowRect={w}x{h}')
+        # 最小化窗口 GetWindowRect 无意义, 用同进程可见窗或给个默认尺寸
+        if w <= 10 or h <= 10:
+            for hwnd2, title2 in found:
+                if hwnd2 == hwnd:
+                    continue
+                _l2, _t2, _r2, _b2 = win32gui.GetWindowRect(hwnd2)
+                if _r2 - _l2 > 10 and _b2 - _t2 > 10:
+                    w, h = _r2 - _l2, _b2 - _t2
+                    emit(f'    原窗最小化, 改用同进程窗尺寸 {w}x{h}')
+                    break
+        if w > 10 and h > 10:
+            wnd_dc = win32gui.GetWindowDC(hwnd)
+            dc = win32ui.CreateDCFromHandle(wnd_dc)
+            mem = dc.CreateCompatibleDC()
+            bmp = win32ui.CreateBitmap()
+            bmp.CreateCompatibleBitmap(dc, w, h)
+            mem.SelectObject(bmp)
+            ctypes.windll.user32.PrintWindow(hwnd, mem.GetSafeHdc(), 2)  # PW_RENDERFULLCONTENT
+            import numpy as np
+            bits = bmp.GetBitmapBits(True)
+            frame = np.frombuffer(bits, dtype=np.uint8).reshape(h, w, 4)[:, :, :3]
+            emit(f'    PrintWindow 帧: {w}x{h} 均值={frame.mean():.2f} 标准差={frame.std():.2f} '
+                 f'最小={frame.min()} 最大={frame.max()}')
+            # 存 PNG(供肉眼确认)
+            try:
+                from PIL import Image
+                Image.fromarray(frame).save(str(ROOT / '串流抓帧.png'))
+                emit('    已存 PNG: 串流抓帧.png(请打开肉眼确认是不是游戏画面)')
+            except Exception as e:
+                emit(f'    PNG 保存失败: {type(e).__name__}: {e}')
+            if frame.std() < 3:
+                emit('    ⚠ 画面近似纯色(黑屏/白屏)——PrintWindow 截不到硬件加速串流窗, 这就是任务识别失败的原因')
+            else:
+                emit('    画面有内容; 对比你眼睛看到的画面, 若不一致说明截到的是别的窗口')
+            win32gui.DeleteObject(bmp.GetHandle())
+            mem.DeleteDC()
+            dc.DeleteDC()
+            win32gui.ReleaseDC(hwnd, wnd_dc)
+except Exception as e:
+    import traceback
+    emit(f'[5] 抓帧异常: {type(e).__name__}: {e}')
+    emit(traceback.format_exc())
+
+emit('')
+emit('诊断结束。请把 串流诊断结果.txt 和 串流抓帧.png 两个文件完整发给维护者。')
 write_result_file()
