@@ -1122,7 +1122,7 @@ def uninstall() -> None:
         logger.debug("live window switch uninstall skipped", exc_info=True)
     try:
         from ok.device.interaction_methods.pynput import PynputInteraction
-        for attr in ("click", "send_key", "send_key_down", "send_key_up",
+        for attr in ("clickable", "click", "send_key", "send_key_down", "send_key_up",
                      "mouse_down", "mouse_up"):
             current = getattr(PynputInteraction, attr, None)
             original = getattr(current, "_sfw_original", None)

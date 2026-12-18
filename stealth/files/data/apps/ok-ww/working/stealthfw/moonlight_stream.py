@@ -519,7 +519,7 @@ def patch_live_window_switch():
                     self.config['selected_hwnd'] = 0
                     self.config.save_file()
             if is_moonlight:
-                # WGC 在 Win10 对 Moonlight 的硬件解码串流窗容易失败/黑屏, WGC_HDR 更不合适;
+                # 原版 WGC_NO_BORDER_MIN_BUILD=20348, Win10 直接不可用; WGC_HDR 更不合适;
                 # BitBlt_RenderFull 是屏幕像素复制(串流窗保持前台即可), 对串流最稳。
                 if self._active_capture() != 'BitBlt_RenderFull':
                     self._sfw_ml_prev_capture = self._active_capture() or 'windows'
@@ -578,6 +578,25 @@ def patch_moonlight_stream() -> str:
     if interaction_cls is None or getattr(interaction_cls, _MARK, False):
         return "already-or-missing"
 
+    original_clickable = interaction_cls.clickable
+
+    def clickable(self):
+        # 维护者实测的死结: 用户点 okwwgb 的"开始"按钮后 Moonlight 不再是前台,
+        # 上游 Pynput.clickable() 默认直接返回 False, 任务的键鼠输入整段被跳过。
+        # 打开 keep_on_top 让它在输入前自动把目标窗口置前(框架自带 bring_to_front,
+        # 含 Alt 键技巧绕开 Windows 前台锁), 串流窗回到前台后输入才经 Moonlight
+        # 转发到主机游戏。非 moonlight 设备不碰这个属性, 原行为零变化。
+        try:
+            if _streaming_active():
+                self.keep_on_top = True
+                self._sfw_ml_keep_top_set = True
+            elif getattr(self, '_sfw_ml_keep_top_set', False):
+                self.keep_on_top = False
+                self._sfw_ml_keep_top_set = False
+        except Exception:  # noqa: BLE001
+            logger.debug('moonlight keep_on_top failed', exc_info=True)
+        return original_clickable(self)
+
     original_click = interaction_cls.click
     original_send_key = interaction_cls.send_key
     original_key_down = interaction_cls.send_key_down
@@ -629,13 +648,15 @@ def patch_moonlight_stream() -> str:
         # 串流协议保证 move 先于 press 到达, 无需额外的移动沉降。
         return click(self, x, y, move_back, name, down_time, move, key)
 
+    interaction_cls.clickable = clickable
     interaction_cls.click = click_tracked
     interaction_cls.send_key = send_key
     interaction_cls.send_key_down = send_key_down
     interaction_cls.send_key_up = send_key_up
     interaction_cls.mouse_down = mouse_down
     interaction_cls.mouse_up = mouse_up
-    for attr, original in (("click", original_click), ("send_key", original_send_key),
+    for attr, original in (("clickable", original_clickable), ("click", original_click),
+                           ("send_key", original_send_key),
                            ("send_key_down", original_key_down), ("send_key_up", original_key_up),
                            ("mouse_down", original_mouse_down), ("mouse_up", original_mouse_up)):
         setattr(getattr(interaction_cls, attr), "_sfw_original", original)

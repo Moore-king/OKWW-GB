@@ -30,13 +30,20 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
     可来回切换；卸载时三处补丁与 `find_hwnd` 对称恢复；
   - Moonlight 项始终在下拉里：没开串流时显示"Moonlight（未运行）"（与游戏未启动
     一样是断开项），先点 Moonlight 再开串流会自动接上，不用再点第二次；游戏没开时
-    也保留断开的游戏项，随时能切回。
+    也保留断开的游戏项，随时能切回；
+  - 解决前台死结：用户点 okwwgb 的"开始运行任务"按钮后 Moonlight 会失去前台，
+    上游 Pynput 默认此时直接跳过输入。现在选中 Moonlight 时打开 `keep_on_top`，
+    每次输入前自动把串流窗置回前台（框架自带 bring_to_front，含 Alt 键技巧），
+    按键才经 Moonlight 转发到主机；切回游戏自动关掉，不抢前台。
+  - 拟人化补丁兼容性核实：P1 坐标抖动 / P2 MOVE 轨迹 / P3 按下时长都在
+    `input_guard.post_message()` 里，只作用于 PostMessage 路径——Pynput 不走它，
+    既不会干扰 Moonlight 按键转发，也不对串流输入生效；P4/task_wait 只加等待。
 - **串流输入加固改为随选中状态生效**（借鉴 OKWW-DualPC 双机实测经验，
   stealthfw/moonlight_stream.py）：
   - 选中 moonlight 时点击/按键按下时长放宽到 ≥40ms（10ms 的窗口消息时序在串流
     链路会丢点击），并启用按键释放看护（断线/暂停/退出释放所有按住键）；
   - 选中 moonlight 时截图固定为 **BitBlt_RenderFull**（屏幕像素复制，绕开 WGC 在
-    Win10 对硬件解码串流窗容易失败/黑屏的限制；不走 WGC_HDR），输入固定为
+    Win10（原版门槛 build>=20348，Win10 直接不可用），不走 WGC_HDR），输入固定为
     **Pynput 前台真实键鼠**；切回游戏窗口时两者都自动恢复原设置；
   - 选中游戏窗口时保持上游原 10ms 时序与原捕获方式、零行为变化；不再需要开串流开关。
 - 验证：真实 Portable Moonlight 进程 + 真实应用初始化六项全过（下拉列出 / 标题改成
