@@ -518,17 +518,32 @@ def patch_live_window_switch():
                 if self.config.get('selected_hwnd'):
                     self.config['selected_hwnd'] = 0
                     self.config.save_file()
-            if is_moonlight and self._active_interaction() != 'Pynput':
-                self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
-                self.set_interaction('Pynput')
-                logger.info('moonlight picked: interaction -> Pynput (saved %s)',
-                            self._sfw_ml_prev_interaction)
-            elif not is_moonlight and getattr(self, '_sfw_ml_prev_interaction', None) is not None:
-                previous = self._sfw_ml_prev_interaction
-                self._sfw_ml_prev_interaction = None
-                if self._active_interaction() == 'Pynput':
-                    self.set_interaction(previous)
-                    logger.info('game window picked: interaction restored -> %s', previous)
+            if is_moonlight:
+                # WGC 在 Win10 对 Moonlight 的硬件解码串流窗容易失败/黑屏, WGC_HDR 更不合适;
+                # BitBlt_RenderFull 是屏幕像素复制(串流窗保持前台即可), 对串流最稳。
+                if self._active_capture() != 'BitBlt_RenderFull':
+                    self._sfw_ml_prev_capture = self._active_capture() or 'windows'
+                    self.set_capture('BitBlt_RenderFull')
+                    logger.info('moonlight picked: capture -> BitBlt_RenderFull (saved %s)',
+                                self._sfw_ml_prev_capture)
+                if self._active_interaction() != 'Pynput':
+                    self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
+                    self.set_interaction('Pynput')
+                    logger.info('moonlight picked: interaction -> Pynput (saved %s)',
+                                self._sfw_ml_prev_interaction)
+            else:
+                previous_capture = getattr(self, '_sfw_ml_prev_capture', None)
+                if previous_capture is not None:
+                    self._sfw_ml_prev_capture = None
+                    if self._active_capture() == 'BitBlt_RenderFull':
+                        self.set_capture(previous_capture)
+                        logger.info('game window picked: capture restored -> %s', previous_capture)
+                previous = getattr(self, '_sfw_ml_prev_interaction', None)
+                if previous is not None:
+                    self._sfw_ml_prev_interaction = None
+                    if self._active_interaction() == 'Pynput':
+                        self.set_interaction(previous)
+                        logger.info('game window picked: interaction restored -> %s', previous)
         except Exception:  # noqa: BLE001
             logger.debug('interaction switch on device pick failed', exc_info=True)
         return result
