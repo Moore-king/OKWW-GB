@@ -1,4 +1,4 @@
-2026-12-18 v3.8.31.50：Moonlight 串流加固三项（stealthfw 层, 零框架改动）——①按压>=40ms+按键释放看护; ②F9 启动闸门放行; ③窗口匹配标题兜底(真根因: win32_window.find_all_visible_windows 在 psutil AccessDenied 时直接丢弃窗口, 串流窗口在枚举层就消失; 兜底自建 user32 EnumWindows 零 psutil, 真实窗口端到端三场景验证)。开发过程曾实现任务队列页+增强任务后按维护者要求删除。教训: 窗口匹配类修复必须真窗口真 API 端到端验证, mock 冒烟测不出枚举层丢弃
+2026-12-18 v3.8.31.50：Moonlight 串流加固四项（stealthfw+config 层, 零框架改动）——①按压>=40ms+按键释放看护; ②F9 启动闸门放行; ③窗口匹配标题兜底(自建 user32 EnumWindows 零 psutil, 框架枚举在 psutil AccessDenied 时丢窗口); ④便携版适配(MoonlightPortable 进程名 Moonlight.exe——双名单 exe/自动查找优先扫运行进程/便携目录搜索)。验证: 维护者提供的真实便携包真实启动, 真实窗口端到端四场景 PASS。开发过程曾实现任务队列页+增强任务后按维护者要求删除。教训: 窗口匹配类修复必须真窗口真 API 端到端验证, mock 冒烟测不出枚举层丢弃; 适配形态前先确认用户实际用的是哪个发行形态(安装版 vs 便携版)
 2026-12-17 v3.8.31.05：任务衔接等待三档化（>=5s 超长档 0~35%，战斗不受影响）+ human_delay 上限 16->24ms
 2026-12-17 v3.8.31.04：修复 export 模式 fallback 无限递归（win32gui.PostMessage 被 patch 后 fallback 再调它；coco 侧验证暴露，两项目同修）
 2026-12-17 v3.8.31.03 补：P4 短等待第二档（0.5~2s 加 0~8%，task_wait_short_extra 可调）
