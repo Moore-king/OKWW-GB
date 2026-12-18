@@ -156,6 +156,70 @@ def unpatch_start_gate() -> None:
         StartController._may_launch_game = restore
 
 
+def patch_find_hwnd_fallback() -> str:
+    """串流模式: 窗口匹配的标题兜底。
+
+    框架 find_hwnd 靠 psutil 查"窗口属于哪个进程"来匹配 exe——当 moonlight 与
+    okwwgb 权限等级不一致时 psutil AccessDenied, 进程名查不到 → 串流窗口被匹配
+    逻辑排除 → real_hwnd 恒 0 → 闸门拒绝/无法附加(2026-12-18 维护者实测撞上)。
+    兜底: exe 路径查询不可靠时, 按窗口标题匹配——Moonlight 串流窗口标题必含
+    "Moonlight"(如 "DESKTOP-JJJAKI28 - Moonlight"), 与进程权限无关。
+    只在串流模式生效; DeviceManager 模块内绑定的是 import 时的函数引用, 因此
+    补丁必须打在 ok.device.DeviceManager 命名空间上。
+    """
+    import ok.device.DeviceManager as dm
+    original = dm.find_hwnd
+    if getattr(original, "_sfw_moonlight_title_fallback", False):
+        return "already"
+
+    def find_hwnd_with_fallback(title, exe_names, frame_width, frame_height,
+                                player_id=-1, class_name=None, selected_hwnd=0,
+                                top_hwnd_class=None, last_hwnd=0):
+        result = original(title, exe_names, frame_width, frame_height, player_id,
+                          class_name, selected_hwnd, top_hwnd_class, last_hwnd)
+        if result[1] or not moonlight_mode():
+            return result
+        if not exe_names or not any('moonlight' in str(e).lower() for e in exe_names):
+            return result
+        # 兜底: 按窗口标题匹配 Moonlight 串流窗口, 取面积最大的可见窗口
+        try:
+            from ok.util import win32_window
+            best = None
+            for hwnd, wtitle, exe_name, full_path in win32_window.find_all_visible_windows():
+                if not wtitle or 'moonlight' not in wtitle.lower():
+                    continue
+                x, y, _, _, width, height, _m = win32_window.get_window_bounds(hwnd)
+                if width <= 10 or height <= 10:
+                    continue
+                area = width * height
+                if best is None or area > best[0]:
+                    best = (area, hwnd, wtitle, x, y, width, height)
+            if best is None:
+                logger.warning("moonlight title fallback: no window titled *Moonlight*")
+                return result
+            _area, hwnd, wtitle, x, y, width, height = best
+            logger.info("moonlight title fallback matched hwnd=%s title=%r %dx%d",
+                        hwnd, wtitle, width, height)
+            return (wtitle, hwnd, "", x, y, width, height, [])
+        except Exception:  # noqa: BLE001
+            logger.debug("moonlight title fallback failed", exc_info=True)
+            return result
+
+    find_hwnd_with_fallback._sfw_moonlight_title_fallback = True
+    find_hwnd_with_fallback._sfw_original = original
+    dm.find_hwnd = find_hwnd_with_fallback
+    logger.info("moonlight find_hwnd title fallback installed")
+    return "title-fallback-installed"
+
+
+def unpatch_find_hwnd_fallback() -> None:
+    import ok.device.DeviceManager as dm
+    current = getattr(dm, "find_hwnd", None)
+    restore = getattr(current, "_sfw_original", None)
+    if restore is not None:
+        dm.find_hwnd = restore
+
+
 def patch_moonlight_stream() -> str:
     """串流模式激活时: 放宽 Pynput 点击时序 + 装按键释放看护。失败不影响应用。"""
     if not moonlight_mode():
@@ -235,6 +299,7 @@ def patch_moonlight_stream() -> str:
         threading.Thread(target=_start_watcher_lazy, name="sfw-moonlight-watch-starter",
                          daemon=True).start()
     patch_start_gate()
+    patch_find_hwnd_fallback()
     return f"timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
 
 

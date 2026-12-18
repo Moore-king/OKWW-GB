@@ -1102,12 +1102,16 @@ def uninstall() -> None:
     original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
     if original is not None:
         MainWindow._startup_update_check = original
-    from stealthfw.moonlight_stream import release_all, unpatch_start_gate
+    from stealthfw.moonlight_stream import release_all, unpatch_start_gate, unpatch_find_hwnd_fallback
     release_all("uninstall")
     try:
         unpatch_start_gate()
     except Exception:  # noqa: BLE001
         logger.debug("moonlight gate uninstall skipped", exc_info=True)
+    try:
+        unpatch_find_hwnd_fallback()
+    except Exception:  # noqa: BLE001
+        logger.debug("moonlight find_hwnd uninstall skipped", exc_info=True)
     try:
         from ok.device.interaction_methods.pynput import PynputInteraction
         for attr in ("click", "send_key", "send_key_down", "send_key_up",
