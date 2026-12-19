@@ -6,10 +6,10 @@
 - 框架【原生】支持 browser 设备：config.py 已有 'browser' 组（上游云鸣潮网页版用），
   DeviceManager.update_browser_device 生成下拉项，do_start 自动建
   BrowserCaptureMethod（CDP 驱动 Edge/Chrome）+ BrowserInteraction（CDP 键鼠）；
-- 本层只做三件事，零 config.py 文件改动：
+- 本层只做以下几件事，零 config.py 文件改动：
   ①配置重定向：stealth.json 的 browser_stream.url 指向云玩加共享链接时，把
     config['browser'] 字典原地改写（进程内可恢复）。url 留空 = 不启用，
-    上游云鸣潮配置原样保留。
+    上游云鸣潮配置原样保留。（.52 起 GUI 配置页优先，stealth.json 兜底）
   ②Win10 虚拟机适配：webrtc 模式的帧来自页面 WebRTC <video> 直接抽取 /
     页面截图，根本不用 WGC——但原版在两处用 windows_graphics_available()
     当门禁（update_browser_device 只在 WGC 可用时才放下拉项、start_browser
@@ -19,6 +19,10 @@
     与 Moonlight 同样的"串流丢点击"问题（§10 串流链路输入时序：真实输入要
     跨至少一帧渲染）。把按压放宽到 >=40ms；并跟踪按住的键，暂停/断线/退出
     时释放——粘键在主机上会让角色一直跑。
+  ④启动链路加固（.54~.56）：启动前重跑重定向（GUI 链接保存即生效）、
+    connected 纠偏（页面开着但不是串流页=未连接，同域跳变不算残留）、
+    webrtc 启动容错（上游找不到浏览器原生窗口就关浏览器自毁，而 webrtc
+    抓帧/CDP 键鼠都不需要窗口——豁免之，页面保留继续抓帧）。
 
 实测依据（2026-12-19，扩展接管真机验证）：CDP 合成键鼠对云玩加页面全部
 生效（镜头转动 / 角色位移 / 右键菜单），无需 pointer lock——云玩加"鼠标"
@@ -44,6 +48,7 @@ _MARK_DEV = "_sfw_bs_dev"
 _MARK_START = "_sfw_bs_start"
 _MARK_INTER = "_sfw_bs_inter"
 _MARK_CONN = "_sfw_bs_conn"
+_MARK_ASYNC = "_sfw_bs_async"
 
 _original_browser_config: dict = {}   # config['browser'] 被改字段的进程内快照
 _held_lock = threading.Lock()
@@ -240,12 +245,29 @@ def _bs_page_url(capture) -> str:
         return ''
 
 
-def _bs_page_needs_navigation(capture) -> bool:
-    """页面开着但开的不是目标串流页 → 需要纠正导航(.55)。
+def _bs_same_site(a: str, b: str) -> bool:
+    """URL 同站判定（忽略 query/fragment）。
 
-    上游 connected() 只看 page 是否存在, 不看开的是什么页: Edge 里残留的
-    旧页面(如一次失败尝试留下的云鸣潮页)会让 do_start 以为"已连接"而跳过
-    start_browser, 任何重定向都没机会执行, 抓帧永远对着旧页面。
+    云玩加加入会话后页面地址会跳变（share#token=xxx → 会话页），逐字符比对
+    会把正常串流误判成"残留旧页"反复重导航；残留页（如上游云鸣潮）与串流
+    链接是不同域名，域名比对足以区分。
+    """
+    from urllib.parse import urlparse
+    try:
+        pa, pb = urlparse(a), urlparse(b)
+        return bool(pa.netloc) and pa.netloc == pb.netloc
+    except Exception:  # noqa: BLE001
+        return a == b
+
+
+def _bs_page_needs_navigation(capture) -> bool:
+    """页面开着但开的不是目标串流页 → 需要纠正导航(.55/.56)。
+
+    只在用户显式点"启动鸣潮"时经 start wrapper 调用：用精确 URL 比对——
+    页面 URL 与设置页链接有任何差异（包括换新 token 的链接）都重新导航，
+    保证"换链接 → 点启动 → 切到新页"。
+    （框架周期性调用的 connected() 用 _bs_same_site 同域判定，见下——
+    云玩加加入会话后页面地址会跳变，精确比对会把正常串流误判成残留页。）
     """
     target = browser_stream_url()
     if not target:
@@ -292,7 +314,10 @@ def patch_browser_stream() -> str:
                 if isinstance(self.capture_method, BrowserCaptureMethod):
                     connected = self.capture_method.connected()
                 if url:
-                    nick = str(cfg.get('nick') or default_nick)
+                    # .56: nick 固定用本层命名, 不取 cfg['nick']——上游 config['browser']
+                    # 自带 nick"云游戏(需要Win11并安装Chrome或Edge)", 配置态会顶掉
+                    # "浏览器串流(云玩加)", 用户看到以为设备被换成了云鸣潮。
+                    nick = default_nick
                     address = url
                 else:
                     nick = f'{default_nick}（未配置链接）'
@@ -348,6 +373,14 @@ def patch_browser_stream() -> str:
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped, '
                             'page_missing=%s)', self.page is None or self.page.is_closed())
                 self.run_in_loop(self._start_browser_async())
+                # .56: run_in_loop 会吞掉异常只打日志——浏览器没起来/页面没开成时
+                # 上游静默失败, 用户只看到"无法启动游戏"不知道为什么。给出可见指引。
+                if self.browser is None or self.page is None or self.page.is_closed():
+                    raise RuntimeError(
+                        '浏览器串流启动失败：页面没能打开或中途被关闭。常见原因：本机没有安装'
+                        'Edge/Chrome 或浏览器正在更新；共享链接已过期（有效期最长 1 小时，请在主机'
+                        '重新生成后填入设置页）。详细原因请点软件主界面"打开文件夹"，把 logs 目录里'
+                        '最新的日志文件发给开发者。')
                 return
             return original_start(self)
 
@@ -355,6 +388,37 @@ def patch_browser_stream() -> str:
         start_browser_no_wgc_gate._sfw_original = original_start
         BrowserCaptureMethod.start_browser = start_browser_no_wgc_gate
         steps.append('start-gate:patched')
+
+    # ③'' webrtc 启动容错(.56): 上游 _launch_browser_async 尾部要求 10 秒内用页面
+    #    标题找到浏览器原生窗口(find_hwnd, 用于 wgc 抓帧/窗口几何), 找不到就
+    #    raise CaptureException, _start_browser_async 随即 _close_async 把页面和
+    #    浏览器整个关掉——实测表现: 串流页弹出→约10秒后自动消失→"无法启动游戏"。
+    #    而 webrtc 抓帧走页面 WebRTC/截图(_webrtc_or_screenshot_frame), 键鼠走
+    #    CDP 纯页面坐标(BrowserInteraction 不碰 hwnd)——窗口找不到对 webrtc 是
+    #    非致命问题。浏览器已起来、页面已导航时吞掉窗口类异常, hwnd 置 0 继续;
+    #    浏览器本身没起来(launch 失败)照旧 raise。
+    original_launch = BrowserCaptureMethod._launch_browser_async
+    if not getattr(original_launch, _MARK_ASYNC, False):
+
+        async def launch_webrtc_tolerant(self):
+            try:
+                await original_launch(self)
+            except Exception as exc:  # noqa: BLE001
+                if (self.capture_mode == 'webrtc'
+                        and getattr(self, 'browser', None) is not None
+                        and getattr(self, 'page', None) is not None
+                        and not self.page.is_closed()):
+                    logger.warning('browser_stream: webrtc tolerates launch-tail failure '
+                                   '(page stays open; page-only capture needs no native '
+                                   'window): %s', exc)
+                    self.hwnd = 0
+                    return
+                raise
+
+        launch_webrtc_tolerant._sfw_bs_async = True
+        launch_webrtc_tolerant._sfw_original = original_launch
+        BrowserCaptureMethod._launch_browser_async = launch_webrtc_tolerant
+        steps.append('launch-tolerant:patched')
 
     # ③' connected 纠偏(.55): 上游 connected() 只看 page 是否存在/未关, 不看开的是什么页。
     #    Edge 里残留旧页面(如失败尝试留下的云鸣潮页)时 do_start 误判"已连接"而跳过
@@ -375,7 +439,7 @@ def patch_browser_stream() -> str:
                 page_url = str(self.page.url or '')
             except Exception:  # noqa: BLE001
                 return ok
-            if page_url.rstrip('/') == target.rstrip('/'):
+            if _bs_same_site(page_url, target):
                 return True
             logger.info('browser_stream: page %s != target link -> report not connected, '
                         'do_start will re-navigate', page_url)
@@ -465,6 +529,11 @@ def unpatch_browser_stream() -> None:
             restore_conn = getattr(current_conn, '_sfw_original', None)
             if restore_conn is not None:
                 BrowserCaptureMethod.connected = restore_conn
+        current_async = BrowserCaptureMethod._launch_browser_async
+        if getattr(current_async, _MARK_ASYNC, False):
+            restore_async = getattr(current_async, '_sfw_original', None)
+            if restore_async is not None:
+                BrowserCaptureMethod._launch_browser_async = restore_async
         if getattr(BrowserInteraction, _MARK_INTER, False):
             for attr in ('click', 'send_key', 'send_key_down', 'send_key_up'):
                 wrapped = getattr(BrowserInteraction, attr, None)
