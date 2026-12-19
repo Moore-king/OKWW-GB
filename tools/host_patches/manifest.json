@@ -61,6 +61,12 @@
       "base_sha1": "79e2dcfc6db5e9a763c04c9963da2cee53eb6642",
       "patched_sha1": "da12b29b9784d4c133b208cd15deddced9d7b570",
       "note": "增量更新(2026-12-16 v3.8.31 同步时补登记): 变更的 root_files 条目并入增量包(root/root_deleted 键), 增量更新保持安装根(含 stealth 树)与发行包一致。版本校验已改用上游 .31 原生 validate_identity(比旧补丁更强)"
+    },
+    {
+      "path": "config.py",
+      "base_sha1": "414670f6ad83dce3bf7ab84d6f83b1494bd424ef",
+      "patched_sha1": "c44a730ff2744867db68b03382fe369c0ac0b98b",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(config option 页, 已默认停用)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方 config.py(GitHub raw 2026-12-19 补登记, 此前漏登记)"
     }
   ]
 }

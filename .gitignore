@@ -29,3 +29,9 @@ _backup_*/
 # coco_battle 附加数据（随 Release 附件 coco_data 分发，不进仓库；见 v3.8.30.20）
 ok-ww/data/apps/ok-ww/working/assets/char_heads/
 ok-ww/data/apps/ok-ww/working/configs/home_background.*
+
+# 测试/工具在仓库根误生成的浏览器缓存(只挡 working/cache/ 不够)
+cache/
+
+# 测试/工具在仓库根误生成的浏览器缓存(只挡 working/cache/ 不够)
+cache/

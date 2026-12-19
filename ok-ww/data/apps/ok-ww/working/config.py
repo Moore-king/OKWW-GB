@@ -268,14 +268,16 @@ def get_moonlight_launch_arguments():
 
 
 moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS,
-                                       description='Run OK-WW against the Moonlight streaming window '
+                                       description='【未完善·默认停用（2026-12-19）】Moonlight 适配未跑通，'
+                                                   '代码保留等人开发；本页各开关当前均不生效，串流请改用浏览器串流（云玩加）方案。'
+                                                   '原说明：Run OK-WW against the Moonlight streaming window '
                                                    '(host runs the game + Sunshine, this machine streams via Moonlight)',
                                        config_description={
-                                           '启用 Moonlight 串流模式': '可选：让软件启动时就把"游戏窗口"定位到 Moonlight（需重启）。日常不用开这个开关——点开右上角"游戏窗口"下拉选 Moonlight 项，截图和输入即时切换；选回游戏窗口即恢复。请保持 Moonlight 窗口在前台，不要开启"Launch with DX11"',
-                                           'Moonlight 程序路径': 'moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',
-                                           'Sunshine 主机地址': '运行 Sunshine 的主机 IP，例如 192.168.1.100；留空则"启动"只拉起 Moonlight 不自动串流',
-                                           '串流应用名': 'Sunshine 里配置的应用名(在主机 Sunshine Web 页查看)，默认 Desktop 整个桌面',
-                                           '串流命令行参数': '传给 moonlight stream 的额外参数，如分辨率/显示模式',
+                                           '启用 Moonlight 串流模式': '【当前无效】Moonlight 适配层已默认停用（未完善），此开关暂不起作用，保留备日后开发',
+                                           'Moonlight 程序路径': '【当前无效】moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',
+                                           'Sunshine 主机地址': '【当前无效】运行 Sunshine 的主机 IP，例如 192.168.1.100',
+                                           '串流应用名': '【当前无效】Sunshine 里配置的应用名(在主机 Sunshine Web 页查看)，默认 Desktop 整个桌面',
+                                           '串流命令行参数': '【当前无效】传给 moonlight stream 的额外参数，如分辨率/显示模式',
                                        }, show_at_tab=True)
 
 
