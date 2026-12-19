@@ -22,8 +22,11 @@ browser 设备收流——CDP 合成键鼠（**不需要前台**，Moonlight 时
 解除）+ WebRTC 直接抽取页面视频帧（窗口被遮挡/最小化也能抓，不依赖 WGC）。
 
 - 配置：`stealth.json` 的 `browser_stream.url` 填云玩加共享链接（协作控制、
-  有效期选"无限制"）即启用；留空 = 不启用，上游云鸣潮网页版配置原样保留。
-  `config.py` 的 browser 组是**运行时原地重定向**，零 config.py 文件改动。
+  有效期选"无限制"）即启用。`config.py` 的 browser 组是**运行时原地重定向**，
+  零 config.py 文件改动。
+- **下拉常驻**（维护者要求）：browser 设备不再依赖 WGC/链接配置，"浏览器串流(云玩加)"
+  始终出现在游戏窗口下拉；未填链接显示"（未配置链接）"，点启动给出配置指引。
+  原上游"云游戏"网页版入口由本功能接管（云玩加链接未配置时无法走原网页版）。
 - 两个 Win10 虚拟机适配补丁（webrtc 模式不依赖 WGC，绕开原版
   `windows_graphics_available` 门禁；wgc 模式保持原语义）：
   ① `update_browser_device` 无 WGC 时也把 browser 设备放进下拉；
@@ -33,9 +36,9 @@ browser 设备收流——CDP 合成键鼠（**不需要前台**，Moonlight 时
 - 框架自带 `fake_pointer_lock`：页面请求 pointer lock 时伪造授权成功，窗口
   不必在 OS 前台。
 - 卸载对称恢复（config 快照还原 + 三处补丁还原）。
-- 验证：内置运行时 20/20 PASS（配置重定向/三个补丁安装与卸载/stub 下拉门禁/
-  真机端到端——真实拉起 Edge、CDP 抓帧 720p、键鼠交互、干净关闭）；真机实测
-  链路见 docs/browser-streaming.md。
+- 验证：内置运行时 22/22 PASS（配置重定向/四个补丁安装与卸载/常驻下拉未配置态/
+  启动指引/真机端到端——真实拉起 Edge、CDP 抓帧 720p、键鼠交互、干净关闭）；
+  真机实测链路见 docs/browser-streaming.md。
 
 **Moonlight 串流层（虚拟机成果合并，2026-12-19）**【未完善，补丁默认停用——
 维护者 2026-12-19 决定：适配未跑通（能截图但问题多），代码保留等人开发；

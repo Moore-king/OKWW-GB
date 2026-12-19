@@ -243,25 +243,34 @@ def patch_browser_stream() -> str:
         def update_browser_device_no_wgc_gate(self):
             original_update(self)
             try:
-                if ('browser' in self.device_dict or not self.browser_config
-                        or not browser_stream_url()):
-                    return
-                width, height = self.browser_config.get('resolution', (1280, 720))
+                # 常驻下拉(维护者 2026-12-19 要求): browser 设备不再依赖 WGC/链接配置,
+                # 无链接时显示"未配置链接"并在启动时给出指引(见 start_browser 门禁)。
+                url = browser_stream_url()
+                cfg = self.browser_config if isinstance(self.browser_config, dict) else {}
+                default_nick = str(_bs_setting('nick') or '浏览器串流(云玩加)')
+                res = cfg.get('resolution') or _bs_setting('resolution') or (1920, 1080)
+                width, height = int(res[0]), int(res[1])
                 connected = False
                 if isinstance(self.capture_method, BrowserCaptureMethod):
                     connected = self.capture_method.connected()
+                if url:
+                    nick = str(cfg.get('nick') or default_nick)
+                    address = url
+                else:
+                    nick = f'{default_nick}（未配置链接）'
+                    address = None
                 self.device_dict['browser'] = {
-                    "address": self.browser_config.get('url'),
+                    "address": address,
                     "imei": 'browser',
                     "device": "browser",
-                    "nick": self.browser_config.get('nick', 'Browser'),
+                    "nick": nick,
                     "width": width,
                     "height": height,
                     "connected": connected,
                     "resolution": f"{width}x{height}",
                 }
-                logger.info('browser_stream: browser device added without WGC gate '
-                            '(webrtc mode does not need WGC)')
+                logger.info('browser_stream: browser device pinned to dropdown '
+                            '(configured=%s, webrtc mode does not need WGC)', bool(url))
             except Exception:  # noqa: BLE001
                 logger.debug('browser device add failed', exc_info=True)
 
@@ -276,6 +285,12 @@ def patch_browser_stream() -> str:
     if not getattr(original_start, _MARK_START, False):
 
         def start_browser_no_wgc_gate(self):
+            if not browser_stream_url():
+                raise RuntimeError(
+                    '浏览器串流(云玩加)未配置链接：先在云玩加建共享链接(协作控制/无限制)，'
+                    '再把链接填进 stealth.json 的 browser_stream.url'
+                    '(文件位置 ok-ww/data/apps/ok-ww/working/stealth.json)，'
+                    '填完重启软件，下拉重新选"浏览器串流(云玩加)"')
             if self.capture_mode == 'webrtc' and (self.page is None or self.page.is_closed()):
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped)')
                 self.run_in_loop(self._start_browser_async())

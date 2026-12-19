@@ -268,10 +268,11 @@ def get_moonlight_launch_arguments():
 
 
 moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS,
-                                       description='【未完善·默认停用（2026-12-19）】Moonlight 适配未跑通，'
-                                                   '代码保留等人开发；本页各开关当前均不生效，串流请改用浏览器串流（云玩加）方案。'
-                                                   '原说明：Run OK-WW against the Moonlight streaming window '
-                                                   '(host runs the game + Sunshine, this machine streams via Moonlight)',
+                                       description='【未完善·默认停用（2026-12-19）】Moonlight 适配未跑通，代码保留等人开发。'
+                                                   '失败主因：①输入必须占用真实前台（Pynput 真实键鼠，自动化期间和人抢键鼠，无法并行）；'
+                                                   '②虚拟机内抓帧/识别链路问题多（WGC Win10 门槛强开未真机验证、串流窗最小化/遮挡识别坑）。'
+                                                   '方案已被"浏览器串流(云玩加)"替代（不需要前台）。详细复盘见 docs/moonlight-streaming.md 末尾。'
+                                                   '本页各开关当前均不生效。',
                                        config_description={
                                            '启用 Moonlight 串流模式': '【当前无效】Moonlight 适配层已默认停用（未完善），此开关暂不起作用，保留备日后开发',
                                            'Moonlight 程序路径': '【当前无效】moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',

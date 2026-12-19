@@ -67,6 +67,18 @@
       "base_sha1": "414670f6ad83dce3bf7ab84d6f83b1494bd424ef",
       "patched_sha1": "c44a730ff2744867db68b03382fe369c0ac0b98b",
       "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(config option 页, 已默认停用)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方 config.py(GitHub raw 2026-12-19 补登记, 此前漏登记)"
+    },
+    {
+      "path": ".gitignore",
+      "base_sha1": "78d738871f9bb6edbc2c943c007d0b4c5bc744fe",
+      "patched_sha1": "bda559df44007398b97b1da856f32709e2525a76",
+      "note": "打包态 .gitignore(93B: pycache/venv/ok_import/logs), 替换上游仓库级 1033B 版; 仓库同步时保留上游版供仓库形态"
+    },
+    {
+      "path": "requirements.txt",
+      "base_sha1": "d5a113d773bf570cf58f8624f406e5349e7ae467",
+      "patched_sha1": "acb7d10931b8adb21a41e507dedbd7a3caeb3e1a",
+      "note": "移除 ok-script[ocr,qt]==3.0.27 与 pyappify[standalone]==1.0.29 两行(内置运行时已带, 避免启动器重复安装)"
     }
   ]
 }
