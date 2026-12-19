@@ -307,7 +307,18 @@ def patch_browser_stream() -> str:
                     '浏览器串流(云玩加)未配置链接：①主机云玩加生成共享链接(控制权限选"协作控制"、'
                     '分享持续时间选"无限制"；链接有效期最长1小时, 过期请回主机重新生成)；'
                     '②打开软件设置页"浏览器串流(云玩加)"，把链接填进'
-                    '"云玩加共享链接"后重启软件；③下拉重新选"浏览器串流(云玩加)"点"启动鸣潮"')
+                    '"云玩加共享链接"保存(立即生效, 无需重启)；③下拉重新选"浏览器串流(云玩加)"点"启动鸣潮"')
+            # 启动前重跑重定向(.54 修复): 重定向原本只在进程启动(apply)时执行一次,
+            # 启动后才在 GUI 填链接的话 config['browser'].url 仍是上游云鸣潮地址,
+            # 门禁看到新链接放行、导航却走旧 URL——用户实测"填了链接打开的是云鸣潮"。
+            # config['browser'] 与 BrowserCaptureMethod.config 是同一个 dict 引用,
+            # 原地改写启动时即生效, 无需重启。
+            try:
+                from config import config as _app_config
+                result = configure_browser_config(_app_config)
+                logger.info('browser_stream: pre-start redirect -> %s', result)
+            except Exception:  # noqa: BLE001
+                logger.debug('browser_stream pre-start redirect failed', exc_info=True)
             if self.capture_mode == 'webrtc' and (self.page is None or self.page.is_closed()):
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped)')
                 self.run_in_loop(self._start_browser_async())

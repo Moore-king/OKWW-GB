@@ -65,7 +65,7 @@
     {
       "path": "config.py",
       "base_sha1": "b3f5a377a3b8f32a562b9b1e3c21c0889543a12c",
-      "patched_sha1": "e24b851c6b329df95c15850565f2e6084e473a11",
+      "patched_sha1": "4a63693302c89e74b558bbaccaa5ffe554108caa",
       "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一)"
     },
     {
