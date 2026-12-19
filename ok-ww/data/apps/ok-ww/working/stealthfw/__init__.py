@@ -128,6 +128,8 @@ DEFAULTS: dict = {
         "click_up_extra_ms": [0, 25],
     },
     # Moonlight 串流模式: Pynput 是前台真实键鼠, 串流窗不是前台时输入全丢。
+    # 【未完善, 补丁默认停用(维护者 2026-12-19)】配置结构保留等人开发,
+    # 补丁启停见 adapters.py apply()。
     "moonlight": {
         # 串流窗在 focus_loss_window_seconds 秒内丢失前台达到 focus_loss_limit 次
         # (有人在和 bot 抢前台) -> 暂停任务并提示, 而不是默默丢输入到超时。

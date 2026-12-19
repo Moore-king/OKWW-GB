@@ -1,5 +1,10 @@
 """Moonlight 串流模式的输入链路加固（仅在串流模式激活时生效）。
 
+【状态：未完善，默认停用（维护者 2026-12-19 决定）】
+VM 合并成果，Moonlight 适配未跑通（能截图但问题多）；本模块补丁已从
+adapters.apply() 注释停用，代码保留等人开发。重新启用见 adapters.py
+apply() 列表内的注释说明。方向已转向浏览器串流（browser_stream.py）。
+
 背景（OKWW-DualPC interaction.py 的双机经验）：
 - 真实输入要跨过至少一帧渲染才被游戏收到——串流链路上是"编码→网络→解码→
   主机游戏"，上游 Pynput 点击的 down_time 默认 10ms 是窗口消息语义，串流下

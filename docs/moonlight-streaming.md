@@ -1,5 +1,10 @@
 # Moonlight 串流模式使用说明
 
+> **【状态：未完善，当前版本默认停用（维护者 2026-12-19 决定）】**
+> Moonlight 适配未跑通（能截图但问题多），本功能相关补丁已默认停用，
+> 代码保留等人开发。当前推荐的串流方案见 [browser-streaming.md](browser-streaming.md)。
+> 以下说明保留，供后续开发参考。
+
 > 形态：一台电脑跑两摊事——**主机（物理机）跑鸣潮 + Sunshine**，**虚拟机跑 okwwgb + Moonlight**。
 > okwwgb 在虚拟机里对"Moonlight 串流窗口"截图、发前台键鼠输入，输入经 Moonlight 传回主机游戏。
 > 本功能全部在应用层（config.py）实现，零 ok/ 框架改动。

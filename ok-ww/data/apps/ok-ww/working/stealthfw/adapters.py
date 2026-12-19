@@ -36,6 +36,9 @@ import sys
 import threading
 
 from stealthfw import enabled, naming, setting
+# ---- moonlight 适配组（未完善，默认停用，维护者 2026-12-19 决定）----
+# 代码保留等人开发；补丁从 apply() 列表注释掉，运行时零影响。
+# 重新启用：把 apply() 里对应四行取消注释即可（卸载链已对称保留，装卸幂等）。
 from stealthfw.moonlight_stream import (patch_moonlight_stream, patch_dm_find_hwnd,
                                         patch_live_window_switch, patch_wgc_win10)
 from stealthfw.browser_stream import patch_browser_stream, unpatch_browser_stream
@@ -65,10 +68,11 @@ def apply() -> str:
         ("task_wait_jitter", patch_task_wait_jitter),
         ("dc_cleanup", patch_dc_cleanup),
         ("window_sweep", install_window_sweep),
-        ("dm_find_hwnd", patch_dm_find_hwnd),
-        ("window_switch", patch_live_window_switch),
-        ("moonlight_stream", patch_moonlight_stream),
-        ("wgc_win10", patch_wgc_win10),
+        # ---- moonlight 适配组：未完善（VM 合并成果，适配未跑通），默认停用 ----
+        # ("dm_find_hwnd", patch_dm_find_hwnd),
+        # ("window_switch", patch_live_window_switch),
+        # ("moonlight_stream", patch_moonlight_stream),
+        # ("wgc_win10", patch_wgc_win10),
         ("browser_stream", patch_browser_stream),
     ):
         try:
