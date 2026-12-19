@@ -95,6 +95,12 @@
   ① `DeviceManager.update_browser_device`：原调用后若无 browser 项且重定向
   已启用 → 补一个（去 WGC 前置条件）；② `BrowserCaptureMethod.start_browser`：
   `capture_mode=='webrtc'` 时跳过 WGC 检查（wgc 模式保持原语义）。
+- **启动链路加固**（.54~.56）：③ 启动前重跑配置重定向（GUI 链接保存即生效）；
+  ④ `connected()` 纠偏——页面开着但不是串流域=未连接（同域判定，云玩加加入
+  会话后的地址跳变不误判），显式启动时精确比对（换新链接必切新页）；
+  ⑤ `_launch_browser_async` webrtc 容错——上游找不到浏览器原生窗口就自毁
+  关浏览器，而 webrtc 抓帧/CDP 键鼠都不需要窗口，浏览器已起来时豁免继续；
+  ⑥ 启动失败不再静默：`run_in_loop` 吞异常后兜底检查，失败给出排查指引。
 - **串流输入时序**（§10 串流链路输入时序同款）：`BrowserInteraction.click/
   send_key` 按压 >= 40ms（仅 browser 设备选中时生效）；`send_key_down` 记入
   按住表，看护线程在暂停/断线/退出时释放（防主机粘键）。
@@ -108,7 +114,8 @@
   重新生成并重新填入；已连接的会话按"分享持续时间"走（选无限制可长期挂机）；
   链接是用户数据（stealth.json/configs 机器本地），不随更新清单走；
 - 浏览器视口由 CDP 锁定为 `resolution`（默认 1920x1080），窗口本体可能超出
-  屏幕边界——不影响抓帧与输入（都不走窗口），介意观感可把 VM 屏幕调大或把
+  屏幕边界——不影响抓帧与输入（都不走窗口）；窗口"找不到"在 webrtc 模式下
+  也不再是错误（.56 容错，页面保留继续抓帧），介意观感可把 VM 屏幕调大或把
   resolution 降到 1280x720（识别精度降一档）；
 - 云玩加页面 DOM 对无障碍工具不可见（canvas 渲染），WebRTC 抽帧的 TAP_JS
   走 CDP evaluate，不受影响；若页面结构变化导致抽帧失败，自动回落页面截图；
