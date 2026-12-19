@@ -43,6 +43,7 @@ WATCH_INTERVAL = 0.5
 _MARK_DEV = "_sfw_bs_dev"
 _MARK_START = "_sfw_bs_start"
 _MARK_INTER = "_sfw_bs_inter"
+_MARK_CONN = "_sfw_bs_conn"
 
 _original_browser_config: dict = {}   # config['browser'] 被改字段的进程内快照
 _held_lock = threading.Lock()
@@ -232,6 +233,26 @@ def _start_watcher_lazy(timeout=600) -> None:
     logger.info("browser_stream release watcher started")
 
 
+def _bs_page_url(capture) -> str:
+    try:
+        return str(capture.page.url or '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _bs_page_needs_navigation(capture) -> bool:
+    """页面开着但开的不是目标串流页 → 需要纠正导航(.55)。
+
+    上游 connected() 只看 page 是否存在, 不看开的是什么页: Edge 里残留的
+    旧页面(如一次失败尝试留下的云鸣潮页)会让 do_start 以为"已连接"而跳过
+    start_browser, 任何重定向都没机会执行, 抓帧永远对着旧页面。
+    """
+    target = browser_stream_url()
+    if not target:
+        return False
+    return _bs_page_url(capture).rstrip('/') != target.rstrip('/')
+
+
 # ---- 补丁 --------------------------------------------------------------------
 
 def patch_browser_stream() -> str:
@@ -319,8 +340,13 @@ def patch_browser_stream() -> str:
                 logger.info('browser_stream: pre-start redirect -> %s', result)
             except Exception:  # noqa: BLE001
                 logger.debug('browser_stream pre-start redirect failed', exc_info=True)
-            if self.capture_mode == 'webrtc' and (self.page is None or self.page.is_closed()):
-                logger.info('browser_stream: start browser (webrtc, WGC gate skipped)')
+            if self.capture_mode == 'webrtc' and (
+                    self.page is None or self.page.is_closed() or _bs_page_needs_navigation(self)):
+                # .55: 页面开着但不是目标页(旧尝试残留)也强制走 _start_browser_async——
+                # 它会对 URL 匹配的页复用、对残留页 goto 目标链接并注入抓帧 JS、关掉多余页。
+                # 原版 start_browser 对"页面已开"直接 return 不导航, 残留页永远纠正不了。
+                logger.info('browser_stream: start browser (webrtc, WGC gate skipped, '
+                            'page_missing=%s)', self.page is None or self.page.is_closed())
                 self.run_in_loop(self._start_browser_async())
                 return
             return original_start(self)
@@ -329,6 +355,36 @@ def patch_browser_stream() -> str:
         start_browser_no_wgc_gate._sfw_original = original_start
         BrowserCaptureMethod.start_browser = start_browser_no_wgc_gate
         steps.append('start-gate:patched')
+
+    # ③' connected 纠偏(.55): 上游 connected() 只看 page 是否存在/未关, 不看开的是什么页。
+    #    Edge 里残留旧页面(如失败尝试留下的云鸣潮页)时 do_start 误判"已连接"而跳过
+    #    start_browser, 重定向永远没机会执行——页面 URL 与目标串流链接不符时视为未连接,
+    #    让 do_start 走 start_browser(由 ③ 的分支纠正导航)。未配置链接时不介入, 上游
+    #    云鸣潮网页版形态原样。
+    original_connected = BrowserCaptureMethod.connected
+    if not getattr(original_connected, _MARK_CONN, False):
+
+        def connected_not_stale(self):
+            ok = original_connected(self)
+            if not ok:
+                return False
+            target = browser_stream_url()
+            if not target:
+                return ok
+            try:
+                page_url = str(self.page.url or '')
+            except Exception:  # noqa: BLE001
+                return ok
+            if page_url.rstrip('/') == target.rstrip('/'):
+                return True
+            logger.info('browser_stream: page %s != target link -> report not connected, '
+                        'do_start will re-navigate', page_url)
+            return False
+
+        connected_not_stale._sfw_bs_conn = True
+        connected_not_stale._sfw_original = original_connected
+        BrowserCaptureMethod.connected = connected_not_stale
+        steps.append('connected-stale:patched')
 
     # ④ 串流输入时序：CDP 按压 >= 40ms（跨至少一帧串流），按住的键进释放看护。
     interaction_cls = BrowserInteraction
@@ -404,6 +460,11 @@ def unpatch_browser_stream() -> None:
             restore = getattr(current, '_sfw_original', None)
             if restore is not None:
                 BrowserCaptureMethod.start_browser = restore
+        current_conn = BrowserCaptureMethod.connected
+        if getattr(current_conn, _MARK_CONN, False):
+            restore_conn = getattr(current_conn, '_sfw_original', None)
+            if restore_conn is not None:
+                BrowserCaptureMethod.connected = restore_conn
         if getattr(BrowserInteraction, _MARK_INTER, False):
             for attr in ('click', 'send_key', 'send_key_down', 'send_key_up'):
                 wrapped = getattr(BrowserInteraction, attr, None)
