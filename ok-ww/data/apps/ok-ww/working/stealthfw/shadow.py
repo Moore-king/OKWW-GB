@@ -970,6 +970,62 @@ def _remove_shadow(path: str) -> bool:
         return False
 
 
+def _kill_stale_browser(path: str) -> bool:
+    """上一会话遗留的浏览器子进程还占着影子目录时，定点清掉再重删。
+
+    playwright 拉起的 msedge/chrome 会继承运行时进程的工作目录（影子里），
+    进程活着时整个影子目录都删不掉——而 _is_in_use 只探测影子里 exe 的映像
+    占用，探不到这种"目录被别的进程当工作目录握着"的占用。只杀命令行带
+    本项目 user-data 标记（cache\\playwright，playwright 持久上下文必带）
+    的浏览器实例；用户自己开的浏览器命令行没有这个标记，绝不受影响。
+    """
+    if os.name != "nt":
+        return False
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        return False
+    killed = 0
+    for proc in psutil.process_iter(["name", "cmdline"]):
+        try:
+            name = (proc.info.get("name") or "").lower()
+            if name not in ("msedge.exe", "chrome.exe", "chromium.exe"):
+                continue
+            cmdline = " ".join(proc.info.get("cmdline") or [])
+            if "cache" not in cmdline or "playwright" not in cmdline:
+                continue
+            proc.kill()
+            killed += 1
+        except Exception:  # noqa: BLE001
+            continue
+    if killed:
+        logger.info("shadow cleanup killed %d leftover browser process(es)", killed)
+        import time
+        time.sleep(1.5)
+    return killed > 0
+
+
+def _log_holders(path: str) -> None:
+    """删除失败时把"谁占着目录"写进日志，下次排查不用猜。"""
+    if os.name != "nt":
+        return
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        return
+    target = os.path.normcase(os.path.realpath(path))
+    holders = []
+    for proc in psutil.process_iter(["name", "pid", "cwd"]):
+        try:
+            cwd = proc.info.get("cwd") or ""
+            if cwd and os.path.normcase(os.path.realpath(cwd)).startswith(target):
+                holders.append(f"{proc.info.get('name')}(pid={proc.info.get('pid')})")
+        except Exception:  # noqa: BLE001
+            continue
+    if holders:
+        logger.warning("shadow dir still held by: %s", ", ".join(holders[:10]))
+
+
 def cleanup_orphans(current_root: str | None = None, current_app: str | None = None,
                     parents=None, dry_run: bool = False, force: bool = False) -> list[str]:
     """清理两类旧影子，且只动确定属于本项目的。
@@ -1025,7 +1081,11 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
                 continue
             if _remove_shadow(path):
                 removed.append(path)
+            elif _kill_stale_browser(path) and _remove_shadow(path):
+                # .57: 遗留浏览器子进程占着目录（CWD 继承）→ 定点清掉后重删一次
+                removed.append(path)
             else:
+                _log_holders(path)
                 failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)
@@ -1073,7 +1133,11 @@ def cleanup_others(current_root: str, current_app: str | None = None,
                 continue
             if _remove_shadow(path):
                 removed.append(path)
+            elif _kill_stale_browser(path) and _remove_shadow(path):
+                # .57: 遗留浏览器子进程占着目录（CWD 继承）→ 定点清掉后重删一次
+                removed.append(path)
             else:
+                _log_holders(path)
                 failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)

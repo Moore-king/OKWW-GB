@@ -260,6 +260,45 @@ def _bs_same_site(a: str, b: str) -> bool:
         return a == b
 
 
+def _bs_clamp_resolution(res, workarea=None):
+    """窗口自适应(.57)：浏览器窗口不超出屏幕工作区（去掉任务栏）。
+
+    上游按 config['browser']['resolution']（默认 1920x1080）开窗口，在 1080p
+    屏幕上加上标题栏和任务栏就超出屏幕，窗口四边被截断——维护者要求串流页
+    面像普通用法一样整窗可见。超出时按工作区等比缩小（保持宽高比）；webrtc
+    抓帧来自视频流本身（主机端 1080p），不受本机窗口缩小影响。
+    ``workarea`` 供测试注入 (宽, 高)；None 时实际查询屏幕。
+    """
+    try:
+        w, h = int(res[0]), int(res[1])
+        if workarea is None:
+            import ctypes
+
+            class _RECT(ctypes.Structure):
+                _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                            ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+            user32 = ctypes.windll.user32
+            try:
+                user32.SetProcessDPIAware()
+            except Exception:  # noqa: BLE001
+                pass
+            rc = _RECT()
+            if user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rc), 0):
+                workarea = (rc.right - rc.left, rc.bottom - rc.top)
+            else:
+                workarea = (user32.GetSystemMetrics(0), user32.GetSystemMetrics(1))
+        wa_w, wa_h = int(workarea[0]), int(workarea[1])
+        if w <= wa_w and h <= wa_h:
+            return (w, h), None
+        scale = min(wa_w / w, wa_h / h)
+        nw = int(w * scale) - int(w * scale) % 2
+        nh = int(h * scale) - int(h * scale) % 2
+        return (max(nw, 640), max(nh, 360)), (wa_w, wa_h)
+    except Exception:  # noqa: BLE001
+        return res, None
+
+
 def _bs_page_needs_navigation(capture) -> bool:
     """页面开着但开的不是目标串流页 → 需要纠正导航(.55/.56)。
 
@@ -372,6 +411,21 @@ def patch_browser_stream() -> str:
                 # 原版 start_browser 对"页面已开"直接 return 不导航, 残留页永远纠正不了。
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped, '
                             'page_missing=%s)', self.page is None or self.page.is_closed())
+                # .57 窗口自适应：窗口(含标题栏)超出屏幕工作区时等比缩小，串流页
+                # 整窗可见。_size 在 __init__ 已按 config resolution 定格，两处都要改。
+                res_now = self.config.get('resolution')
+                if isinstance(res_now, (tuple, list)) and len(res_now) == 2:
+                    clamped, workarea = _bs_clamp_resolution(res_now)
+                    if workarea is not None:
+                        logger.info('browser_stream: resolution %sx%s exceeds screen work area '
+                                    '%sx%s -> clamp to %sx%s (capture still uses host stream '
+                                    'resolution)', res_now[0], res_now[1], workarea[0], workarea[1],
+                                    clamped[0], clamped[1])
+                        self.config['resolution'] = clamped
+                        try:
+                            self._size = (int(clamped[0]), int(clamped[1]))
+                        except Exception:  # noqa: BLE001
+                            pass
                 self.run_in_loop(self._start_browser_async())
                 # .56: run_in_loop 会吞掉异常只打日志——浏览器没起来/页面没开成时
                 # 上游静默失败, 用户只看到"无法启动游戏"不知道为什么。给出可见指引。
