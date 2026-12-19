@@ -144,6 +144,27 @@ DEFAULTS: dict = {
         # 串流运行时压掉"not clickable / 窗口尺寸变化"重复日志, "too many" 也限流。
         "log_noise_reduction": True,
     },
+    # 浏览器串流(云玩加): 主机跑鸣潮+云玩加(虚拟显示器2), 本机经框架原生 browser
+    # 设备收流(CDP 键鼠 + WebRTC 抓帧, 不需要前台)。url 填云玩加共享链接即启用;
+    # 留空 = 不启用, 上游云鸣潮网页版配置原样保留。
+    "browser_stream": {
+        # 云玩加共享链接(协作控制, 链接有效期选"无限制")。空 = 不启用。
+        "url": "",
+        # 下拉里显示的名字。
+        "nick": "浏览器串流(云玩加)",
+        # 页面视口分辨率; 框架用 CDP 把视口锁到这个尺寸, 帧即 1:1 该分辨率。
+        "resolution": [1920, 1080],
+        # 浏览器渠道按序尝试; 用 Edge 就保持默认。
+        "channels": ["msedge"],
+        # webrtc=直接抽页面视频帧(最小化也能抓, 不依赖 WGC); wgc=截浏览器窗口(需 Win11)。
+        "capture": "webrtc",
+        # 页面请求 pointer lock 时伪造授权成功(窗口不必前台)。默认开。
+        "fake_pointer_lock": True,
+        # 等共享页加载的秒数; 0 = 不限。
+        "navigation_timeout": 120,
+        # 额外浏览器命令行参数(追加在框架默认参数之后)。
+        "args": [],
+    },
     "shadow": {
         "enabled": True,
         "root": None,

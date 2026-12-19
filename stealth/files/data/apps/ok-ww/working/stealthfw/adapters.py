@@ -38,6 +38,7 @@ import threading
 from stealthfw import enabled, naming, setting
 from stealthfw.moonlight_stream import (patch_moonlight_stream, patch_dm_find_hwnd,
                                         patch_live_window_switch, patch_wgc_win10)
+from stealthfw.browser_stream import patch_browser_stream, unpatch_browser_stream
 
 logger = logging.getLogger("stealthfw.adapters")
 
@@ -68,6 +69,7 @@ def apply() -> str:
         ("window_switch", patch_live_window_switch),
         ("moonlight_stream", patch_moonlight_stream),
         ("wgc_win10", patch_wgc_win10),
+        ("browser_stream", patch_browser_stream),
     ):
         try:
             detail = func()
@@ -1130,6 +1132,10 @@ def uninstall() -> None:
         unpatch_live_window_switch()
     except Exception:  # noqa: BLE001
         logger.debug("live window switch uninstall skipped", exc_info=True)
+    try:
+        unpatch_browser_stream()
+    except Exception:  # noqa: BLE001
+        logger.debug("browser stream uninstall skipped", exc_info=True)
     try:
         from ok.device.interaction_methods.pynput import PynputInteraction
         for attr in ("clickable", "click", "send_key", "send_key_down", "send_key_up",
