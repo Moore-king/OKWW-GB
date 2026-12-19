@@ -1,7 +1,7 @@
 # okwwgb 对原版 ok-ww 的改动总账
 
 > 基线：官方 `ok-ww-win32-China-full-v3.8.31.zip`（本机 `C:\Users\wds\Downloads\` 下有副本）。
-> 本项目版本：v3.8.31.51；官方版本不变、只加本项目改动，修订位从 .00 累加。
+> 本项目版本：v3.8.31.52；官方版本不变、只加本项目改动，修订位从 .00 累加。
 > 生成方式：对官方 zip 内 `ok-ww/data/apps/ok-ww/working/` 与本地 working/ 逐文件比对
 > （sha1 先做 CRLF→LF 归一，避免行尾假差异）。
 > **2026-12-18 首测（对官方 zip）：CHANGED 11 / OURS-ONLY 74 / 上游缺失 0。**
