@@ -75,7 +75,9 @@ def capture_options(device_manager, device: dict):
         index = names.index(current) if current in names else 0
         return [(title, description, None) for title, description in options], index, names
     if device['device'] == "browser":
-        return [(_t("SelectCaptureListView", "Browser Capture"), "", None)], 0, ["browser"]
+        options = [split_label(_t("SelectCaptureListView",
+                                  "浏览器串流抓帧(WebRTC) - 直抽串流页面视频帧, 窗口遮挡/最小化不影响, Win10 可用"))]
+        return [(title, description, None) for title, description in options], 0, ["browser"]
     adb = split_label(_t("SelectCaptureListView", "ADB(Supports Background, Slow, High Compatibility, High Latency)"))
     options, names = [(adb[0], adb[1], None)], ["adb"]
     emulator = device.get('emulator')
@@ -107,7 +109,9 @@ def interaction_options(device_manager, device: dict):
     if device['device'] == "adb":
         return [(_t("SelectInteractionListView", "ADBInteraction"), "", None)], 0, [None]
     if device['device'] == "browser":
-        return [(_t("SelectInteractionListView", "BrowserInteraction"), "", None)], 0, [None]
+        options = [split_label(_t("SelectInteractionListView",
+                                  "浏览器串流键鼠(CDP) - 合成事件直达浏览器页面, 不占用前台, 本机挂机期间照常使用"))]
+        return [(title, description, None) for title, description in options], 0, [None]
     return [(_t("SelectInteractionListView", "Default Interaction"), "", None)], 0, [None]
 
 

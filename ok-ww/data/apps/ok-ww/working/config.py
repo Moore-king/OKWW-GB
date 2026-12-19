@@ -282,6 +282,46 @@ moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS
                                        }, show_at_tab=True)
 
 
+# ---- 浏览器串流(云玩加) 配置页：给普通用户在界面里填链接，不用手改 stealth.json ----
+BROWSER_STREAM_CONFIG_NAME = '浏览器串流(云玩加)'
+BROWSER_STREAM_DEFAULTS = {
+    '云玩加共享链接': '',
+    '页面加载超时(秒)': 120,
+}
+
+
+def _browser_stream_json_path():
+    return Path(__file__).resolve().parent / 'configs' / f'{BROWSER_STREAM_CONFIG_NAME}.json'
+
+
+def _browser_stream_config():
+    import json
+    data = dict(BROWSER_STREAM_DEFAULTS)
+    try:
+        raw = json.loads(_browser_stream_json_path().read_text(encoding='utf-8-sig'))
+        if isinstance(raw, dict):
+            for key, value in raw.items():
+                if key in data and value is not None:
+                    data[key] = value
+    except (OSError, ValueError):
+        pass
+    return data
+
+
+browser_stream_config_option = ConfigOption(BROWSER_STREAM_CONFIG_NAME, BROWSER_STREAM_DEFAULTS,
+                                            description='【推荐】浏览器串流（云玩加）：主机跑鸣潮 + 云玩加（虚拟显示器铺满游戏），'
+                                                        '本机经浏览器收流。使用步骤：①主机云玩加里生成共享链接（权限选"协作"，有效期选"无限制"）；'
+                                                        '②把链接填到本页"云玩加共享链接"；③在主界面右上角"游戏窗口"下拉选"浏览器串流(云玩加)"，'
+                                                        '点"启动鸣潮"即可——软件自动打开浏览器接管串流页。截图走 WebRTC 页面视频帧、'
+                                                        '键鼠走 CDP 合成事件，都不需要窗口在前台，本机挂机期间照常使用。',
+                                            config_description={
+                                                '云玩加共享链接': '云玩加生成的共享链接，形如 https://...；权限选"协作"（能控制），'
+                                                                 '有效期选"无限制"（自动化别选限时链接，过期就断）。留空 = 未配置，'
+                                                                 '选中"浏览器串流(云玩加)"点"启动鸣潮"会有提示',
+                                                '页面加载超时(秒)': '等待串流页面加载完成的最长秒数，网络慢就调大，默认 120',
+                                            }, show_at_tab=True)
+
+
 def blur_area(width, height):
     blur_width = int(0.12 * width)
     blur_height = int(0.024 * height)

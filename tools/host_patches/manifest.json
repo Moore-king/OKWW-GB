@@ -65,8 +65,8 @@
     {
       "path": "config.py",
       "base_sha1": "414670f6ad83dce3bf7ab84d6f83b1494bd424ef",
-      "patched_sha1": "c44a730ff2744867db68b03382fe369c0ac0b98b",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(config option 页, 已默认停用)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方 config.py(GitHub raw 2026-12-19 补登记, 此前漏登记)"
+      "patched_sha1": "9823a87fdc38dfe9ee865811d9b2caf3d6c3e783",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(config option 页, 已默认停用)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方 config.py(GitHub raw 2026-12-19 补登记, 此前漏登记); 2026-12-19 补4: 新增浏览器串流(云玩加) GUI 配置页(_browser_stream_config 读 configs/浏览器串流(云玩加).json)"
     },
     {
       "path": ".gitignore",
@@ -79,6 +79,12 @@
       "base_sha1": "d5a113d773bf570cf58f8624f406e5349e7ae467",
       "patched_sha1": "acb7d10931b8adb21a41e507dedbd7a3caeb3e1a",
       "note": "移除 ok-script[ocr,qt]==3.0.27 与 pyappify[standalone]==1.0.29 两行(内置运行时已带, 避免启动器重复安装)"
+    },
+    {
+      "path": "ok/ui/qt/shell/connection.py",
+      "base_sha1": "9b9ed9ce4b176b8ca4053fd15169ef2cbfe9356a",
+      "patched_sha1": "ac6fc2b6bb139ce6f74af771027291ba2609b288",
+      "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的 Browser Capture/BrowserInteraction"
     }
   ]
 }

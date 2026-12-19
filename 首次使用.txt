@@ -204,8 +204,10 @@ ok-ww\data\apps\ok-ww\working\stealth_shadow.txt 里，
 九、更多资料
 ════════════════════════════════════════
 · CHANGELOG.md      —— 每个版本改了什么
-· GitHub 仓库 docs/browser-streaming.md —— 浏览器串流（云玩加）设置步骤：
-  https://github.com/Moore-king/OKWW-GB/blob/master/docs/browser-streaming.md
+· 浏览器串流（云玩加）在软件里配置：设置页"浏览器串流(云玩加)"填共享链接，
+  重启后在"游戏窗口"下拉选"浏览器串流(云玩加)"点"启动鸣潮"即可（详见
+  GitHub 仓库 docs/browser-streaming.md：
+  https://github.com/Moore-king/OKWW-GB/blob/master/docs/browser-streaming.md）
 · ok-ww\STEALTH.md  —— 隐蔽层具体做了什么
 · 项目主页（下载新版、更新说明、常见问题）：https://github.com/Moore-king/OKWW-GB
 · 开发记录与踩坑（docs\DEVLOG.md）、打包清单（docs\PACKAGE.md）在仓库里，不随包分发

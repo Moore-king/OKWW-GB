@@ -268,10 +268,11 @@ def get_moonlight_launch_arguments():
 
 
 moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS,
-                                       description='【未完善·默认停用（2026-12-19）】Moonlight 适配未跑通，'
-                                                   '代码保留等人开发；本页各开关当前均不生效，串流请改用浏览器串流（云玩加）方案。'
-                                                   '原说明：Run OK-WW against the Moonlight streaming window '
-                                                   '(host runs the game + Sunshine, this machine streams via Moonlight)',
+                                       description='【未完善·默认停用（2026-12-19）】Moonlight 适配未跑通，代码保留等人开发。'
+                                                   '失败主因：①输入必须占用真实前台（Pynput 真实键鼠，自动化期间和人抢键鼠，无法并行）；'
+                                                   '②虚拟机内抓帧/识别链路问题多（WGC Win10 门槛强开未真机验证、串流窗最小化/遮挡识别坑）。'
+                                                   '方案已被"浏览器串流(云玩加)"替代（不需要前台）。详细复盘见 docs/moonlight-streaming.md 末尾。'
+                                                   '本页各开关当前均不生效。',
                                        config_description={
                                            '启用 Moonlight 串流模式': '【当前无效】Moonlight 适配层已默认停用（未完善），此开关暂不起作用，保留备日后开发',
                                            'Moonlight 程序路径': '【当前无效】moonlight-qt.exe 完整路径；留空自动查找(PATH/常见安装目录/注册表)',
@@ -279,6 +280,46 @@ moonlight_config_option = ConfigOption(MOONLIGHT_CONFIG_NAME, MOONLIGHT_DEFAULTS
                                            '串流应用名': '【当前无效】Sunshine 里配置的应用名(在主机 Sunshine Web 页查看)，默认 Desktop 整个桌面',
                                            '串流命令行参数': '【当前无效】传给 moonlight stream 的额外参数，如分辨率/显示模式',
                                        }, show_at_tab=True)
+
+
+# ---- 浏览器串流(云玩加) 配置页：给普通用户在界面里填链接，不用手改 stealth.json ----
+BROWSER_STREAM_CONFIG_NAME = '浏览器串流(云玩加)'
+BROWSER_STREAM_DEFAULTS = {
+    '云玩加共享链接': '',
+    '页面加载超时(秒)': 120,
+}
+
+
+def _browser_stream_json_path():
+    return Path(__file__).resolve().parent / 'configs' / f'{BROWSER_STREAM_CONFIG_NAME}.json'
+
+
+def _browser_stream_config():
+    import json
+    data = dict(BROWSER_STREAM_DEFAULTS)
+    try:
+        raw = json.loads(_browser_stream_json_path().read_text(encoding='utf-8-sig'))
+        if isinstance(raw, dict):
+            for key, value in raw.items():
+                if key in data and value is not None:
+                    data[key] = value
+    except (OSError, ValueError):
+        pass
+    return data
+
+
+browser_stream_config_option = ConfigOption(BROWSER_STREAM_CONFIG_NAME, BROWSER_STREAM_DEFAULTS,
+                                            description='【推荐】浏览器串流（云玩加）：主机跑鸣潮 + 云玩加（虚拟显示器铺满游戏），'
+                                                        '本机经浏览器收流。使用步骤：①主机云玩加里生成共享链接（权限选"协作"，有效期选"无限制"）；'
+                                                        '②把链接填到本页"云玩加共享链接"；③在主界面右上角"游戏窗口"下拉选"浏览器串流(云玩加)"，'
+                                                        '点"启动鸣潮"即可——软件自动打开浏览器接管串流页。截图走 WebRTC 页面视频帧、'
+                                                        '键鼠走 CDP 合成事件，都不需要窗口在前台，本机挂机期间照常使用。',
+                                            config_description={
+                                                '云玩加共享链接': '云玩加生成的共享链接，形如 https://...；权限选"协作"（能控制），'
+                                                                 '有效期选"无限制"（自动化别选限时链接，过期就断）。留空 = 未配置，'
+                                                                 '选中"浏览器串流(云玩加)"点"启动鸣潮"会有提示',
+                                                '页面加载超时(秒)': '等待串流页面加载完成的最长秒数，网络慢就调大，默认 120',
+                                            }, show_at_tab=True)
 
 
 def blur_area(width, height):

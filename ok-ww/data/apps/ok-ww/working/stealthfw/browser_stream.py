@@ -59,8 +59,15 @@ def _bs_setting(key, default=None):
 
 
 def browser_stream_url() -> str:
-    """stealth.json 配置的云玩加共享链接；空 = 浏览器串流不启用。"""
-    return str(_bs_setting('url') or '').strip()
+    """云玩加共享链接：GUI 配置页(configs/浏览器串流(云玩加).json)优先，stealth.json 兜底；空 = 未配置。"""
+    try:
+        from config import _browser_stream_config
+        url = str((_browser_stream_config() or {}).get('云玩加共享链接') or '').strip().strip('"')
+        if url:
+            return url
+    except Exception:  # noqa: BLE001  配置页未落地/导入失败时走 stealth.json
+        pass
+    return str(_bs_setting('url') or '').strip().strip('"')
 
 
 def _stream_active() -> bool:
@@ -103,9 +110,19 @@ def configure_browser_config(config) -> str:
     fake = _bs_setting('fake_pointer_lock')
     if fake is not None:
         browser['fake_pointer_lock'] = bool(fake)
-    nav = _bs_setting('navigation_timeout')
-    if nav is not None:
-        browser['navigation_timeout'] = int(nav)
+    nav = None
+    try:
+        from config import _browser_stream_config
+        nav = (_browser_stream_config() or {}).get('页面加载超时(秒)')
+    except Exception:  # noqa: BLE001
+        nav = None
+    if nav is None:
+        nav = _bs_setting('navigation_timeout')
+    if nav:
+        try:
+            browser['navigation_timeout'] = int(nav)
+        except (TypeError, ValueError):
+            pass
     extra_args = _bs_setting('args')
     if isinstance(extra_args, (list, tuple)) and extra_args:
         base = [a for a in (browser.get('args') or []) if a not in extra_args]
@@ -287,10 +304,9 @@ def patch_browser_stream() -> str:
         def start_browser_no_wgc_gate(self):
             if not browser_stream_url():
                 raise RuntimeError(
-                    '浏览器串流(云玩加)未配置链接：先在云玩加建共享链接(协作控制/无限制)，'
-                    '再把链接填进 stealth.json 的 browser_stream.url'
-                    '(文件位置 ok-ww/data/apps/ok-ww/working/stealth.json)，'
-                    '填完重启软件，下拉重新选"浏览器串流(云玩加)"')
+                    '浏览器串流(云玩加)未配置链接：①主机云玩加生成共享链接(权限选"协作"、'
+                    '有效期选"无限制")；②打开软件设置页"浏览器串流(云玩加)"，把链接填进'
+                    '"云玩加共享链接"后重启软件；③下拉重新选"浏览器串流(云玩加)"点"启动鸣潮"')
             if self.capture_mode == 'webrtc' and (self.page is None or self.page.is_closed()):
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped)')
                 self.run_in_loop(self._start_browser_async())

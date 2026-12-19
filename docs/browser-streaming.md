@@ -39,9 +39,11 @@
 
 1. 云玩加里创建共享链接：控制权限选**协作控制**（实测够用），音频勾选，
    **链接有效期与分享持续时间都选"无限制"**；
-2. 把链接填进 okwwgb 安装目录的 `stealth.json`（没有就新建）。精确位置：
-   `<安装目录>\ok-ww\data\apps\ok-ww\working\stealth.json`
-   （和 config.py 同目录；填完**重启软件**，下拉里才会出现"浏览器串流(云玩加)"项）：
+2. **本机软件里填链接（界面操作，推荐）**：打开软件设置页
+   **"浏览器串流(云玩加)"**，把链接填进"云玩加共享链接"→ 保存 → **重启软件**
+   （界面值存到 `configs/浏览器串流(云玩加).json`，普通用户不需要碰任何文件）。
+   高级用户也可以改 `stealth.json`（和 config.py 同目录：
+   `<安装目录>\ok-ww\data\apps\ok-ww\working\stealth.json`，填完同样要重启）：
 
 ```json
 {
@@ -51,13 +53,16 @@
 }
 ```
 
-   可选项：`nick`（下拉显示名，默认"浏览器串流(云玩加)"）、`resolution`
-   （默认 [1920,1080]）、`channels`（默认 ["msedge"]）、`capture`（默认
-   "webrtc"，Win11 且确认 WGC 可用可改 "wgc"）、`args`（额外浏览器参数）。
-   **url 留空 = 不启用**，云游戏网页版默认配置原样保留。
+   界面配置优先于 stealth.json；stealth.json 可选项：`nick`（下拉显示名）、
+   `resolution`（默认 [1920,1080]）、`channels`（默认 ["msedge"]）、`capture`
+   （默认 "webrtc"，Win11 且确认 WGC 可用可改 "wgc"）、`args`（额外浏览器参数）。
+   **链接留空 = 未配置**：下拉里的"浏览器串流(云玩加)"项会显示"（未配置链接）"，
+   点"启动鸣潮"会弹出配置指引；云游戏网页版默认配置原样保留。
 3. 游戏窗口下拉里选"浏览器串流(云玩加)" → 点"启动鸣潮"：软件自动拉起 Edge
    （独立 user-data-dir，登录状态保留在 `cache/playwright`），打开共享页；
    首次需要在页面里勾协议、进共享、选显示器 2（之后浏览器记住登录）；
+   选中浏览器串流后，弹窗的"截图方式"显示 **浏览器串流抓帧(WebRTC)**、
+   "交互方式"显示 **浏览器串流键鼠(CDP)**，各只有一项、无需选择；
 4. F9 或"开始运行任务"即可。选回"游戏窗口"项即恢复普通模式，两者互不影响。
 
 ## 四、主机侧脚本（D:\wuwa_stream_scripts，不在 okwwgb 包内）
@@ -77,9 +82,11 @@
 
 ## 五、实现要点（维护者向）
 
-- **配置重定向**：`browser_stream.url` 非空时，`config['browser']` 字典原地
-  改写（url/nick/resolution/channels/capture/args/fake_pointer_lock/
-  navigation_timeout），进程内快照可恢复；**零 config.py 文件改动**。
+- **配置重定向**：链接（GUI 配置页优先，stealth.json 兜底）非空时，
+  `config['browser']` 字典原地改写（url/nick/resolution/channels/capture/args/
+  fake_pointer_lock/navigation_timeout），进程内快照可恢复；GUI 配置页是
+  config.py 新增的 ConfigOption 组（已登记 host_patches），运行时重定向本身
+  仍零文件改动。
 - **两个 webrtc 门禁补丁**（原版把 WGC 可用性当 browser 的前置条件，Win10
   19044 上 `windows_graphics_available()=False`，browser 设备整个不出现）：
   ① `DeviceManager.update_browser_device`：原调用后若无 browser 项且重定向
