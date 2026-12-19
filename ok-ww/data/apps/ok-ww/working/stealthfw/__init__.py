@@ -127,6 +127,23 @@ DEFAULTS: dict = {
         "task_wait_micro_extra": 0.10,
         "click_up_extra_ms": [0, 25],
     },
+    # Moonlight 串流模式: Pynput 是前台真实键鼠, 串流窗不是前台时输入全丢。
+    "moonlight": {
+        # 串流窗在 focus_loss_window_seconds 秒内丢失前台达到 focus_loss_limit 次
+        # (有人在和 bot 抢前台) -> 暂停任务并提示, 而不是默默丢输入到超时。
+        "pause_on_focus_loss": True,
+        "focus_loss_limit": 3,
+        "focus_loss_window_seconds": 10.0,
+        # 运行中串流窗持续不在前台这么多秒 -> 暂停; <=0 关闭。
+        "focus_lost_pause_seconds": 15.0,
+        # 默认不动 okwwgb 主窗, 用户自己把窗口放后台即可。
+        # 打开后仅在任务运行时最小化到任务栏(不隐藏/不进托盘), 暂停/结束自动恢复。
+        "minimize_gui_while_running": False,
+        # true=串流模式下每次发按键存一帧到 screenshots/keytrace (排障用, 平时关)。
+        "key_trace": False,
+        # 串流运行时压掉"not clickable / 窗口尺寸变化"重复日志, "too many" 也限流。
+        "log_noise_reduction": True,
+    },
     "shadow": {
         "enabled": True,
         "root": None,

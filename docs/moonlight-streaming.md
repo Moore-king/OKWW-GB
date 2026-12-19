@@ -31,16 +31,57 @@
 |---|---|---|
 | 游戏窗口定位 | Client-Win64-Shipping.exe（UnrealWindow） | moonlight-qt.exe 串流窗口 |
 | 启动目标 | Wuthering Waves.exe（库罗启动器） | moonlight-qt.exe + stream 参数 |
-| 交互方式 | StealthPostMessage/PostMessage/Pynput | **仅 Pynput**（串流窗口必须前台；旧的 PostMessage 保存值会被自动丢弃） |
-| 截图方式 | WGC / WGC_HDR / BitBlt RenderFull | WGC / BitBlt RenderFull（无 HDR 检查） |
+| 交互方式 | StealthPostMessage/PostMessage/Pynput | **Pynput**（必须前台真实键鼠：战斗转视角靠相对鼠标，Moonlight 用 Raw Input 读取，PostMessage 投递的消息到不了主机，表现为"角色会动但容易愣住"；确实要试 PostMessage 在 `stealth.json` 写 `moonlight.allow_postmessage=true`） |
+| 截图方式 | WGC / WGC_HDR / BitBlt RenderFull | **BitBlt RenderFull**（虚拟机无真实显卡，WGC 启动报错或中途丢帧；确认 WGC 可用的机器可在 `stealth.json` 写 `moonlight.prefer_wgc=true`） |
+
+## 串流没开时按 F9
+
+下拉里显示"Moonlight（未运行）"时按 F9/启动，**不会再替你拉起 Moonlight**（没配 Sunshine 主机地址时拉起来的只是一个空白客户端窗口），只提示"请先在 Moonlight 里连接主机开始串流"。串流窗口一出现会自动接上。只有 V+ 外壳的主界面/设置窗在时不算串流已开启。
 
 ## 已知注意点
 
 - **不要开启"Launch with DX11"**：该选项会给启动命令追加 `-dx11` 前缀，会污染 moonlight 的命令行（普通模式的 DX11 需求与串流模式无关）；
 - 串流画面是主机硬件解码渲染，若 WGC 截到黑帧，在游戏窗口对话框里手动切换成 **BitBlt RenderFull** 试；反之亦然；
-- 串流窗口必须保持**前台且不被遮挡**（Pynput 是真实前台输入）；虚拟机里不要最小化 Moonlight；
+- 串流窗口必须保持**前台**（Pynput 是真实前台输入）；虚拟机里不要最小化 Moonlight。
+  okwwgb 主窗默认不会被自动改动——自己把 okwwgb 窗口放到后台（最小化）即可，跑任务期间不要再点它。
 - 首次串流建议先手动点一次"启动鸣潮"验证全链路，再开自启动；
 - 虚拟机分辨率建议与串流分辨率一致（默认 1080p），避免画面缩放影响 OCR。
+- **串流窗必须完整落在虚拟机屏幕内**：框架要求游戏窗口不出屏（超出会自动暂停任务），并会把
+  串流窗客户区调成分辨率清单里第一个放得下屏幕的尺寸（优先 1080p，其次 1600x900、1280x720）。
+  所以 VMware 窗口要最大化或全屏，让客户机屏幕 ≥ 1920x1080，才能拿到 1:1 的 1080p 画面；
+  客户机只有 1655x926 这类小屏时，1080p 串流会被 Moonlight 缩到 1280x720 再被截图（能用，
+  但模板/OCR 精度下降）。客户机分辨率由 VMware 的"自适应客户机"跟随 VMware 窗口大小决定，
+  在客户机内部改显示分辨率会被 VMware Tools 立即改回，要调就调 VMware 窗口或 VMware 的显示设置。
+- **Moonlight 客户端设置建议**（社区版 V+ 同理）：显示模式"窗口化"+ 拉伸画面开启；码率不要用
+  20 Mbps 的推荐值，本地虚拟机链路没有带宽压力，调到 40~50 Mbps，UI 小字更清晰；HDR 关闭；
+  解码器保持"自动"，若截图出现黑帧/花屏再改成软件解码。
+
+## 前台守护（防止"人和 bot 抢键鼠"）
+
+Moonlight 只在前台时接收真实键鼠。以前人在虚拟机里点一下 okwwgb，输入就被丢掉，
+日志刷几十条 `window in background, not clickable`，任务一路走到 10 秒超时才报错，
+看不出原因。现在串流模式下（`stealth.json` 的 `moonlight` 分组）：
+
+| 开关 | 默认 | 行为 |
+|---|---|---|
+| `pause_on_focus_loss` | `true` | 前台守护总开关 |
+| `focus_loss_limit` / `focus_loss_window_seconds` | `3` / `10` | 10 秒内丢前台 3 次 → 暂停任务，弹出提示并释放按住的键 |
+| `focus_lost_pause_seconds` | `15` | 持续 15 秒不在前台 → 暂停；设 `0` 关闭这条 |
+| `minimize_gui_while_running` | `false` | 默认不动窗口；打开后任务运行时最小化到任务栏（不隐藏、不进托盘），暂停/结束自动恢复 |
+| `key_trace` | `false` | 打开后每次发按键存一帧到 `working/screenshots/keytrace/`，用于确认按键是否送到游戏；平时保持关闭 |
+| `log_noise_reduction` | `true` | 串流运行时把 `not clickable` / 尺寸变化压到每 2 秒一条，`find_one ... too many 2` 压到每 10 秒一条 |
+
+暂停时日志会写明"是谁抢走了前台"（窗口标题 / 类名 / 进程名）。**想避免触发，跑任务期间
+请只在主机上操作**；鼠标移出 VMware 窗口不会改变客户机前台。恢复后在 okwwgb 点"继续"
+即可。
+
+## 窗口句柄与自动重连
+
+- `devices.json` 里的 `selected_hwnd` 会跨次保存，但 Moonlight 每次重启窗口句柄都会变。只要
+  下拉里选中的是 Moonlight 项，程序每次找窗口都会直接重新定位当前的串流窗（按进程名 + SDL_app
+  窗口类），旧句柄自动改指，不需要再点一次下拉。
+- 社区版 V+ 的 Qt 主界面/设置窗也叫 Moonlight，但只有 SDL_app 串流窗会被当作捕获目标；
+  串流没开时下拉项显示"Moonlight（未运行）"，开串流后自动接上。
 
 ## 故障速查
 
@@ -51,3 +92,5 @@
 | 提示配对失败/未配对 | 先在 Moonlight 里手动完成一次主机配对 |
 | 截图黑屏/花屏 | 游戏窗口对话框里切换截图方式（WGC ↔ BitBlt RenderFull） |
 | 点了没反应 | 检查 Moonlight 窗口是否前台；虚拟机里键鼠是否被其他程序占用 |
+| 任务提示"串流窗口已 N 秒不在前台，任务已暂停" | 有人在虚拟机里操作别的窗口。别在虚拟机里点任何东西，准备好后在面板点"继续" |
+| 想查按键到底有没有送到游戏 | `stealth.json` 打开 `moonlight.key_trace`，重跑一次，看 `working/screenshots/keytrace/` 的帧和 `index.txt`；排查完关掉 |

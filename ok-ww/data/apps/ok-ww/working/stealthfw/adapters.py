@@ -1108,8 +1108,12 @@ def uninstall() -> None:
         MainWindow._startup_update_check = original
     from stealthfw.moonlight_stream import (release_all, unpatch_start_gate,
                                             unpatch_dm_find_hwnd, unpatch_live_window_switch,
-                                            unpatch_wgc_win10)
+                                            unpatch_moonlight_stream, unpatch_wgc_win10)
     release_all("uninstall")
+    try:
+        unpatch_moonlight_stream()
+    except Exception:  # noqa: BLE001
+        logger.debug("moonlight stream uninstall skipped", exc_info=True)
     try:
         unpatch_wgc_win10()
     except Exception:  # noqa: BLE001

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -34,6 +35,13 @@ _MARK = "_sfw_moonlight_wrapped"
 # "DESKTOP-xxx - Moonlight" 这种标题——维护者明确：别人机器上的标题不一定带 host 名。
 MOONLIGHT_EXE_NAMES = ('moonlight-qt.exe', 'moonlight.exe')
 
+# 串流画面由 SDL 渲染窗显示(类名 SDL_app, 标题 "<主机名> - Moonlight"); 社区版 V+ 的
+# Qt 外壳/设置窗虽然也叫 Moonlight, 但截它拿不到游戏画面。
+_STREAM_WINDOW_CLASS = 'SDL_app'
+
+# Moonlight 默认串流分辨率; 屏幕放得下时优先把串流窗调成这个尺寸(1:1 像素, 不缩放)
+_STREAM_NATIVE_SIZE = (1920, 1080)
+
 # 下拉里固定的 moonlight 项——和上游"游戏窗口"一样始终可见, 不依赖 Moonlight 是否已启动
 MOONLIGHT_DEVICE_ID = 'pc_moonlight'
 
@@ -41,6 +49,111 @@ _held_lock = threading.Lock()
 _held_keys: list = []    # (keyboard.Controller, parsed_key)
 _held_mouse: list = []   # (mouse.Controller, button)
 _watcher_started = False
+
+# ---- 前台守护 ---------------------------------------------------------------
+# Moonlight 只在自己是前台窗口时读键鼠。VM 实测(2026-12-19 日志): 任务运行中人在
+# 虚拟机里点 okwwgb/别的窗口, 前台每 ~0.4s 在"串流窗 <-> 其它窗口"之间来回抢,
+# `window in background, not clickable` 刷了 50+ 条, 起手到一半断招 14 秒,
+# 刷本一路丢点击到 10s 超时。与其默默丢输入, 不如: 记下是谁抢的、抢得凶就暂停。
+FOCUS_LOSS_LIMIT = 3            # 统计窗口内丢失前台达到这次数 -> 暂停
+FOCUS_LOSS_WINDOW = 10.0        # 统计窗口(秒)
+FOCUS_LOST_PAUSE_SECONDS = 15.0  # 持续不在前台这么久 -> 暂停
+KEY_TRACE_MIN_INTERVAL = 0.5    # 发按键存帧的最小间隔(秒), 战斗连按时不刷屏
+KEY_TRACE_KEEP = 300            # keytrace 目录最多留这么多张
+
+_focus_lock = threading.Lock()
+_focus_losses: list = []        # 最近一次丢失前台的时刻(monotonic)
+_lost_since = None              # 最近一次 前台->后台 的时刻; None = 当前在前台
+_run_since = None               # 执行器最近一次离开暂停态的时刻; None = 未运行
+_focus_monitor = None
+_gui_bridge = None
+_gui_minimized_by_us = False
+_task_done_connected = False
+_task_done_slot = None
+_key_trace_last = -KEY_TRACE_MIN_INTERVAL
+_key_trace_queue = None
+
+
+def _ml_setting(key, default):
+    try:
+        from stealthfw import setting
+        return setting(f'moonlight.{key}', default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _ml_enabled(key, default=True) -> bool:
+    try:
+        from stealthfw import enabled
+        return bool(enabled(f'moonlight.{key}', default))
+    except Exception:  # noqa: BLE001
+        return bool(default)
+
+
+# ---- 日志降噪 ---------------------------------------------------------------
+# 上游 framework 把这三类日志刷到 INFO/WARNING, 每次输入/每次窗口抖动各一条,
+# 一次运行刷几百条, 真正的原因("谁抢了前台")反而被埋掉。串流运行时才压:
+#   - window in background, not clickable -> 同一类每 2 秒最多记一条
+#   - do_update_window_size changed      -> 每 2 秒最多记一条
+#   - find_one ... too many 2            -> 每 10 秒最多一条(代码本来就取最高置信度那个)
+_LOG_RATE_SECONDS = 2.0
+_LOG_TOO_MANY_SECONDS = 10.0
+_log_last: dict = {}
+_log_filter = None
+
+
+class _StreamLogFilter(logging.Filter):
+    def filter(self, record):
+        if (not _streaming_active()
+                or not _ml_enabled('log_noise_reduction', True)):
+            return True
+        msg = record.getMessage()
+        key = None
+        interval = _LOG_RATE_SECONDS
+        if 'find_one:found' in msg and ' too many ' in msg:
+            # 文件 handler 是 DEBUG 级别, 改成 DEBUG 仍会写进日志, 所以必须限流。
+            key, interval = 'too-many', _LOG_TOO_MANY_SECONDS
+        elif 'window in background, not clickable' in msg:
+            key = 'not-clickable'
+        elif 'do_update_window_size changed,visible:' in msg:
+            key = 'geometry'
+        if key is None:
+            return True
+        now = time.monotonic()
+        last = _log_last.get(key, -interval)
+        if now - last < interval:
+            return False
+        _log_last[key] = now
+        return True
+
+
+def patch_log_noise() -> str:
+    global _log_filter
+    from ok.util.logger import Logger
+    ok_logger = Logger.get_logger('ok').logger
+    if _log_filter is not None and _log_filter in ok_logger.filters:
+        return 'already'
+    if _log_filter is None:
+        _log_filter = _StreamLogFilter('sfw-moonlight-log-noise')
+    ok_logger.addFilter(_log_filter)
+    return 'installed'
+
+
+def unpatch_log_noise() -> None:
+    global _log_filter
+    if _log_filter is None:
+        return
+    try:
+        from ok.util.logger import Logger
+        Logger.get_logger('ok').logger.removeFilter(_log_filter)
+    except Exception:  # noqa: BLE001
+        logger.debug('log noise unpatch failed', exc_info=True)
+    _log_filter = None
+    _log_last.clear()
+
+
+def _working_dir() -> Path:
+    return Path(__file__).resolve().parents[1]
 
 
 def moonlight_mode() -> bool:
@@ -125,6 +238,10 @@ def _watch(exit_event) -> None:
     from ok import og
     while not exit_event.is_set():
         time.sleep(WATCH_INTERVAL)
+        try:
+            _check_focus_sustained()
+        except Exception:  # noqa: BLE001
+            logger.debug("focus sustained check failed", exc_info=True)
         with _held_lock:
             held = len(_held_keys) + len(_held_mouse)
         if not held:
@@ -145,6 +262,426 @@ def _watch(exit_event) -> None:
             logger.debug("watch probe failed", exc_info=True)
         if broken:
             release_all(reason)
+
+
+def _foreground_desc() -> str:
+    """当前前台窗口 '标题 | 类名 | 进程'——回答"是谁抢走了前台"。"""
+    try:
+        import win32gui
+        hwnd = win32gui.GetForegroundWindow()
+        if not hwnd:
+            return 'none'
+        title = win32gui.GetWindowText(hwnd) or ''
+        cls = win32gui.GetClassName(hwnd) or ''
+        return f'{title!r} class={cls} exe={_window_exe_name(hwnd) or "?"} hwnd={hwnd}'
+    except Exception:  # noqa: BLE001
+        logger.debug('foreground desc failed', exc_info=True)
+        return 'unknown'
+
+
+class _FocusMonitor:
+    """挂进 HwndWindow.visible_monitors: 串流窗每次前台/后台变化都由框架轮询线程回调。"""
+
+    def __init__(self):
+        self.hwnd_window = None
+
+    def on_visible(self, visible):
+        try:
+            _on_stream_visible(bool(visible))
+        except Exception:  # noqa: BLE001
+            logger.debug('focus monitor failed', exc_info=True)
+
+
+def _ensure_focus_monitor(hwnd_window) -> None:
+    global _focus_monitor
+    if hwnd_window is None:
+        return
+    if _focus_monitor is None:
+        _focus_monitor = _FocusMonitor()
+    _focus_monitor.hwnd_window = hwnd_window
+    monitors = getattr(hwnd_window, 'visible_monitors', None)
+    if isinstance(monitors, list) and not any(m is _focus_monitor for m in monitors):
+        monitors.append(_focus_monitor)
+        logger.info('moonlight focus monitor attached')
+
+
+def _on_stream_visible(visible: bool) -> None:
+    global _lost_since
+    if not _streaming_active():
+        return
+    now = time.monotonic()
+    if visible:
+        with _focus_lock:
+            _lost_since = None
+        return
+    who = _foreground_desc()
+    window = float(_ml_setting('focus_loss_window_seconds', FOCUS_LOSS_WINDOW) or 0)
+    limit = int(_ml_setting('focus_loss_limit', FOCUS_LOSS_LIMIT) or 0)
+    with _focus_lock:
+        _lost_since = now
+        losses = [t for t in _focus_losses if window > 0 and now - t < window]
+        losses.append(now)
+        del _focus_losses[:]
+        _focus_losses.extend(losses)
+        count = len(losses)
+        running = _run_since is not None
+    # 没在跑任务时丢前台是正常的(人在用这台机器), 只记 info
+    logger.log(logging.WARNING if running else logging.INFO,
+               'moonlight lost foreground -> %s', who)
+    if (not running or window <= 0 or limit <= 0 or count < limit
+            or not _ml_enabled('pause_on_focus_loss', True)):
+        return
+    _pause_for_focus(f' {window:g} 秒内 {count} 次失去前台', 'focus_fight')
+
+
+def _pause_for_focus(why: str, reason: str) -> bool:
+    """暂停执行器 + 释放按住的键 + 弹提示。只能从框架轮询/看护线程调用(与上游
+    hwnd_window 的 pos_invalid 暂停同一条路径)。"""
+    from ok import og
+    executor = getattr(og, 'executor', None)
+    if executor is None or getattr(executor, 'paused', True):
+        return False
+    try:
+        paused = executor.pause()
+    except Exception:  # noqa: BLE001
+        logger.debug('focus guard pause failed', exc_info=True)
+        return False
+    if not paused:
+        return False
+    release_all(reason)
+    logger.warning('moonlight focus guard: executor paused (%s)', why)
+    try:
+        from ok.core.events import communicate
+        communicate.notification.emit(
+            f'串流窗口{why}，任务已暂停。Moonlight 只有在前台时才接收键鼠，'
+            f'运行期间请不要操作本机其它窗口；准备好后点“继续”。',
+            None, True, True, 'start', None, None)
+    except Exception:  # noqa: BLE001
+        logger.debug('focus guard notify failed', exc_info=True)
+    return True
+
+
+def _check_focus_sustained() -> None:
+    """看护线程每 WATCH_INTERVAL 调一次: 运行中串流窗持续不在前台 -> 暂停。"""
+    limit = float(_ml_setting('focus_lost_pause_seconds', FOCUS_LOST_PAUSE_SECONDS) or 0)
+    if limit <= 0 or not _ml_enabled('pause_on_focus_loss', True):
+        return
+    monitor = _focus_monitor
+    if monitor is None or monitor.hwnd_window is None:
+        return
+    hwnd_window = monitor.hwnd_window
+    if getattr(hwnd_window, 'visible', True) or not _streaming_active():
+        return
+    with _focus_lock:
+        run, lost = _run_since, _lost_since
+    if run is None:
+        return
+    # 刚点"开始"时窗口本来就可能在后台: 从运行开始那一刻起算, 等它自己回到前台
+    if lost is None or lost < run:
+        lost = run
+    if time.monotonic() - lost < limit:
+        return
+    _pause_for_focus(f'已 {limit:g} 秒不在前台', 'focus_lost')
+
+
+def _on_executor_running() -> None:
+    global _run_since, _lost_since
+    if not _streaming_active():
+        return
+    with _focus_lock:
+        _run_since = time.monotonic()
+        _lost_since = None
+        del _focus_losses[:]
+    if _should_minimize_gui():
+        _set_gui_minimized(True)
+
+
+def _should_minimize_gui() -> bool:
+    """默认不碰窗口; 兼容此前写进 stealth.json 的旧键名。"""
+    value = _ml_setting('minimize_gui_while_running', None)
+    if value is None:
+        value = _ml_setting('hide_gui_while_running', False)
+    return bool(value)
+
+
+def _on_executor_paused() -> None:
+    global _run_since
+    with _focus_lock:
+        _run_since = None
+        del _focus_losses[:]
+    _set_gui_minimized(False)
+
+
+def _main_windows():
+    from PySide6.QtWidgets import QApplication
+    found = []
+    for widget in QApplication.topLevelWidgets():
+        try:
+            if not widget.isVisible() or widget.isMinimized():
+                continue
+            if any(base.__name__ == 'MainWindow' for base in type(widget).__mro__):
+                found.append(widget)
+        except Exception:  # noqa: BLE001
+            continue
+    return found
+
+
+def _gui_apply_minimized(minimized: bool) -> None:
+    """只能在 GUI 线程执行(经 _GuiBridge 信号排队过来)。
+
+    只做最小化到任务栏, 不 hide()/不进托盘: F9 启动任务时窗口不会"消失",
+    用户随时能从任务栏点回来, 也不需要托盘图标才能找回。
+    """
+    global _gui_minimized_by_us
+    if minimized:
+        if _gui_minimized_by_us:
+            return
+        targets = _main_windows()
+        if not targets:
+            return
+        for widget in targets:
+            widget.showMinimized()
+        globals()['_gui_minimized_windows'] = targets
+        _gui_minimized_by_us = True
+        logger.info('moonlight: main window minimized while running (%d)', len(targets))
+    else:
+        if not _gui_minimized_by_us:
+            return
+        _gui_minimized_by_us = False
+        for widget in globals().get('_gui_minimized_windows', []):
+            try:
+                # 不 activateWindow(): 恢复时不要把 Moonlight 的前台抢走
+                widget.showNormal()
+            except Exception:  # noqa: BLE001
+                logger.debug('gui restore failed', exc_info=True)
+        logger.info('moonlight: main window restored')
+
+
+def _ensure_gui_bridge():
+    """一个住在 GUI 线程的 QObject: 池线程发信号 -> 槽在 GUI 线程执行。"""
+    global _gui_bridge
+    if _gui_bridge is not None:
+        return _gui_bridge
+    from PySide6.QtCore import QCoreApplication, QObject, Signal
+    app = QCoreApplication.instance()
+    if app is None:
+        return None
+
+    class _GuiBridge(QObject):
+        set_minimized = Signal(bool)
+
+        def apply(self, minimized: bool):
+            try:
+                _gui_apply_minimized(minimized)
+            except Exception:  # noqa: BLE001
+                logger.debug('gui toggle failed', exc_info=True)
+
+    bridge = _GuiBridge()
+    if bridge.thread() is not app.thread():
+        bridge.moveToThread(app.thread())
+    bridge.set_minimized.connect(bridge.apply)
+    _gui_bridge = bridge
+    return bridge
+
+
+def _set_gui_minimized(minimized: bool) -> None:
+    try:
+        bridge = _ensure_gui_bridge()
+        if bridge is not None:
+            bridge.set_minimized.emit(bool(minimized))
+    except Exception:  # noqa: BLE001
+        logger.debug('gui bridge failed', exc_info=True)
+
+
+def _patch_executor_hooks() -> str:
+    """TaskExecutor.start/pause/stop 包装: 运行->重置前台统计(可选最小化); 暂停/停止->恢复。"""
+    from ok.task.TaskExecutor import TaskExecutor
+    if getattr(TaskExecutor.start, '_sfw_ml_exec', False):
+        return 'already'
+    original_start, original_pause = TaskExecutor.start, TaskExecutor.pause
+    original_stop = TaskExecutor.stop
+    original_finish = TaskExecutor._finish_task
+
+    def on_task_done(task=None):
+        # 一次性任务正常跑完没有 pause()/stop(), 不还原的话主窗会一直藏着。
+        try:
+            _on_executor_paused()
+        except Exception:  # noqa: BLE001
+            logger.debug('task_done hook failed', exc_info=True)
+
+    global _task_done_connected, _task_done_slot
+    _task_done_slot = on_task_done
+    if not _task_done_connected:
+        try:
+            from ok.core.events import communicate
+            communicate.task_done.connect(on_task_done)
+            _task_done_connected = True
+        except Exception:  # noqa: BLE001
+            logger.debug('task_done connect failed', exc_info=True)
+
+    def start_guarded(self):
+        result = original_start(self)
+        try:
+            _on_executor_running()
+        except Exception:  # noqa: BLE001
+            logger.debug('executor running hook failed', exc_info=True)
+        return result
+
+    def pause_guarded(self, task=None):
+        result = original_pause(self, task)
+        if result:
+            try:
+                _on_executor_paused()
+            except Exception:  # noqa: BLE001
+                logger.debug('executor paused hook failed', exc_info=True)
+        return result
+
+    def finish_guarded(self, task, is_trigger_task):
+        result = original_finish(self, task, is_trigger_task)
+        # 异常 / TaskDisabledException 路径不走 task_done, 但都会过 _finish_task
+        if not is_trigger_task and getattr(self, 'current_task', None) is None:
+            try:
+                _on_executor_paused()
+            except Exception:  # noqa: BLE001
+                logger.debug('finish_task hook failed', exc_info=True)
+        return result
+
+    def stop_guarded(self):
+        # 上游 stop() 不经过 pause(): 不钩它会让可选最小化一直不恢复,
+        # 且 _gui_minimized_by_us 卡在 True, 下次"开始"再也不会最小化。
+        result = original_stop(self)
+        try:
+            _on_executor_paused()
+        except Exception:  # noqa: BLE001
+            logger.debug('executor stopped hook failed', exc_info=True)
+        return result
+
+    start_guarded._sfw_ml_exec = True
+    start_guarded._sfw_original = original_start
+    pause_guarded._sfw_ml_exec = True
+    pause_guarded._sfw_original = original_pause
+    finish_guarded._sfw_ml_exec = True
+    finish_guarded._sfw_original = original_finish
+    stop_guarded._sfw_ml_exec = True
+    stop_guarded._sfw_original = original_stop
+    TaskExecutor.start = start_guarded
+    TaskExecutor.pause = pause_guarded
+    TaskExecutor.stop = stop_guarded
+    TaskExecutor._finish_task = finish_guarded
+    return 'installed'
+
+
+def _unpatch_executor_hooks() -> None:
+    global _task_done_connected, _task_done_slot
+    from ok.task.TaskExecutor import TaskExecutor
+    for name in ('start', 'pause', 'stop', '_finish_task'):
+        current = getattr(TaskExecutor, name, None)
+        if getattr(current, '_sfw_ml_exec', False):
+            restore = getattr(current, '_sfw_original', None)
+            if restore is not None:
+                setattr(TaskExecutor, name, restore)
+    if _task_done_connected and _task_done_slot is not None:
+        try:
+            from ok.core.events import communicate
+            communicate.task_done.disconnect(_task_done_slot)
+        except Exception:  # noqa: BLE001
+            logger.debug('task_done disconnect failed', exc_info=True)
+    _task_done_connected = False
+    _task_done_slot = None
+
+
+def _trace_writer(queue) -> None:
+    import cv2
+    while True:
+        item = queue.get()
+        if item is None:
+            return
+        try:
+            frame, stamp, key, after_sleep, sent = item
+            folder = _working_dir() / 'screenshots' / 'keytrace'
+            folder.mkdir(parents=True, exist_ok=True)
+            name = f'{stamp}_{key}_after{after_sleep:g}s{"" if sent else "_NOT_SENT"}.png'
+            ok, buf = cv2.imencode('.png', frame)
+            if ok:
+                buf.tofile(str(folder / name))
+            with open(folder / 'index.txt', 'a', encoding='utf-8') as handle:
+                handle.write(f'{stamp}\tkey={key}\tafter_sleep={after_sleep:g}\tsent={sent}\t{name}\n')
+            files = sorted(folder.glob('*.png'))
+            for old in files[:-KEY_TRACE_KEEP]:
+                try:
+                    old.unlink()
+                except OSError:
+                    pass
+        except Exception:  # noqa: BLE001
+            logger.debug('key trace write failed', exc_info=True)
+
+
+def _trace_key(task, key, after_sleep, sent) -> None:
+    """发完按键后存一帧(执行器线程取最新帧, 写盘交给后台线程)。
+    文件名带 after_sleep: after_sleep>0 的帧能看到按键之后画面变没变(开地图/开背包)。"""
+    global _key_trace_last, _key_trace_queue
+    if not _streaming_active() or not _ml_enabled('key_trace', False):
+        return
+    now = time.monotonic()
+    if now - _key_trace_last < KEY_TRACE_MIN_INTERVAL:
+        return
+    _key_trace_last = now
+    frame = getattr(getattr(task, 'executor', None), '_frame', None)
+    if frame is None or not getattr(frame, 'size', 0):
+        return
+    after_sleep = float(after_sleep or 0)
+    if _key_trace_queue is None:
+        import queue
+        _key_trace_queue = queue.Queue()
+        threading.Thread(target=_trace_writer, args=(_key_trace_queue,),
+                         name='sfw-moonlight-keytrace', daemon=True).start()
+    safe_key = re.sub(r'[^A-Za-z0-9_.+-]', '_', str(key))[:24] or 'key'
+    stamp = time.strftime('%Y-%m-%d_%H-%M-%S') + f'-{int(time.time() * 1000) % 1000:03d}'
+    logger.info('key_trace key=%s after_sleep=%s sent=%s', key, after_sleep, bool(sent))
+    _key_trace_queue.put((frame.copy(), stamp, safe_key, after_sleep, bool(sent)))
+
+
+def _patch_key_trace() -> str:
+    """任务层 ExecutorOperation.send_key 包装: 串流 + moonlight.key_trace 开启时存帧。"""
+    from ok.task.task import ExecutorOperation
+    original = ExecutorOperation.send_key
+    if getattr(original, '_sfw_ml_trace', False):
+        return 'already'
+
+    def send_key_traced(self, key, down_time=0.02, interval=-1, after_sleep=0):
+        sent = original(self, key, down_time, interval, after_sleep)
+        try:
+            _trace_key(self, key, after_sleep, sent)
+        except Exception:  # noqa: BLE001
+            logger.debug('key trace failed', exc_info=True)
+        return sent
+
+    send_key_traced._sfw_ml_trace = True
+    send_key_traced._sfw_original = original
+    ExecutorOperation.send_key = send_key_traced
+    return 'installed'
+
+
+def unpatch_moonlight_stream() -> None:
+    global _focus_monitor, _gui_bridge
+    _unpatch_executor_hooks()
+    unpatch_log_noise()
+    try:
+        from ok.task.task import ExecutorOperation
+        current = ExecutorOperation.send_key
+        if getattr(current, '_sfw_ml_trace', False):
+            ExecutorOperation.send_key = current._sfw_original
+    except Exception:  # noqa: BLE001
+        logger.debug('unpatch key trace failed', exc_info=True)
+    monitor = _focus_monitor
+    if monitor is not None and monitor.hwnd_window is not None:
+        try:
+            monitor.hwnd_window.visible_monitors.remove(monitor)
+        except Exception:  # noqa: BLE001
+            pass
+    _focus_monitor = None
+    if _gui_minimized_by_us:
+        _set_gui_minimized(False)
 
 
 def patch_start_gate() -> str:
@@ -317,6 +854,77 @@ def _moonlight_bounds(hwnd, fallback=None):
     return 0, 0, 0, 0, True
 
 
+def _is_stream_window(hwnd):
+    """是不是"正在显示串流画面"的窗口: SDL_app 类, 或标题以 " - Moonlight" 结尾。"""
+    if not hwnd:
+        return False
+    try:
+        import win32gui
+        if win32gui.GetClassName(hwnd) == _STREAM_WINDOW_CLASS:
+            return True
+        title = (win32gui.GetWindowText(hwnd) or '').strip().lower()
+        return title.endswith(' - moonlight')
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _best_moonlight_window(fallback=None):
+    """挑"真正在显示串流画面"的窗口; 返回 (hwnd, title, x, y, width, height), 没有则 None。
+
+    只认串流窗(SDL_app / 标题 "<主机> - Moonlight")。社区版 V+ 的 Qt 主界面/设置窗虽然
+    也叫 Moonlight, 但截它拿不到游戏画面——VM 实测: 串流没开时它被当成串流窗, F9 一按
+    就被当成"分辨率不对的游戏窗"强制拉成 1920x1080, 屏幕上多出一个全黑的大窗口。
+    同为串流窗时: 非最小化 > 最小化, 面积大 > 小。
+    """
+    best = None
+    for hwnd, title in _enumerate_moonlight_windows():
+        if not _is_stream_window(hwnd):
+            continue
+        x, y, width, height, minimized = _moonlight_bounds(hwnd, fallback)
+        if width <= 10 or height <= 10:
+            continue
+        rank = (0 if minimized else 1, width * height)
+        if best is None or rank > best[0]:
+            best = (rank, hwnd, title, x, y, width, height)
+    return best[1:] if best is not None else None
+
+
+def _moonlight_host() -> str:
+    """配置里的 Sunshine 主机地址; 留空表示 Moonlight 只能由用户手动连接。"""
+    try:
+        from config import _moonlight_config
+        return str(_moonlight_config().get('Sunshine 主机地址') or '').strip()
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _preferred_is_moonlight() -> bool:
+    """用户在下拉里选的是不是 moonlight 项(读持久化的首选设备, 不依赖窗口是否已认出)。"""
+    try:
+        from ok import og
+        dm = getattr(og, 'device_manager', None)
+        if dm is None:
+            return False
+        if dm.config.get('preferred') == MOONLIGHT_DEVICE_ID:
+            return True
+        return _is_moonlight_device(dm.get_preferred_device())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _sync_selected_hwnd(hwnd) -> None:
+    """把过期的 selected_hwnd 改指到当前串流窗, 让后续链路(首选设备/截图)一致。"""
+    try:
+        from ok import og
+        dm = og.device_manager
+        if dm.config.get('selected_hwnd') != hwnd:
+            dm.config['selected_hwnd'] = hwnd
+            dm.config.save_file()
+            logger.info('moonlight selected_hwnd refreshed -> %s', hwnd)
+    except Exception:  # noqa: BLE001
+        logger.debug('sync selected_hwnd failed', exc_info=True)
+
+
 def patch_dm_find_hwnd():
     """在 ok.util.window.find_hwnd 的【定义处】统一包装(任何模式安装)。
 
@@ -339,7 +947,7 @@ def patch_dm_find_hwnd():
 
     def find_hwnd_wrapper(title, exe_names, frame_width, frame_height, player_id=-1,
                           class_name=None, selected_hwnd=0, top_hwnd_class=None, last_hwnd=0):
-        if selected_hwnd and _window_is_moonlight(selected_hwnd):
+        if selected_hwnd and _is_stream_window(selected_hwnd):
             try:
                 import win32gui
                 if win32gui.IsWindow(selected_hwnd):
@@ -365,6 +973,19 @@ def patch_dm_find_hwnd():
                         return (title_text, selected_hwnd, full_path, 0, 0, width, height, [])
             except Exception:  # noqa: BLE001
                 logger.debug('authoritative selected failed', exc_info=True)
+        # ②首选设备就是 moonlight 项: 不看 selected_hwnd 直接连当前串流窗。
+        #    VM 实测的死结: selected_hwnd 跨次保存在 devices.json 里, 但 Moonlight 每次重启
+        #    窗口句柄都会变(换机器/复制整个目录过来更是必错); 首选设备已经是 pc_moonlight
+        #    时, 再点一次下拉项也不会触发 select_hwnd(preferred 没变化), 于是 HwndWindow
+        #    的 hwnd 永远是 0——下拉里看得到 Moonlight, 截图却一直是 None。
+        if _preferred_is_moonlight():
+            found = _best_moonlight_window()
+            if found is not None:
+                found_hwnd, wtitle, _fx, _fy, width, height = found
+                _sync_selected_hwnd(found_hwnd)
+                logger.info('moonlight preferred: attach hwnd=%s title=%r %dx%d (offset 0,0)',
+                            found_hwnd, wtitle, width, height)
+                return (wtitle, found_hwnd, '', 0, 0, width, height, [])
         result = original(title, exe_names, frame_width, frame_height, player_id,
                           class_name, selected_hwnd, top_hwnd_class, last_hwnd)
         if not result[1] and moonlight_mode() and exe_names and \
@@ -442,18 +1063,9 @@ def patch_live_window_switch():
                     fallback_size = tuple(_res[0])
             except Exception:  # noqa: BLE001
                 pass
-            best = None
-            for hwnd, wtitle in _enumerate_moonlight_windows():
-                x, y, width, height, minimized = _moonlight_bounds(hwnd, fallback_size)
-                if width <= 10 or height <= 10:
-                    continue
-                # 同样尺寸优先取真正显示串流的那个(非最小化); 最小化窗仅在
-                # 没有正常窗时才作为候选, 否则会选中隐藏的 Qt 主窗。
-                rank = (0 if minimized else 1, width * height)
-                if best is None or rank > best[0]:
-                    best = (rank, hwnd, wtitle, x, y, width, height)
-            if best is not None:
-                best = (best[0][1],) + best[1:]
+            # 同样尺寸优先取真正显示串流的那个(SDL_app); 串流窗只有在没有更合适的
+            # 候选时才让位, 否则会选中 V+ 外壳的 Qt 主窗。排序规则见 _best_moonlight_window。
+            best = _best_moonlight_window(fallback_size)
 
             # 旧身份 pc_<hwnd>/pc_ml_<hwnd> 归一到固定 pc_moonlight, 首选不跳变
             for key, device in list(self.device_dict.items()):
@@ -511,7 +1123,7 @@ def patch_live_window_switch():
 
             exe_names = ['moonlight-qt.exe', 'Moonlight.exe']
             if best is not None:
-                _area, hwnd, wtitle, x, y, width, height = best
+                hwnd, wtitle, x, y, width, height = best
                 label = wtitle if 'moonlight' in wtitle.lower() else f'Moonlight · {wtitle}'
                 entry = {
                     'address': '', 'imei': MOONLIGHT_DEVICE_ID, 'device': 'windows',
@@ -520,9 +1132,12 @@ def patch_live_window_switch():
                     'full_path': '', 'real_hwnd': hwnd, 'exe': exe_names,
                     'resolution': f'{width}x{height}',
                 }
-                # "先点 moonlight、后开串流"也成立: 窗口一出现自动接上, 不用再点一次
+                # "先点 moonlight、后开串流"也成立: 窗口一出现自动接上, 不用再点一次。
+                # selected_hwnd 只在它仍是活着的 moonlight 窗口时才算有效——devices.json 里
+                # 跨次保存的旧句柄(Moonlight 重启后就变了)必须重新绑定。
+                selected_now = self.config.get('selected_hwnd') or 0
                 if (self.config.get('preferred') == MOONLIGHT_DEVICE_ID
-                        and not (self.config.get('selected_hwnd') or 0)):
+                        and not _window_is_moonlight(selected_now)):
                     self.select_hwnd(exe_names, hwnd)
                     self.start()
                     logger.info('moonlight window appeared, auto attached hwnd=%s', hwnd)
@@ -551,17 +1166,28 @@ def patch_live_window_switch():
 
     original_gpi = dm.DeviceManager.get_preferred_interaction
 
-    def gpi_with_clamp(self):
-        # 维护者 2026-12-18 要求: moonlight 下交互方式由用户自己选、自己测,
-        # 不再强制 Pynput。仅在 stealth.json 显式 config.moonlight_force_pynput=true
-        # 时才钳制(默认关), 用户选 PostMessage/StealthPostMessage 一律尊重。
+    def _moonlight_needs_pynput(self) -> bool:
+        """串流窗默认必须用 Pynput(前台真实键鼠)。
+
+        PostMessage 类只往 Moonlight 窗口投递消息: 按键也许能到主机, 但战斗转视角靠的是
+        相对鼠标, Moonlight 用 Raw Input(WM_INPUT) 读取, 投递消息伪造不出来——表现就是
+        "角色会动, 但动不动就愣住"。VM 实测(2026-12-19)交互方式被存成 StealthPostMessage
+        时正是这个现象。确实想自己试 PostMessage 的, 在 stealth.json 里写
+        moonlight.allow_postmessage=true。
+        """
         try:
             from stealthfw import setting
-            if (setting('moonlight.force_pynput', False)
-                    and _is_moonlight_device(self.get_preferred_device())):
-                return 'Pynput'
+            if setting('moonlight.allow_postmessage', False):
+                return False
+            return (setting('moonlight.force_pynput', True)
+                    and _is_moonlight_device(self.get_preferred_device()))
         except Exception:  # noqa: BLE001
             logger.debug('interaction clamp check failed', exc_info=True)
+            return False
+
+    def gpi_with_clamp(self):
+        if _moonlight_needs_pynput(self):
+            return 'Pynput'
         return original_gpi(self)
 
     gpi_with_clamp._sfw_ml_clamp = True
@@ -584,27 +1210,22 @@ def patch_live_window_switch():
                     self.config['selected_hwnd'] = 0
                     self.config.save_file()
             if is_moonlight:
-                # 强开 WGC 后跟随 capture.prefer(WGC 优先, 硬件加速串流窗才截得到);
-                # 仅在 capture.moonlight_force_bitblt=true 时回退 BitBlt_RenderFull。
+                # 串流窗默认用 BitBlt_RenderFull(屏幕像素复制)。VM 实测(2026-12-19):
+                # 截图方式被存成 WGC 后, 虚拟机(VMware SVGA, 无真实显卡)上 WGC 启动
+                # 报"参数错误"/随后 no frame available, 战斗拿不到画面就停住。
+                # 确认自己机器上 WGC 可用的, 在 stealth.json 写 moonlight.prefer_wgc=true。
                 try:
                     from stealthfw import setting
-                    force_bitblt = bool(setting('capture.moonlight_force_bitblt', False))
+                    prefer_wgc = bool(setting('moonlight.prefer_wgc', False))
                 except Exception:  # noqa: BLE001
-                    force_bitblt = False
-                wanted = 'BitBlt_RenderFull' if force_bitblt else None
+                    prefer_wgc = False
+                wanted = None if prefer_wgc else 'BitBlt_RenderFull'
                 if wanted and self._active_capture() != wanted:
                     self._sfw_ml_prev_capture = self._active_capture() or 'windows'
                     self.set_capture(wanted)
                     logger.info('moonlight picked: capture -> %s (saved %s)',
                                 wanted, self._sfw_ml_prev_capture)
-                # 交互方式不再强制: 用户自己选什么就用什么。只有显式开了
-                # moonlight.force_pynput 才钳到 Pynput(默认关)。
-                try:
-                    from stealthfw import setting
-                    force_pynput = bool(setting('moonlight.force_pynput', False))
-                except Exception:  # noqa: BLE001
-                    force_pynput = False
-                if force_pynput and self._active_interaction() != 'Pynput':
+                if _moonlight_needs_pynput(self) and self._active_interaction() != 'Pynput':
                     self._sfw_ml_prev_interaction = self._active_interaction() or 'PostMessage'
                     self.set_interaction('Pynput')
                     logger.info('moonlight picked: interaction -> Pynput (saved %s)',
@@ -629,6 +1250,75 @@ def patch_live_window_switch():
     spd_with_clamp._sfw_ml_spd = True
     spd_with_clamp._sfw_original = original_spd
     dm.DeviceManager.set_preferred_device = spd_with_clamp
+
+    # 串流窗调分辨率: 优先串流原生尺寸(默认 1080p)。上游 try_resize_to 按
+    # [2560x1440, 1920x1080, 1600x900, 1280x720] 顺序取第一个放得下屏幕的——虚拟机屏幕
+    # 是 2K 时会把 1080p 串流窗拉到 2560x1440(放大插值, 模板/OCR 全糊)。串流窗不存在
+    # "游戏渲染分辨率"的概念, 窗口客户区 == 串流分辨率才是 1:1 像素。
+    from ok.device.capture_methods.hwnd_window import HwndWindow as _HwndWindow
+    original_resize = _HwndWindow.try_resize_to
+    if not getattr(original_resize, '_sfw_ml_resize', False):
+        def resize_stream_native_first(self, resize_to, force=False):
+            if not _window_is_moonlight(self.hwnd):
+                return original_resize(self, resize_to, force)
+            ordered = [s for s in resize_to if tuple(s) == _STREAM_NATIVE_SIZE]
+            ordered += [s for s in resize_to if tuple(s) != _STREAM_NATIVE_SIZE]
+            result = original_resize(self, ordered, force)
+            if result and self.width > 0 and self.height > 0:
+                # 定好的尺寸要保持住: 运行中窗口被拖动/改大小, 画面比例和缩放就变了,
+                # 模板要重新缩放、识别会抖(VM 实测 1480x832 -> 1480x750 -> 1480x683 一路漂)。
+                # 框架自带的 check_enforced_size 会在画面尺寸持续不对时把窗口调回来。
+                self.enforce_size((self.width, self.height))
+            return result
+
+        resize_stream_native_first._sfw_ml_resize = True
+        resize_stream_native_first._sfw_original = original_resize
+        _HwndWindow.try_resize_to = resize_stream_native_first
+
+    # 串流没开时按 F9/启动: 不替用户再拉起一个 Moonlight。没配 Sunshine 主机地址时,
+    # 拉起来的只是一个空白的客户端窗口(VM 实测: "点 F9 多出一个啥都没有的 Moonlight
+    # 窗口"), 截图和输入都接不上; 配了主机地址才保留自动串流。
+    from ok.core.start_controller import StartController as _StartController
+    original_start_device = _StartController.start_device
+
+    def start_device_no_blank_client(self, initial_refresh_done=False):
+        try:
+            from ok import og
+            device = og.device_manager.get_preferred_device()
+        except Exception:  # noqa: BLE001
+            device = None
+        if (_is_moonlight_device(device) and not device.get('connected')
+                and not _moonlight_host()):
+            from ok.core.events import communicate
+            communicate.starting_emulator.emit(
+                True, '请先在 Moonlight 里连接主机开始串流，串流窗口出现后会自动接上', 0)
+            logger.info('moonlight not streaming: skip launching moonlight client')
+            return False
+        return original_start_device(self, initial_refresh_done)
+
+    if not getattr(original_start_device, '_sfw_ml_start', False):
+        start_device_no_blank_client._sfw_ml_start = True
+        start_device_no_blank_client._sfw_original = original_start_device
+        _StartController.start_device = start_device_no_blank_client
+
+    # 串流窗不走 WGC: 虚拟机上 WGC 起不来(参数错误), 即使偶尔起来也会中途丢帧。
+    # 在 WGC 的启动入口拦下, 框架会自然落到下一个截图方式(BitBlt_RenderFull)。
+    from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod as _Wgc
+    original_sos = _Wgc.start_or_stop
+    if not getattr(original_sos, '_sfw_ml_sos', False):
+        def start_or_stop_skip_stream(self, *args, **kwargs):
+            try:
+                from stealthfw import setting
+                if (not setting('moonlight.prefer_wgc', False)
+                        and _window_is_moonlight(getattr(getattr(self, 'hwnd_window', None), 'hwnd', 0))):
+                    return False
+            except Exception:  # noqa: BLE001
+                logger.debug('wgc stream skip check failed', exc_info=True)
+            return original_sos(self, *args, **kwargs)
+
+        start_or_stop_skip_stream._sfw_ml_sos = True
+        start_or_stop_skip_stream._sfw_original = original_sos
+        _Wgc.start_or_stop = start_or_stop_skip_stream
     logger.info('live window switch installed (device merge + interaction clamp + pick switch)')
     return 'installed'
 
@@ -643,6 +1333,29 @@ def unpatch_live_window_switch():
             restore = getattr(current, '_sfw_original', None)
             if restore is not None:
                 setattr(dm.DeviceManager, name, restore)
+    try:
+        from ok.device.capture_methods.hwnd_window import HwndWindow
+        current = HwndWindow.try_resize_to
+        if getattr(current, '_sfw_ml_resize', False):
+            restore = getattr(current, '_sfw_original', None)
+            if restore is not None:
+                HwndWindow.try_resize_to = restore
+    except Exception:  # noqa: BLE001
+        logger.debug('unpatch try_resize_to failed', exc_info=True)
+    for module_name, class_name, attr, marker in (
+            ('ok.core.start_controller', 'StartController', 'start_device', '_sfw_ml_start'),
+            ('ok.device.capture_methods.windows_graphics', 'WindowsGraphicsCaptureMethod',
+             'start_or_stop', '_sfw_ml_sos')):
+        try:
+            import importlib
+            cls = getattr(importlib.import_module(module_name), class_name)
+            current = getattr(cls, attr)
+            if getattr(current, marker, False):
+                restore = getattr(current, '_sfw_original', None)
+                if restore is not None:
+                    setattr(cls, attr, restore)
+        except Exception:  # noqa: BLE001
+            logger.debug('unpatch %s failed', attr, exc_info=True)
 
 
 def patch_moonlight_stream() -> str:
@@ -651,10 +1364,13 @@ def patch_moonlight_stream() -> str:
     普通模式(选中的是游戏窗口)保持上游原时序, 不记按住键, 零行为变化。
     """
     import importlib
+    # 前台守护 / 主窗隐藏 / 发按键存帧 / 日志降噪: 各自带幂等标记, 不受下面 already 早退影响
+    hooks = (f"exec:{_patch_executor_hooks()}", f"trace:{_patch_key_trace()}",
+             f"log:{patch_log_noise()}")
     module = importlib.import_module("ok.device.interaction_methods.pynput")
     interaction_cls = getattr(module, "PynputInteraction", None)
     if interaction_cls is None or getattr(interaction_cls, _MARK, False):
-        return "already-or-missing"
+        return "already-or-missing " + " ".join(hooks)
 
     original_clickable = interaction_cls.clickable
 
@@ -668,6 +1384,7 @@ def patch_moonlight_stream() -> str:
             if _streaming_active():
                 self.keep_on_top = True
                 self._sfw_ml_keep_top_set = True
+                _ensure_focus_monitor(getattr(self, 'hwnd_window', None))
             elif getattr(self, '_sfw_ml_keep_top_set', False):
                 self.keep_on_top = False
                 self._sfw_ml_keep_top_set = False
@@ -748,7 +1465,7 @@ def patch_moonlight_stream() -> str:
                          daemon=True).start()
     if moonlight_mode():
         patch_start_gate()  # 仅旧开关模式才放开 F9 代启, 普通模式闸门保持原语义
-    return f"conditional timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending"
+    return f"conditional timing>={MIN_PRESS_SECONDS:.2f}s,watcher pending " + " ".join(hooks)
 
 
 def _start_watcher_lazy(timeout=600):
