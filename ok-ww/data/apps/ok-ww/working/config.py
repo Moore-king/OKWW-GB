@@ -9,7 +9,7 @@ from src.task.process_feature import process_feature
 from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
-version = "v3.8.31.52"
+version = "v3.8.31.53"
 
 
 def _find_most_recently_run_pc_exe():
@@ -310,13 +310,17 @@ def _browser_stream_config():
 
 browser_stream_config_option = ConfigOption(BROWSER_STREAM_CONFIG_NAME, BROWSER_STREAM_DEFAULTS,
                                             description='【推荐】浏览器串流（云玩加）：主机跑鸣潮 + 云玩加（虚拟显示器铺满游戏），'
-                                                        '本机经浏览器收流。使用步骤：①主机云玩加里生成共享链接（权限选"协作"，有效期选"无限制"）；'
+                                                        '本机经浏览器收流。使用步骤：①主机云玩加里生成共享链接（控制权限选"协作控制"，'
+                                                        '分享持续时间选"无限制"；注意链接有效期最长只有 1 小时，生成后尽快填入启动，'
+                                                        '过期了回主机重新生成一个再填即可）；'
                                                         '②把链接填到本页"云玩加共享链接"；③在主界面右上角"游戏窗口"下拉选"浏览器串流(云玩加)"，'
                                                         '点"启动鸣潮"即可——软件自动打开浏览器接管串流页。截图走 WebRTC 页面视频帧、'
                                                         '键鼠走 CDP 合成事件，都不需要窗口在前台，本机挂机期间照常使用。',
                                             config_description={
-                                                '云玩加共享链接': '云玩加生成的共享链接，形如 https://...；权限选"协作"（能控制），'
-                                                                 '有效期选"无限制"（自动化别选限时链接，过期就断）。留空 = 未配置，'
+                                                '云玩加共享链接': '云玩加生成的共享链接，形如 https://...；控制权限选"协作控制"或"直接控制"'
+                                                                 '（"仅观看"无法控制主机），分享持续时间选"无限制"；注意链接有效期'
+                                                                 '最长只有 1 小时——生成后尽快填入并启动，链接过期（如软件重启需重连）'
+                                                                 '回主机重新生成再填一次。留空 = 未配置，'
                                                                  '选中"浏览器串流(云玩加)"点"启动鸣潮"会有提示',
                                                 '页面加载超时(秒)': '等待串流页面加载完成的最长秒数，网络慢就调大，默认 120',
                                             }, show_at_tab=True)

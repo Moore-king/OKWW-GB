@@ -304,8 +304,9 @@ def patch_browser_stream() -> str:
         def start_browser_no_wgc_gate(self):
             if not browser_stream_url():
                 raise RuntimeError(
-                    '浏览器串流(云玩加)未配置链接：①主机云玩加生成共享链接(权限选"协作"、'
-                    '有效期选"无限制")；②打开软件设置页"浏览器串流(云玩加)"，把链接填进'
+                    '浏览器串流(云玩加)未配置链接：①主机云玩加生成共享链接(控制权限选"协作控制"、'
+                    '分享持续时间选"无限制"；链接有效期最长1小时, 过期请回主机重新生成)；'
+                    '②打开软件设置页"浏览器串流(云玩加)"，把链接填进'
                     '"云玩加共享链接"后重启软件；③下拉重新选"浏览器串流(云玩加)"点"启动鸣潮"')
             if self.capture_mode == 'webrtc' and (self.page is None or self.page.is_closed()):
                 logger.info('browser_stream: start browser (webrtc, WGC gate skipped)')
