@@ -6,85 +6,73 @@
       "path": "ok/core/plugins.py",
       "base_sha1": "354856b8042ef93e42c9be5cba908a6189adc3ed",
       "patched_sha1": "31778837e557ed4fc610a4601c365f28f8bcf96a",
-      "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json"
+      "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/core/task_manager.py",
       "base_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
       "patched_sha1": "a0fb1b01b873508da9afc58e29120765f63ea724",
-      "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用"
+      "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/ui/qt/kit/navigation.py",
       "base_sha1": "a43d2c960b64bd2c746b997f30fbfd87637485d2",
       "patched_sha1": "3155afd20406ac226239cb168180300eadfb99c6",
-      "note": "左侧导航栏加宽: COMPACT_WIDTH 60 -> 78 (图标档)"
+      "note": "左侧导航栏加宽: COMPACT_WIDTH 60 -> 78 (图标档) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/ui/qt/plugins/PluginTab.py",
       "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
       "patched_sha1": "af6652bff833535bad85dbd1854e803e019526e5",
-      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin"
+      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/core/start_controller.py",
       "base_sha1": "0659128e04d1a1193137339fd06ff74606108660",
       "patched_sha1": "24b7467fcf4526d2db950159185b860d2081705c",
-      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上"
+      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
       "base_sha1": "3c4e1232e3ee56d266e64c7feab1e0331c8c84b1",
       "patched_sha1": "65e9845048335cacc2a8eed8ca364f9fdd458a08",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译"
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
       "base_sha1": "898aa58a177d697947674ba428f0744fe45543ad",
       "patched_sha1": "cc05c94c8d82245f9e8ce4e31426595b2dc930c2",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS)"
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/util/GlobalConfig.py",
       "base_sha1": "1b2d8f1358c5ceec701d9927fdec72e2a5e9b5bb",
       "patched_sha1": "2a60bdd624411bffa7efd6ed86840159bc9f3d22",
-      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上"
+      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "pyappify/package_apply.py",
       "base_sha1": "56f3a51231329e1ec6b0a5d09d82bd3e5b3d1557",
       "patched_sha1": "522b7169c523070f6ab713092548a7eff8c7dc9f",
-      "note": "更新机制(2026-12-16 v3.8.31 同步时补登记——v3.8.30.21 建表时漏登记, 同步被上游覆盖): _is_package_file/_top_folder 支持两级顶层(OKWW-GB/ok-ww/); _root_writes 根级文件写入计划; apply_package 内 root_files 写入+旧根级删除+错位副本清理+app_dir normpath; 成功后推进 app.json current_version。已并入上游 .31 新功能(validate_identity/RecoveryRequired/sync_launcher/严格 manifest 校验)"
+      "note": "更新机制(2026-12-16 v3.8.31 同步时补登记——v3.8.30.21 建表时漏登记, 同步被上游覆盖): _is_package_file/_top_folder 支持两级顶层(OKWW-GB/ok-ww/); _root_writes 根级文件写入计划; apply_package 内 root_files 写入+旧根级删除+错位副本清理+app_dir normpath; 成功后推进 app.json current_version。已并入上游 .31 新功能(validate_identity/RecoveryRequired/sync_launcher/严格 manifest 校验) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "pyappify/package_range.py",
       "base_sha1": "79e2dcfc6db5e9a763c04c9963da2cee53eb6642",
       "patched_sha1": "da12b29b9784d4c133b208cd15deddced9d7b570",
-      "note": "增量更新(2026-12-16 v3.8.31 同步时补登记): 变更的 root_files 条目并入增量包(root/root_deleted 键), 增量更新保持安装根(含 stealth 树)与发行包一致。版本校验已改用上游 .31 原生 validate_identity(比旧补丁更强)"
+      "note": "增量更新(2026-12-16 v3.8.31 同步时补登记): 变更的 root_files 条目并入增量包(root/root_deleted 键), 增量更新保持安装根(含 stealth 树)与发行包一致。版本校验已改用上游 .31 原生 validate_identity(比旧补丁更强) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "config.py",
-      "base_sha1": "414670f6ad83dce3bf7ab84d6f83b1494bd424ef",
+      "base_sha1": "b3f5a377a3b8f32a562b9b1e3c21c0889543a12c",
       "patched_sha1": "9823a87fdc38dfe9ee865811d9b2caf3d6c3e783",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(config option 页, 已默认停用)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方 config.py(GitHub raw 2026-12-19 补登记, 此前漏登记); 2026-12-19 补4: 新增浏览器串流(云玩加) GUI 配置页(_browser_stream_config 读 configs/浏览器串流(云玩加).json)"
-    },
-    {
-      "path": ".gitignore",
-      "base_sha1": "78d738871f9bb6edbc2c943c007d0b4c5bc744fe",
-      "patched_sha1": "bda559df44007398b97b1da856f32709e2525a76",
-      "note": "打包态 .gitignore(93B: pycache/venv/ok_import/logs), 替换上游仓库级 1033B 版; 仓库同步时保留上游版供仓库形态"
-    },
-    {
-      "path": "requirements.txt",
-      "base_sha1": "d5a113d773bf570cf58f8624f406e5349e7ae467",
-      "patched_sha1": "acb7d10931b8adb21a41e507dedbd7a3caeb3e1a",
-      "note": "移除 ok-script[ocr,qt]==3.0.27 与 pyappify[standalone]==1.0.29 两行(内置运行时已带, 避免启动器重复安装)"
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.51)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一)"
     },
     {
       "path": "ok/ui/qt/shell/connection.py",
-      "base_sha1": "9b9ed9ce4b176b8ca4053fd15169ef2cbfe9356a",
-      "patched_sha1": "ac6fc2b6bb139ce6f74af771027291ba2609b288",
-      "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的 Browser Capture/BrowserInteraction"
+      "base_sha1": "34c93363d4146b30af69c19d97ebbba3acd7b3f4",
+      "patched_sha1": "a4ccefab5fb43a45cbe9bfca0fec78a781fd381d",
+      "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的Browser Capture/BrowserInteraction; base=官方发行 zip 同名文件(LF 归一, 与改动前内容一致已验证); 哈希 2026-12-19 修正为 LF 归一口径"
     }
   ]
 }
