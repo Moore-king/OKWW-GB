@@ -39,10 +39,9 @@ STRINGS_NEEDLES = ("鸣潮", "wuthering", "TaskExecutor", "input_guard",
 # 预期明文胶水（命中不算 FAIL）：根级入口/配置/诊断脚本（root_files 登记文件）
 ALLOWLIST = {"config.py", "main.py", "main_debug.py", "stealth_main.py",
              "streaming_diag.py", "seed_rotator.py", "pyappify/"}
-# restore/ 是官方公开原版（-Restore 用），内容本来公开，不入扫描面；
-# ok_import/ 是插件明文区（有意不加密：插件仓一致性红线 + 公开分发），
-# 其代码关键词可见属预期
-SCAN_EXCLUDE_DIRS = ("OKWW-GB/stealth/restore/", "OKWW-GB/ok-ww/data/apps/ok-ww/working/ok_import/")
+# restore/ 是官方公开原版（-Restore 用），内容本来公开，不入扫描面。
+# ok_import/ 自 2026-12-20 起也加密（别名 shim 方案），其代码关键词必须不可见。
+SCAN_EXCLUDE_DIRS = ("OKWW-GB/stealth/restore/",)
 
 PROBE = r'''
 import json, sys, os, types, hashlib
@@ -133,6 +132,52 @@ def run_imports(exe: Path, base_dir: Path, names: list, results_path: Path,
         if round_no > len(names) + 2:
             break
     return done
+
+
+def verify_model_blob(exe: Path, pkg_root: Path, src: Path, share: Path):
+    """模型 blob 验证：解密 bytes 与明文 share zip 原文件 sha256 一致；
+    内置运行时带 openvino——用 read_model(model=bytes) 真实加载一次。"""
+    rel = "assets/echo_model/echo.onnx"
+    cand_path = pkg_root / WORK_REL / rel
+    if cand_path.is_file():
+        return {"verdict": "SKIP", "note": "模型仍是明文（无 blob）"}
+    probe = WORK / "_model_probe.py"
+    probe.write_text(r'''
+import hashlib, os, sys
+sys.path.insert(0, os.environ["OK_WORK_DIR"])
+import _enc_boot
+data = _enc_boot.get_model_blob(os.environ["OK_MODEL_PATH"])
+fake = os.environ["OK_MODEL_PATH"].replace("\\", "/")
+assert fake.endswith("assets/echo_model/echo.onnx"), fake
+out = os.environ["OK_RESULTS"]
+import json
+rec = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+try:
+    from openvino import Core
+    core = Core()
+    model = core.read_model(model=data)
+    rec["openvino_load"] = "OK"
+    rec["inputs"] = len(model.inputs)
+except Exception as e:
+    rec["openvino_load"] = f"{type(e).__name__}: {e}"[:200]
+json.dump(rec, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+''', encoding="utf-8")
+    expected_sha = hashlib.sha256(zipfile.ZipFile(share).read("OKWW-GB/ok-ww/data/apps/ok-ww/working/" + rel)).hexdigest()
+    results = WORK / "_model_result.json"
+    env = {"OK_WORK_DIR": str(pkg_root / WORK_REL), "OK_RESULTS": str(results),
+           "OK_MODEL_PATH": str(pkg_root / WORK_REL / rel),
+           "SYSTEMROOT": __import__("os").environ.get("SYSTEMROOT", "")}
+    proc = subprocess.run([str(exe), str(probe)], cwd=str(pkg_root / WORK_REL), env=env,
+                          capture_output=True, text=True, timeout=300)
+    if not results.exists():
+        return {"verdict": "FAIL", "error": proc.stderr[-300:] or "probe 无输出"}
+    rec = json.loads(results.read_text(encoding="utf-8"))
+    sha_ok = rec.get("sha256") == expected_sha
+    ov_ok = rec.get("openvino_load") == "OK"
+    verdict = "PASS" if sha_ok and ov_ok else "FAIL"
+    print(f"模型 blob 验证: sha 一致={sha_ok} openvino 内存加载={rec.get('openvino_load')} → {verdict}")
+    return {"verdict": verdict, "sha256_match": sha_ok,
+            "openvino_load": rec.get("openvino_load"), "size": rec.get("size")}
 
 
 def main() -> int:
@@ -227,6 +272,7 @@ def main() -> int:
             print(f"   {n}: {w}")
 
     verdict = not errors and not crashes and not hits
+    model_check = verify_model_blob(exe, pkg_root, src, share)
     summary = {"zip": src.name, "modules": len(names),
                "ok": ok_count, "preexisting": {n: done[n]["msg"] for n in preexisting},
                "regressions": {n: r["msg"] for n, r in errors.items()},
@@ -235,12 +281,14 @@ def main() -> int:
                "allowlist_hits": [f"{n}: {w}" for n, w in allow_hits],
                "plugin_ns_test": {f"_plugin:{d.name}": done.get(f"_plugin:{d.name}", {}).get("status", "missing")
                                   for d in plugin_dirs},
-               "verdict": "PASS" if verdict else "FAIL"}
+               "model_blob_test": model_check,
+               "verdict": "PASS" if verdict and model_check.get("verdict") == "PASS" else "FAIL"}
     (WORK / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                                        encoding="utf-8")
-    print("\n结论:", "PASS——容器与源码形态导入行为一致，业务字符串不可见" if verdict
+    final_verdict = verdict and model_check.get("verdict") in ("PASS", "SKIP")
+    print("\n结论:", "PASS——容器与源码形态导入行为一致，业务字符串不可见" if final_verdict
           else "FAIL——存在容器引入的回归，不许交给维护者实测")
-    return 0 if verdict else 1
+    return 0 if final_verdict else 1
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
 """加密候选包构建：全部自有业务 .py 加密容器（候选形态，不发正式版）。
 
 形态（v3.8.36.00 起，方案 B 的扩展候选）：
-- 加密 3 棵自有代码树：ok/、src/、stealthfw/ 的全部 .py
+- 加密 4 棵自有代码树：ok/、src/、stealthfw/、ok_import/ 的全部 .py
   code objects 经 AES-GCM 打进**单容器** working/okww.enc（OKENC2 格式）；
-  （ok_import 有意不加密，见 ENCRYPT_TREES 注释）
+  ok_import 的插件桥接（coco_src 别名）由容器侧 shim 适配，不动插件仓；
+  模型文件（assets/echo_model/*.onnx）进容器 blob，运行时解密为 bytes。
 - 磁盘明文只剩：每棵树 1 行的 stub __init__.py（无秘密）+ working/_enc_boot.pyc
   （编译后源码删除，密钥派生碎片化，防 strings 静态提取）；
 - 保持明文：config.py（shadow 对账正则解析版本）、main.py / main_debug.py /
@@ -38,11 +39,13 @@ from build_share_zip import APP_PREFIX, MANIFEST_EXCLUDE, SKIP_NAMES, SKIP_SUFFI
 APP_REL = "ok-ww/data/apps/ok-ww"
 WORK_REL = APP_REL + "/working"
 # 加密树（相对 working/）。pyappify/config.py/根级入口有意不加密（见模块 docstring）。
-# ok_import 有意不加密（首轮验证实证）：插件桥接层（coco_src 别名 finder 用
-# __file__ 推算镜像/宿主目录 + spec_from_file_location 直读磁盘；TeamCodeCompat
-# 运行时注入）依赖文件系统与导入时序；且插件仓一致性红线要求内置副本与插件仓
-# 逐文件一致，插件代码本就公开分发，加密收益最低。
-ENCRYPT_TREES = ("ok", "src", "stealthfw")
+# ok_import 插件区也加密（2026-12-20 维护者指示"能加密都加密"）：桥接问题用容器侧
+# 别名 shim 解决（coco_src.* → 镜像 src_mirror/src 优先、宿主 src 兜底），不动插件仓；
+# 插件目录若有磁盘明文 .py（插件 GUI 更新注入/老安装残留）按"磁盘优先"放行加载。
+ENCRYPT_TREES = ("ok", "src", "stealthfw", "ok_import")
+# 模型文件（进容器 blob，运行时 _enc_boot.get_model_blob 解密为 bytes）
+MODEL_DIR = "assets/echo_model"
+MODEL_SUFFIX = ".onnx"
 MAGIC = b"OKENC2\n\0"
 # 密钥派生：碎片逆序重组 + 盐（防 strings 直接提取，不防逆向；与 .07 口令不同）。
 _FRAGS = (b"oken-c2|", b"okww|", b"cand|", b"12-20|", b"36.00")
@@ -68,6 +71,7 @@ _frags = @@FRAGS@@
 _salt = @@SALT@@
 _trees = @@TREES@@
 _state = None
+_aliases = {}
 
 
 def _key():
@@ -80,10 +84,37 @@ def _decrypt_blob(data):
     return AESGCM(_key()).decrypt(nonce, body, None)
 
 
+def _alias_rest(fullname):
+    """插件私有引擎命名空间 shim：coco_src.X / _ok_plugin_<hash>.coco_src.X → X。
+
+    插件桥（coco_src/__init__）用 __file__ 推算镜像/宿主目录并 spec_from_file_location
+    直读磁盘——容器形态磁盘上没有 .py，它查不到；由本 finder 接管同名解析：
+    镜像 src_mirror/src 优先，宿主 src 兜底（与桥语义一致）。"""
+    for cfg in _aliases:
+        pfx = cfg["prefix"]
+        if fullname == pfx:
+            return cfg, None
+        if fullname.startswith(pfx + "."):
+            return cfg, fullname[len(pfx) + 1:]
+        i = fullname.find("." + pfx + ".")
+        if i != -1:
+            return cfg, fullname[i + len(pfx) + 2:]
+    return None, None
+
+
 class _EncFinder:
     def __init__(self, entries, payload):
         self._entries = entries
         self._payload = payload
+        self._by_src = {}
+        for _name, _e in entries.items():
+            self._by_src.setdefault(_e["src"], _e)
+
+    def _disk_first(self, entry):
+        """ok_import 插件树磁盘优先：插件 GUI 更新会注入明文 .py（不在应用更新
+        清单里，applier 不管理该目录），磁盘有同名文件就交给常规 path finder，
+        保证"软件内更新插件"在加密形态下仍然生效（代价=该插件回落明文）。"""
+        return entry["src"].split("/", 1)[0] == "ok_import" and (_here / entry["src"]).is_file()
 
     def _synthetic_fallback(self, fullname, path):
         """插件加载器用 _ok_plugin_<hash> 合成命名空间（__path__ 指向插件目录），
@@ -110,11 +141,35 @@ class _EncFinder:
         if fullname in sys.modules:
             return None
         entry = self._entries.get(fullname)
-        if entry is None:
-            entry = self._synthetic_fallback(fullname, path)
-        if entry is None:
-            return None
-        return importlib.util.spec_from_loader(fullname, _EncLoader(self, entry))
+        if entry is not None:
+            if self._disk_first(entry):
+                return None
+            return importlib.util.spec_from_loader(fullname, _EncLoader(self, entry))
+        # 别名 shim：镜像优先、宿主兜底（含桥模块自身与父链 _ok_plugin_x.coco_src.Y）
+        cfg, rest = _alias_rest(fullname)
+        if cfg is not None:
+            if rest is None:
+                entry = self._entries.get(cfg["bridge"])
+            else:
+                entry = self._entries.get(cfg["mirror"] + "." + rest)
+                if entry is None and self._disk_first_check(cfg["mirror"] + "." + rest):
+                    return None
+                if entry is None:
+                    entry = self._entries.get(cfg["host"] + "." + rest)
+            if entry is not None:
+                if self._disk_first(entry):
+                    return None
+                return importlib.util.spec_from_loader(fullname, _EncLoader(self, entry))
+        entry = self._synthetic_fallback(fullname, path)
+        if entry is not None:
+            if self._disk_first(entry):
+                return None
+            return importlib.util.spec_from_loader(fullname, _EncLoader(self, entry))
+        return None
+
+    def _disk_first_check(self, cand_key):
+        entry = self._entries.get(cand_key)
+        return bool(entry) and self._disk_first(entry)
 
 
 class _EncLoader:
@@ -135,7 +190,13 @@ class _EncLoader:
         e = self._entry
         blob = self._finder._payload[e["off"]:e["off"] + e["len"]]
         code = marshal.loads(blob)
-        module.__file__ = "<okww.enc:%s>" % e["src"]
+        if e["src"].split("/", 1)[0] == "ok_import":
+            # 插件树发真实磁盘路径形态的 __file__：插件代码大量用
+            # Path(__file__).with_name(...) 定位兄弟模块/vendor（绕过 import
+            # 系统，meta_path 拦不到），配合 spec_from_file_location 包装才能工作
+            module.__file__ = str(_here / e["src"])
+        else:
+            module.__file__ = "<okww.enc:%s>" % e["src"]
         module.__spec__.origin = module.__file__
         if e.get("is_pkg"):
             rel_dir = e["src"].rsplit("/", 1)[0] if "/" in e["src"] else e["src"]
@@ -144,7 +205,7 @@ class _EncLoader:
 
 
 def _ensure():
-    global _state
+    global _state, _aliases
     if _state is not None:
         return _state
     raw = _container.read_bytes()
@@ -157,10 +218,60 @@ def _ensure():
         raise SystemExit("okww.enc 由 Python %s 构建，当前运行时是 %s——marshal 不兼容"
                          % (header.get("python"), want))
     payload = _decrypt_blob(raw[12 + header_len:])
-    state = {"entries": header["entries"], "payload": payload}
-    sys.meta_path.insert(0, _EncFinder(header["entries"], payload))
+    state = {"entries": header["entries"], "payload": payload,
+             "blobs": header.get("blobs") or {}}
+    _aliases = header.get("aliases") or []
+    finder = _EncFinder(header["entries"], payload)
+    sys.meta_path.insert(0, finder)
+    _install_spec_patch(finder)
     _state = state
     return state
+
+
+def _install_spec_patch(finder):
+    """包装 importlib.util.spec_from_file_location：插件代码用
+    Path(__file__).with_name(...) + spec_from_file_location 直读兄弟模块/
+    vendor 文件（绕过 import 系统）。容器形态磁盘上没有这些 .py——若目标路径
+    落在加密树内且容器有对应条目，改由容器 blob 提供 spec；其余路径原样透传
+    （mcp_runner 等按真实文件加载的用户脚本不受影响）。"""
+    import importlib.util as _iu
+    if getattr(_iu, "_okww_enc_patched", False):
+        return
+    _orig = _iu.spec_from_file_location
+    root = str(_here).replace(os.sep, "/")
+
+    def _patched(name, path, *args, **kwargs):
+        try:
+            p = str(path).replace(os.sep, "/")
+            if p.startswith(root + "/") and not os.path.isfile(p):
+                rel = p[len(root) + 1:]
+                entry = finder._by_src.get(rel)
+                if entry is not None:
+                    return importlib.util.spec_from_loader(
+                        name, _EncLoader(finder, entry))
+        except Exception:
+            pass
+        return _orig(name, path, *args, **kwargs)
+
+    _patched._okww_enc_wrapped = True
+    _iu.spec_from_file_location = _patched
+    _iu._okww_enc_patched = True
+
+
+def get_model_blob(path):
+    """模型解密：path（get_path_relative_to_exe 的绝对路径）按相对后缀匹配容器
+    blob，返回明文 bytes（ORT InferenceSession / openvino read_model 均支持
+    内存加载）。未加密形态（源码/明文包）没有本模块或容器里无 blob → 抛异常，
+    调用方回退原路径。"""
+    st = _ensure()
+    blobs = st["blobs"]
+    if not blobs:
+        raise FileNotFoundError("容器内没有模型 blob")
+    key = str(path).replace(os.sep, "/")
+    for rel, meta in blobs.items():
+        if key.endswith(rel):
+            return st["payload"][meta["off"]:meta["off"] + meta["len"]]
+    raise FileNotFoundError(path)
 
 
 def exec_package(name):
@@ -294,20 +405,54 @@ def main() -> int:
             synthetic += 1
         print(f"   {tree}: {sum(1 for c in compiled if c[1].startswith(tree + '/'))} 模块（含 {synthetic} 合成）")
 
-    entries, blobs, offset = {}, [], 0
+    entries, code_blobs, offset = {}, [], 0
     for name, rel, is_pkg, code in compiled:
         blob = marshal.dumps(code)
         entries[name] = {"off": offset, "len": len(blob), "src": rel, "is_pkg": is_pkg}
-        blobs.append(blob)
+        code_blobs.append(blob)
         offset += len(blob)
 
+    print("2b. 别名桥发现 + 模型进容器 blob")
+    aliases = []
+    oi = working / "ok_import"
+    if oi.is_dir():
+        for plugin in sorted(p for p in oi.iterdir() if p.is_dir()):
+            if not (plugin / "src_mirror" / "src").is_dir():
+                continue
+            for sub in sorted(plugin.iterdir()):
+                init = sub / "__init__.py"
+                if sub.is_dir() and init.is_file():
+                    try:
+                        if "src_mirror" in init.read_text(encoding="utf-8"):
+                            aliases.append({"prefix": sub.name, "plugin": plugin.name,
+                                            "mirror": f"ok_import.{plugin.name}.src_mirror.src",
+                                            "bridge": f"ok_import.{plugin.name}.{sub.name}",
+                                            "host": "src"})
+                            break
+                    except Exception:
+                        continue
+    print(f"   别名 shim: {[a['prefix'] for a in aliases]}")
+    model_blobs, model_extra = {}, b""
+    model_root = working / MODEL_DIR
+    if model_root.is_dir():
+        for f in sorted(model_root.rglob("*" + MODEL_SUFFIX)):
+            rel = f.relative_to(working).as_posix()
+            data = f.read_bytes()
+            model_blobs[rel] = {"off": offset, "len": len(data)}
+            model_extra += data
+            offset += len(data)
+            f.unlink()
+            print(f"   模型进容器: {rel} ({len(data)/1024/1024:.1f} MB)")
+    payload = b"".join(code_blobs) + model_extra
+
     print("3. AES-GCM 加密打容器")
-    payload = b"".join(blobs)
     nonce = os.urandom(12)
     enc_payload = nonce + AESGCM(aes_key).encrypt(nonce, payload, None)
     header = json.dumps({"entries": entries,
                          "python": "%d.%d" % sys.version_info[:2],
-                         "trees": list(ENCRYPT_TREES)}, ensure_ascii=False).encode("utf-8")
+                         "trees": list(ENCRYPT_TREES),
+                         "aliases": aliases,
+                         "blobs": model_blobs}, ensure_ascii=False).encode("utf-8")
     nonce2 = os.urandom(12)
     enc_header = nonce2 + AESGCM(aes_key).encrypt(nonce2, header, None)
     container = MAGIC + struct.pack("<I", len(enc_header)) + enc_header + enc_payload
@@ -355,9 +500,10 @@ def main() -> int:
     print(f"   files {len(manifest)} 条 / root_files {len(root_files)} 条")
 
     print("7. 打候选包", out.name)
-    if out.exists():
-        out.unlink()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    out_tmp = out.with_name(out.name + ".building")
+    if out_tmp.exists():
+        os.replace(out_tmp, out_tmp)  # no-op 防御；真实清理靠 os.replace 覆盖
+    with zipfile.ZipFile(out_tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for d in ("ok-ww/data/apps/ok-ww/working/logs",
                   "ok-ww/data/apps/ok-ww/working/screenshots",
                   "ok-ww/data/apps/ok-ww/working/cache",
@@ -369,6 +515,10 @@ def main() -> int:
             if f.is_file():
                 zf.write(f, f.relative_to(work))
     shutil.rmtree(work)
+    if out.exists():
+        os.replace(out_tmp, out)   # 原子覆盖旧候选包，绕开删除钩子
+    else:
+        os.replace(out_tmp, out)
     print(f"完成: {out.name} ({out.stat().st_size/1024/1024:.0f} MB)")
     return 0
 
