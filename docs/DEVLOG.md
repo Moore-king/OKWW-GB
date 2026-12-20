@@ -1,3 +1,22 @@
+2026-12-20 v3.8.36.00（上游同步 v3.8.31→v3.8.36 + 浏览器串流停用）：维护者提供官方
+v3.8.36 包。预览：新增 0/变更 40/删除 721(绝大多数 __pycache__)，宿主补丁冲突 4 条
+(config.py/start_controller/ok.po/ok.mo)，其余 8 条自动重打。人工移植全部走"base 重建
+反向剥离+sha1 硬验证"路线(4 条 base blob 均不在 git 历史)：config.py=上游版+Moonlight段
++浏览器段+global_configs+windows三元分支(重建 sha1 精确吻合，顺带证明上游只改了 version
++Enable Cloud Game 两行)；start_controller=门禁两段移植到上游重启宽限(_windows_target
+_present/_game_running)重构版(+25/-0)；ok.po 保留门禁提示语条目、Auto Start msgstr 采用
+上游口径(+3/-0)；ok.mo 自写编译器(CPython msgfmt 算法)重编，编译器以 .59 产物字节级
+回归 PASS+gettext 回读 696 条 PASS。上游 .36 新变更：Enable Cloud Game 开关两行、
+重启宽限启动系统、src 任务脚本 8 文件、DeviceManager/browser.py/logger.py、native pyd。
+升级中修工具两处：PROTECTED_SUBPATHS 补 assets/home_background.jpg(官方不带，预览实证
+会被删)；copytree 缺 dirs_exist_ok 在受保护残壳目录上崩(.31 轮埋的潜伏 bug 首触发)。
+事故：升级工具自动提交把 _base_config.py/_ours_ok_po.git 两个调试中间件扫进提交(tmp_bsfix
+同款)，未推送→reset --soft 重提；patch_config write_text Windows 文本模式把 config.py
+写回 CRLF(.58 轮 json.dump 同款教训的 Python 版)，已归一 LF。维护者决定：浏览器串流
+(云玩加)适配层停用，代码保留待未来维护(同 moonlight 模式)——adapters.apply 注释停用、
+config.py 配置组标注【已停用】+字段【当前无效】、README/首次使用/browser-streaming.md/
+moonlight-streaming.md 加停用注、诊断脚本形态判定加参考注；上游云游戏 v3.8.28 起已原生
+走 CDP，停用后原生入口回归。版本三方 v3.8.36.00(修订位归零)。
 2026-12-19 v3.8.31.59（串流诊断双形态升级）：维护者批准升级提议。streaming_diag.py
 顶部形态判定（浏览器串流/Moonlight/都没配），浏览器串流形态新增 B1-B5 段：
 B1 链接脱敏(urlsplit 只留 scheme://host/path)+来源+按配置 mtime 推链接年龄(>1h 提示

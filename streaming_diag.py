@@ -144,6 +144,7 @@ elif moon_cfg_exists:
 else:
     FORM = 'none'
 emit('[1e] 当前串流形态判定: ' + {
+    # 2026-12-20: 两套串流适配层(browser/moonlight)均默认停用，形态判定仅供诊断参考
     'browser': '浏览器串流(云玩加) —— 看下面 [B1]-[B5]',
     'moonlight': 'Moonlight 双机 —— 看下面 [2]-[5]',
     'none': '两种串流都没配置!',

@@ -1,7 +1,9 @@
 # okwwgb 对原版 ok-ww 的改动总账
 
-> 基线：官方 `ok-ww-win32-China-full-v3.8.31.zip`（本机 `C:\Users\wds\Downloads\` 下有副本）。
-> 本项目版本：v3.8.31.52；官方版本不变、只加本项目改动，修订位从 .00 累加。
+> 基线：官方 `ok-ww-win32-China-full-v3.8.36.zip`（**2026-12-20 同步**；本机 Downloads 下有副本）。
+> 本项目版本：v3.8.36.00；官方版本不变、只加本项目改动，修订位从 .00 累加。
+> **2026-12-20 v3.8.36 同步：宿主补丁 4 条人工移植（config.py/start_controller/ok.po/ok.mo），
+> 移植全部通过 base 重建反向剥离 sha1 吻合 + 双向 diff 零丢失验证；其余 8 条自动重打。**
 > 生成方式：对官方 zip 内 `ok-ww/data/apps/ok-ww/working/` 与本地 working/ 逐文件比对
 > （sha1 先做 CRLF→LF 归一，避免行尾假差异）。
 > **2026-12-18 首测（对官方 zip）：CHANGED 11 / OURS-ONLY 74 / 上游缺失 0。**
@@ -25,7 +27,7 @@
 | 宿主原文件改动 | 12 文件 | `tools/host_patches/`（manifest + files/ 副本） | 已登记，`upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 | 低（有登记表） |
 | stealthfw 自有层 | 19 个 py | `working/stealthfw/` | PRESERVE 名单，升级天然保留 | 低 |
 | 头像资源 | 73 png | `working/assets/char_heads/`（含 cards/、variants/） | `PROTECTED_SUBPATHS` 前缀保护，上游整删也不带走 | 中（曾因缺保护全灰） |
-| 首页背景 | 1 jpg | `working/assets/home_background.jpg` | 随包走、不在官方包内 | 中——同步后核对仍在 |
+| 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` 保护（2026-12-20 加入，v3.8.36 同步预览实证不保护会被删） | 低 |
 | 内置插件 | ok_coco_battle 126 文件 / 工坊 16 文件 | `working/ok_import/` | PRESERVE + 插件仓两步同步（见主手册 §13/§13b） | 中 |
 | 根级文件 | 9 项 | 包根 | root_files 登记 + 启动器启动对账自愈 | 低 |
 | tools 脚本 | 15 个 py | `tools/` | 不进发行包，随仓库走 | 低 |
@@ -107,7 +109,7 @@
 - `patch_live_window_switch`：下拉常驻 pc_moonlight 项，点选即切。
 - `patch_wgc_win10`：Win10 区间 COM 探测放行 WGC（实验性）。
 
-### browser_stream.py（v3.8.31.51 新增，**当前串流方案**）
+### browser_stream.py（v3.8.31.51 新增；**2026-12-20 起默认停用**——维护者决定，代码保留待未来维护，处理同 moonlight 模式：adapters.apply 注释、配置组标注【已停用】；上游云游戏 v3.8.28 起已原生走 CDP）
 
 云玩加形态：主机跑鸣潮+云玩加（虚拟屏），本机浏览器收流。3 个 patch 由
 `adapters.apply` 登记、`uninstall` 对称恢复：

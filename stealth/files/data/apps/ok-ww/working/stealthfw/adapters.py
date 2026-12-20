@@ -73,7 +73,10 @@ def apply() -> str:
         # ("window_switch", patch_live_window_switch),
         # ("moonlight_stream", patch_moonlight_stream),
         # ("wgc_win10", patch_wgc_win10),
-        ("browser_stream", patch_browser_stream),
+        # ---- browser_stream（浏览器串流/云玩加）：2026-12-20 维护者决定停用，代码
+        # 保留待未来维护（同 moonlight 模式）。技术验证已全通过（CDP 截屏/键鼠/
+        # 转视角均实测 OK，见 docs/browser-streaming.md），停用原因是方案方向调整。
+        # ("browser_stream", patch_browser_stream),
     ):
         try:
             detail = func()
