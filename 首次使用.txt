@@ -156,7 +156,7 @@ C:\Users\你的用户名\AppData\Local）下面，不是固定在某个名字：
    · 父亲目录叫这 5 个名字之一（每次安装由 seed 随机挑一个）：
        Programs / Cache / Packages / Components / Binaries
    · 真正的影子目录是父亲目录下面一个 8 位的十六进制串，
-     例如  C:\Users\wds\AppData\Local\Programs\04dbc5c6
+     例如  C:\Users\<你的用户名>\AppData\Local\Programs\04dbc5c6
    · 里面有 5 个"目录联接"（app / Lib / DLLs / Scripts / tcl），
      都指回你的 OKWW-GB 文件夹；删这些联接不会删掉你程序里的文件。
 
