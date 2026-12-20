@@ -17,6 +17,7 @@ _present/_game_running)重构版(+25/-0)；ok.po 保留门禁提示语条目、A
 config.py 配置组标注【已停用】+字段【当前无效】、README/首次使用/browser-streaming.md/
 moonlight-streaming.md 加停用注、诊断脚本形态判定加参考注；上游云游戏 v3.8.28 起已原生
 走 CDP，停用后原生入口回归。版本三方 v3.8.36.00(修订位归零)。
+包内实测揪出存量缺口：stealth/restore/ 原版备份(apply.ps1 -RestoreOnly 用)自 v3.8.25 baseline 提交后从未随同步更新(历轮只更新 working/)，包内 restore config.py 还是 v3.8.20 且无 Moonlight/浏览器段——还原会把旧文件铺回去与 v3.8.36 运行版失配。修复：restore/ 14 文件全部用官方 v3.8.36 zip 原版重建(LF 归一、逐文件与 zip 归一比对一致、确认无自有补丁)；apply.ps1 用通用 Copy-Tree 兼容无需改。教训：同步核查范围不能只有 working/，stealth/ 子树(files/restore/)也是包内容，历轮漏检。
 2026-12-19 v3.8.31.59（串流诊断双形态升级）：维护者批准升级提议。streaming_diag.py
 顶部形态判定（浏览器串流/Moonlight/都没配），浏览器串流形态新增 B1-B5 段：
 B1 链接脱敏(urlsplit 只留 scheme://host/path)+来源+按配置 mtime 推链接年龄(>1h 提示
