@@ -898,15 +898,30 @@ class {class_name}({base_class}):
             except TypeError:
                 python_file = None
 
-        if not python_file or not os.path.exists(python_file):
+        source_code = None
+        if python_file and os.path.exists(python_file):
+            try:
+                with open(python_file, "r", encoding="utf-8") as f:
+                    source_code = f.read()
+            except Exception as e:
+                alert_error(self.tr("Failed to read source file: {}").format(e))
+                return
+        else:
+            # 加密发行包（2026-12-21）：内置任务源码在加密容器里，磁盘上没有
+            # ——经 _enc_boot.read_source_any 读解密源码，复制出来的是明文用户
+            # 任务副本；明文形态文件在盘走原路径，无 _enc_boot 时维持原报错。
+            try:
+                import _enc_boot
+            except ImportError:
+                _enc_boot = None
+            if _enc_boot is not None:
+                try:
+                    ref = python_file or f"{selected_task.__class__.__module__}.py"
+                    source_code = _enc_boot.read_source_any(ref)
+                except Exception:
+                    source_code = None
+        if source_code is None:
             alert_error(self.tr("Could not find source file for {}").format(selected_task.__class__.__name__))
-            return
-
-        try:
-            with open(python_file, "r", encoding="utf-8") as f:
-                source_code = f.read()
-        except Exception as e:
-            alert_error(self.tr("Failed to read source file: {}").format(e))
             return
 
         new_source = re.sub(
