@@ -85,6 +85,12 @@
    "base_sha1": "51e6e89c0df1404efc20df86af95d70d6d0e2456",
    "patched_sha1": "a616028c1d157c5cfe4f25de460d54795ddab81a",
    "note": "GB 加密发行形态(§18): 同 OnnxYolo8Detect, read_model(model=bytes) 内存加载 (base=v3.8.36 官方原版, 2026-12-20 新增登记)"
+  },
+  {
+   "path": "ok-ww/data/apps/ok-ww/working/ok/core/task_manager.py",
+   "base_sha1": "a0fb1b01b873508da9afc58e29120765f63ea724",
+   "patched_sha1": "81ddb0f40c35d2ddefaee98faedad29ab4899686",
+   "note": "GB 加密发行形态(§18): calculate_md5 文件缺失时回退 _enc_boot.digest_path(容器 blob 指纹)——插件任务注册按磁盘路径 md5 插件 .py，容器形态文件只在容器里(真机 2026-12-21 实测 GUI 启动挂); 明文形态文件在盘走原路径 (2026-12-21 新增登记)"
   }
  ]
 }
