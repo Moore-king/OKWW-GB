@@ -214,6 +214,33 @@ def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
     raise OSError("; ".join(errors) or "unknown error")
 
 
+# 复制模式快照抽查的标记文件（相对 Lib 根）：覆盖已知懒加载依赖的入口文件。
+# 判定规则=「真运行时存在而副本缺失」才算过期——反向（副本多出来）不重建，
+# 避免误伤。清单保持最小：多一个文件就多一次每次启动的 stat 开销（微秒级，无碍）。
+_LIB_SPOT_CHECK_REL = (
+    "site-packages/comtypes/__init__.py",
+    "site-packages/comtypes/tools/__init__.py",
+    "site-packages/comtypes/tools/codegenerator/__init__.py",
+    "site-packages/comtypes/tools/tlbparser.py",
+    "site-packages/pywin32.pth",
+)
+
+
+def _lib_snapshot_stale(shadow_lib: str, runtime_lib: str) -> bool:
+    """复制模式的 Lib 快照是否落后于真运行时。
+
+    只检查存在性不比对内容：快照一旦建好就不再更新（_serves 只认 _COPY_MARK），
+    真目录新装/被杀软删掉的文件在快照里必然"真有副本缺"。标记文件任一命中
+    即判定过期，调用方 force 重建整份快照。
+    """
+    for rel in _LIB_SPOT_CHECK_REL:
+        if os.path.isfile(os.path.join(runtime_lib, rel)) \
+                and not os.path.isfile(os.path.join(shadow_lib, rel)):
+            logger.debug("lib snapshot stale: missing %s", rel)
+            return True
+    return False
+
+
 def _write_copy_mark(link: str, target: str) -> None:
     try:
         with open(os.path.join(link, _COPY_MARK), "w", encoding="utf-8") as handle:
@@ -327,6 +354,15 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
         if os.path.isfile(source):
             report[name] = _link_or_copy(source, os.path.join(layout["root"], name), force)
     report["Lib"] = _junction(layout["lib_link"], os.path.join(runtime, "Lib"), force)
+    # 复制模式快照自愈（v3.8.36.00，issue #4 实证）：Lib 在 junction/symlink 建
+    # 不出来时降级为一次性复制，之后真 python\Lib 的任何变化（运行时更新、杀软
+    # 误报隔离误删——明文 .py 包是误报高发区）都不会反映到快照上，快照又因为
+    # _serves 只认 _COPY_MARK 而永不过期，懒加载包（comtypes.tools 等）import
+    # 时才炸。每次启动抽查标记文件：真运行时存在而副本缺失 → 判定快照过期，
+    # force 重建一次（重新复制完整 Lib）。junction/symlink 模式实时映射真目录，
+    # 无此问题，跳过抽查。
+    if report["Lib"] == "copy" and _lib_snapshot_stale(layout["lib_link"], os.path.join(runtime, "Lib")):
+        report["Lib"] = _junction(layout["lib_link"], os.path.join(runtime, "Lib"), force=True) + "+rebuilt"
     # Extension modules (_ctypes, _socket, ...) live in DLLs, and Python only
     # puts "<prefix>\\DLLs" on sys.path when it exists - so it has to exist in the
     # shadow too.  Scripts/tcl are linked for the same reason: a console script
