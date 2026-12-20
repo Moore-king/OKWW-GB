@@ -79,12 +79,11 @@ def collect() -> list[Path]:
         rel = path.relative_to(ROOT)
         for name in sorted(names):
             if name in SKIP_NAMES or Path(name).suffix in SKIP_SUFFIX:
-                # 例外：stealth/restore/ok-ww.cmd 是「只还原框架」的原版备份
-                # (-RestoreOnly 用)，不在包根、不构成用户入口，v3.8.36.00 起
-                # 放行（此前全局排除导致历版发行包还原功能缺官方启动器备份）。
-                if not ((rel / name).as_posix() == "stealth/restore/ok-ww.cmd"
-                        and name == "ok-ww.cmd"):
-                    continue
+                # ok-ww.cmd 全局排除无例外（2026-12-20 维护者明确：官方原版启动器
+                # 任何形态都不进发行包，stealth/restore/ 备份目录也不行——发行包里
+                # 有且只有一个 okwwgb 启动器入口）。曾短暂放行 restore/ok-ww.cmd，
+                # 当轮回滚（d3963dc）。
+                continue
             if name.startswith("hang-") or name.startswith("OKWW-GB_backup"):
                 continue
             full = path / name
