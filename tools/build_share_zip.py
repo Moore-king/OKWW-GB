@@ -58,6 +58,9 @@ SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
               "ok-ww.cmd",
               # 工具日志/临时文件（_ghzip_backfill.log 曾混进 .07/.08 发行包）
               "_ghzip_backfill.log", "_updtest", "_shadowtest", "_wtest", "_hist",
+              # 串流方案已停用（2026-12-20，moonlight 模式=代码保留源码）：
+              # 诊断入口不进发行包（维护者 2026-12-21 指示）
+              "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
               # Windows Defender 对 pip 自带的这两个启动器 exe 有长期误报、会实时隔离，
               # 留在包里会导致首装缺文件、更新校验回滚（verify 要求清单文件全部存在）。
               # 本应用运行时用不到它们（distlib 只在 pip 生成 exe 启动器时使用）。
@@ -196,10 +199,10 @@ def main() -> int:
         # app 目录之外，官方机制不覆盖；我们的 applier 补丁会把它们同步到
         # 安装根（v3.8.30.10，修群友 .06→.08 缺救急更新器的问题）。
         root_names = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd",
-                      "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
                       "seed_rotator.py",
                       "首次使用.txt", "CHANGELOG.md", "NOTICE.md", "LICENSE",
                       "ok-ww/STEALTH.md")   # ok-ww 层合法文件也纳入对账（.16 清理误伤教训）
+        # 串流诊断入口已停用不进包（2026-12-21 维护者指示），同步从 root_names 移除
         root_files = {}
         for rn in root_names:
             source = ROOT / rn
