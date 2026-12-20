@@ -28,21 +28,21 @@
     },
     {
       "path": "ok/core/start_controller.py",
-      "base_sha1": "0659128e04d1a1193137339fd06ff74606108660",
-      "patched_sha1": "24b7467fcf4526d2db950159185b860d2081705c",
-      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "base_sha1": "dacaec947dc361167a3128d86c1968e260b04768",
+      "patched_sha1": "81b1cc134581bd8f63c1e39581764756aa24cacd",
+      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 移植到上游重启宽限(_windows_target_present/_game_running)重构版之上, base 复核 sha1 吻合"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
-      "base_sha1": "3c4e1232e3ee56d266e64c7feab1e0331c8c84b1",
-      "patched_sha1": "65e9845048335cacc2a8eed8ca364f9fdd458a08",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "base_sha1": "6649cd5fad9927beef45b6481d273b9c2edba183",
+      "patched_sha1": "f3c725fa4d7698ebece2d0ba81a43c028e67b84e",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
-      "base_sha1": "898aa58a177d697947674ba428f0744fe45543ad",
-      "patched_sha1": "cc05c94c8d82245f9e8ce4e31426595b2dc930c2",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "base_sha1": "cb58e0d42e0559cfcf3c9da7e1b1c02c6cca1558",
+      "patched_sha1": "d7bb915e74cf1987e9fa280db1062c5ff5b0c5da",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS"
     },
     {
       "path": "ok/util/GlobalConfig.py",
@@ -64,9 +64,9 @@
     },
     {
       "path": "config.py",
-      "base_sha1": "b3f5a377a3b8f32a562b9b1e3c21c0889543a12c",
-      "patched_sha1": "56f455aa51b6cafdb46fe406d825ce5353a492fe",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一)"
+      "base_sha1": "0e8bf62ea753e436667284793402a55f9540da0b",
+      "patched_sha1": "0e8bf62ea753e436667284793402a55f9540da0b",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS"
     },
     {
       "path": "ok/ui/qt/shell/connection.py",

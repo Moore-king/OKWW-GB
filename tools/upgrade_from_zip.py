@@ -55,6 +55,7 @@ PRESERVE = {
 # “官方没有就删”的清理跳过这些前缀；新增/变更仍按官方 zip 走。
 PROTECTED_SUBPATHS = (
     "assets/char_heads/",
+    "assets/home_background.jpg",  # 我们的首页背景（§17.2 总账），官方 zip 不带
 )
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
 ROOT_PREFIX = "ok-ww/"
@@ -363,7 +364,12 @@ def main() -> int:
                 if entry.name in PRESERVE:
                     continue
                 target = working / entry.name
-                shutil.copytree(entry, target) if entry.is_dir() else shutil.copy2(entry, target)
+                # dirs_exist_ok：PROTECTED_SUBPATHS 残壳目录（assets）已存在，
+                # 保护功能引入后 copytree 必须允许落进现有目录（2026-12-20 崩溃修复）
+                if entry.is_dir():
+                    shutil.copytree(entry, target, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(entry, target)
             print("应用代码已替换（stealth / 工坊 / configs / logs 未动）")
             reapply_host_patches(working)
         finally:
