@@ -80,7 +80,20 @@ def _kill_previous(exe_path: str) -> None:
             except psutil.Error:
                 pass
         _gone, alive = psutil.wait_procs(victims, timeout=10)
-        print("        已退出" if not alive else "        部分进程未退出，继续执行")
+        if alive:
+            # 2026-12-21 v3.8.37 真机修复：第一轮 kill 不掉（权限/杀软延迟/
+            # 终止中卡住）时不能就此放弃——宿主活着则其 exe 镜像锁住整个
+            # 旧影子目录，本启清算"删不掉"。升级 taskkill /F /T 树杀再等。
+            import subprocess
+            for proc in alive:
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                   capture_output=True, creationflags=0x08000000)
+                except OSError:
+                    pass
+            _gone2, alive = psutil.wait_procs(alive, timeout=15)
+        print("        已退出" if not alive else
+              "        部分进程未退出(可能被杀软保护)：旧影子本次会排队等重启删，下次启动再补刀")
         return
     # 降级：按映像名（影子宿主名随机派生，全局误杀概率极低）
     subprocess.run(["taskkill", "/F", "/IM", exe_name],

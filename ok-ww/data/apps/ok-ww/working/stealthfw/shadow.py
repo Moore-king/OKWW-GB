@@ -989,17 +989,48 @@ def _remove_shadow(path: str) -> bool:
     先删文件再摘联接：如果宿主 exe 还在运行，第一步就会失败并原样退出，
     不会出现“门摘了、房间还在跑”的半残状态。
     """
+    # 2026-12-21 v3.8.37 真机修复：删除顺序必须保证"身份标记最后删"。
+    # 旧版先删全部文件——宿主 exe 被镜像锁住时中途失败，owner.txt/
+    # python312.dll/stealth_shadow.txt 已经没了 → 目录变成清扫认不出的
+    # 无名尸：击杀链、后续重试、下次启动清扫全部失效，只能等重启。
+    # 现在：先删普通文件 → 摘联接 → 最后删身份标记 → rmdir；任何一步
+    # 失败都会留下完整指纹供认领。
+    markers = {"owner.txt", "python312.dll", "stealth_shadow.txt"}
+
+    def _try_unlink(full: str) -> bool:
+        """删除单个文件。FileNotFound = 已被并发清理掉 = 视为成功；其余
+        OSError（AccessDenied 等）才是真失败——2026-12-21 真机修复：重删
+        时对已消失的文件报 ENOENT 曾被当成失败整体中止，导致"明明杀掉了
+        宿主还把影子挪去排队"。"""
+        try:
+            os.unlink(full)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            raise
+
     try:
         entries = list(os.scandir(path))
         for entry in entries:
-            if entry.is_file(follow_symlinks=False):
-                os.unlink(entry.path)
+            if entry.is_file(follow_symlinks=False) \
+                    and entry.name.lower() not in markers:
+                _try_unlink(entry.path)
         # 链接目录必须走 _drop_entry（rmdir 优先）：rmtree 会顺着 junction 把目标删掉。
         for entry in entries:
             if os.path.lexists(entry.path) and (entry.is_dir(follow_symlinks=False)
                                                 or _is_reparse(entry.path)):
-                _drop_entry(entry.path)
-        os.rmdir(path)
+                try:
+                    _drop_entry(entry.path)
+                except FileNotFoundError:
+                    pass
+        for entry in entries:
+            if os.path.lexists(entry.path) and entry.is_file(follow_symlinks=False):
+                _try_unlink(entry.path)
+        try:
+            os.rmdir(path)
+        except FileNotFoundError:
+            pass  # 目录已被并发清理掉 = 成功
         return True
     except OSError as error:
         logger.debug("cannot remove shadow %s: %s", path, error)
@@ -1072,30 +1103,51 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
     target_norm = os.path.normcase(os.path.abspath(path))
     me = os.getpid()
     killed = 0
+    victims = []
     for proc in psutil.process_iter(["name", "pid", "exe", "cwd"]):
         try:
             if proc.info.get("pid") == me:
                 continue
-            cwd = proc.info.get("cwd") or ""
-            if not cwd or not os.path.normcase(os.path.realpath(cwd)).startswith(target):
-                continue
-            name = (proc.info.get("name") or "").lower()
+            # 2026-12-21 v3.8.37 真机修复：扫描门必须同时看 exe 与 cwd——
+            # 旧宿主进程 exe 就住在影子里但 CWD 在别处（如 System32），旧门
+            # 在这里直接 continue，上午的"exe 在目标目录内"判定根本没机会
+            # 执行 → 宿主杀不掉 → 影子删不掉（真机 16:44 复现）。
             exe = os.path.normcase(os.path.abspath(proc.info.get("exe") or "")) \
                 if proc.info.get("exe") else ""
-            ours = ((bool(root) and bool(exe) and exe.startswith(root))
-                    or (bool(exe) and exe.startswith(target_norm + os.sep)))
+            exe_in_target = bool(exe) and exe.startswith(target_norm + os.sep)
+            cwd = proc.info.get("cwd") or ""
+            cwd_in_target = bool(cwd) and os.path.normcase(
+                os.path.realpath(cwd)).startswith(target)
+            if not (exe_in_target or cwd_in_target):
+                continue
+            name = (proc.info.get("name") or "").lower()
+            ours = exe_in_target or (bool(root) and bool(exe) and exe.startswith(root))
             browser = name in _BROWSER_EXE_NAMES
             if not (ours or browser):
                 continue
-            proc.kill()
+            victims.append(proc)
+            try:
+                proc.kill()
+            except psutil.AccessDenied:
+                # 杀不动（权限/保护）→ taskkill /F /T 树杀升级（本启动器已提权）
+                import subprocess
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.info.get("pid"))],
+                               capture_output=True)
             killed += 1
             logger.warning("shadow cleanup killed cwd holder: %s(pid=%s, exe=%s)",
                            name, proc.info.get("pid"), exe or "<unknown>")
         except Exception:  # noqa: BLE001
             continue
     if killed:
+        # 2026-12-21 v3.8.37 真机修复：kill 是异步的，固定睡 1.5 秒不够——
+        # 内核还没释放 exe 镜像锁就重删，依然失败 → 白白挪开排队。
+        # 必须等进程真正退出（wait_procs 最长 10 秒）再返回重删。
         import time
-        time.sleep(1.5)
+        try:
+            psutil.wait_procs(victims, timeout=10)
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(1.0)
     return killed > 0
 
 
