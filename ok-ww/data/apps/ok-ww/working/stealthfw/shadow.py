@@ -1113,6 +1113,20 @@ def _move_aside_stale(path: str) -> str:
     """
     if os.name != "nt":
         return ""
+    # 2026-12-21 优化（维护者拍板）：已是 .stale- 排队名的目录不再套娃改名。
+    # 它首次改名时已登记重启删除，锁定中的目录改不改名都删不掉，再挪一层
+    # 只会让名字链越滚越长（真机表现即"旧影子名字越套越长"）。确保登记后
+    # 原样返回，由重启统一清空。
+    if ".stale-" in os.path.basename(path):
+        try:
+            import ctypes
+            scheduled = bool(ctypes.windll.kernel32.MoveFileExW(path, None, 0x4))
+        except Exception:  # noqa: BLE001
+            scheduled = False
+        logger.warning("shadow stale already queued for reboot deletion%s: %s",
+                       " (re-registered)" if scheduled else " (schedule failed, retry next start)",
+                       path)
+        return path
     base = f"{path}.stale-{int(__import__('time').time())}"
     target = base
     counter = 1
@@ -1284,6 +1298,9 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
                     failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)
+    # 2026-12-21（维护者拍板）：清扫结束汇报总账——"删没删"一眼可见
+    logger.warning("shadow cleanup summary: 已删 %d / 运行中跳过 %d / 排队等重启 %d / 失败 %d",
+                   len(removed), len(skipped or []), len(moved or []), len(failed or []))
     return removed
 
 
@@ -1350,6 +1367,9 @@ def cleanup_others(current_root: str, current_app: str | None = None,
                     failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)
+    # 2026-12-21（维护者拍板）：清扫结束汇报总账——"删没删"一眼可见
+    logger.warning("shadow cleanup summary: 已删 %d / 运行中跳过 %d / 排队等重启 %d / 失败 %d",
+                   len(removed), len(skipped or []), len(moved or []), len(failed or []))
     return removed
 
 
