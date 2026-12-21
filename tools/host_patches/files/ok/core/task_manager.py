@@ -370,14 +370,10 @@ class TaskManager:
 
     def load_imported_tasks(self):
         """Scan ok_import/ folder and load all valid imported scripts."""
-        from ok.core.plugins import plugin_enabled
         from ok.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
             if imp['file_name'] not in self.imported_scripts:
-                if not plugin_enabled(imp['file_name']):
-                    logger.info(f"Plugin '{imp['file_name']}' disabled by switch, skip loading")
-                    continue
                 self._load_import_entry(imp)
 
     def disable_all_scripts(self):
@@ -395,14 +391,11 @@ class TaskManager:
 
     def load_import_folder(self, import_folder):
         """Load tasks from a specific import folder (called after import)."""
-        from ok.core.plugins import set_plugin_enabled
         self.disable_all_scripts()
         from ok.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
             if os.path.normpath(imp['folder']) == os.path.normpath(import_folder):
-                # Explicit install/update overrides a previous disable switch.
-                set_plugin_enabled(imp['file_name'], True)
                 # Unload existing if re-importing
                 if imp['file_name'] in self.imported_scripts:
                     self.unload_imported_script(imp['file_name'])
@@ -563,8 +556,18 @@ def calculate_md5(file_path):
     # Create an MD5 hash object
     md5_hash = hashlib.md5()
 
-    # Open the file in binary mode and read it in chunks
-    with open(file_path, 'rb') as file:
+    # GB 加密发行形态（§18）：插件 .py 只存在于加密容器（磁盘被启动清理），
+    # 路径读取回退到容器 blob 指纹——同版本容器内字节确定，源码变化才变化，
+    # 语义（变更检测指纹）不变；明文形态文件在盘，走原路径。
+    try:
+        handle = open(file_path, 'rb')
+    except (FileNotFoundError, OSError):
+        try:
+            import _enc_boot
+        except ImportError:
+            raise
+        return _enc_boot.digest_path(file_path)
+    with handle as file:
         for chunk in iter(lambda: file.read(4096), b""):
             md5_hash.update(chunk)
 

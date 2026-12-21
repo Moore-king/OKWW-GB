@@ -370,14 +370,10 @@ class TaskManager:
 
     def load_imported_tasks(self):
         """Scan ok_import/ folder and load all valid imported scripts."""
-        from ok.core.plugins import plugin_enabled
         from ok.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
             if imp['file_name'] not in self.imported_scripts:
-                if not plugin_enabled(imp['file_name']):
-                    logger.info(f"Plugin '{imp['file_name']}' disabled by switch, skip loading")
-                    continue
                 self._load_import_entry(imp)
 
     def disable_all_scripts(self):
@@ -395,14 +391,11 @@ class TaskManager:
 
     def load_import_folder(self, import_folder):
         """Load tasks from a specific import folder (called after import)."""
-        from ok.core.plugins import set_plugin_enabled
         self.disable_all_scripts()
         from ok.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
             if os.path.normpath(imp['folder']) == os.path.normpath(import_folder):
-                # Explicit install/update overrides a previous disable switch.
-                set_plugin_enabled(imp['file_name'], True)
                 # Unload existing if re-importing
                 if imp['file_name'] in self.imported_scripts:
                     self.unload_imported_script(imp['file_name'])

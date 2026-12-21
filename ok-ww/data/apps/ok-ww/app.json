@@ -2,10 +2,11 @@
     "name": "ok-ww",
     "icon": "icons/icon.png",
     "website": "http://ok-script.com/ok-ww",
-    "current_version": "v3.8.36.00",
+    "current_version": "v3.8.37.00",
     "app_starting_version": null,
     "update_note": [],
     "available_versions": [
+        "v3.8.37",
         "v3.8.36",
         "v3.8.35",
         "v3.8.34",
@@ -35,11 +36,10 @@
         "v3.8.9",
         "v3.8.8",
         "v3.8.7",
-        "v3.8.6",
-        "v3.8.5"
+        "v3.8.6"
     ],
     "running": false,
-    "last_start": "2026-12-20T03:02:29.698470500Z",
+    "last_start": "2026-12-21T02:26:36.802540500Z",
     "current_profile": "China",
     "installed": true,
     "update_method": "MANUAL_UPDATE",

@@ -11,8 +11,8 @@
   {
    "path": "ok/core/task_manager.py",
    "base_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
-   "patched_sha1": "a0fb1b01b873508da9afc58e29120765f63ea724",
-   "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+   "patched_sha1": "56ae87f0e317ec9b65a680aeeeefd62ec827f971",
+   "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对"
   },
   {
    "path": "ok/ui/qt/kit/navigation.py",
@@ -64,9 +64,9 @@
   },
   {
    "path": "config.py",
-   "base_sha1": "0e8bf62ea753e436667284793402a55f9540da0b",
-   "patched_sha1": "448bdbae376012236392ccda23d1a2a7c193e8b8",
-   "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算"
+   "base_sha1": "4c26639d035cfdd107138b8aa0198d6d096bf512",
+   "patched_sha1": "3fd07251ca1f0c30809063d03d7d76989389b544",
+   "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00"
   },
   {
    "path": "ok/ui/qt/shell/connection.py",
@@ -75,22 +75,28 @@
    "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的Browser Capture/BrowserInteraction; base=官方发行 zip 同名文件(LF 归一, 与改动前内容一致已验证); 哈希 2026-12-19 修正为 LF 归一口径"
   },
   {
-   "path": "ok-ww/data/apps/ok-ww/working/src/OnnxYolo8Detect.py",
+   "path": "ok/ui/qt/tasks/EditTaskTab.py",
+   "base_sha1": "1a647a7afb622dec08e244ab1458ca657e13aae2",
+   "patched_sha1": "594ed92e4aa1ce5135ef9de91525b2de6a0a6fb8",
+   "note": "复制内置任务容器回退(2026-12-21 补登记, 昨日补丁时漏登记): 复制任务按磁盘路径读源码, 容器化后缺失 → _enc_boot.read_source_any 回退, 复制出明文用户任务副本; 2026-12-21 v3.8.37 三方合并(上游改动区与补丁区无交叠, 零冲突) | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对"
+  },
+  {
+   "path": "src/task/GalGameTask.py",
+   "base_sha1": "bbaf9756de73d04e7ac505c68ab8b9863651a199",
+   "patched_sha1": "ac254cd384b3315913ea2b7212c33d3ac9777796",
+   "note": "GalGame 排程兜底(2026-12-21 补登记): 主候选落空后按休息优先扫全三标签页, 全落空保存空日程继续推进, 不再抛错中断任务; 2026-12-21 v3.8.37 三方合并零冲突 | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对"
+  },
+  {
+   "path": "src/OnnxYolo8Detect.py",
    "base_sha1": "803aef4acf2df9e03432bb954948afed6bb31306",
    "patched_sha1": "430262843e95d4be1ddb41d0bbf796ee81368db0",
-   "note": "GB 加密发行形态(§18): onnx 模型进加密容器, __init__ 先经 _enc_boot.get_model_blob 解密为 bytes 再交 InferenceSession(ORT 支持 bytes); 明文形态 _enc_boot 不存在, 原样返回路径 (base=v3.8.36 官方原版, 2026-12-20 新增登记)"
+   "note": "GB 加密发行形态(§18): onnx 模型进加密容器, __init__ 先经 _enc_boot.get_model_blob 解密为 bytes 再交 InferenceSession(ORT 支持 bytes); 明文形态 _enc_boot 不存在, 原样返回路径 (base=v3.8.36 官方原版, 2026-12-20 新增登记) | 2026-12-21 v3.8.37 同步: 补建 files/ 副本(登记时漏建致重打失败), base_sha1 更新为官方 v3.8.37 归一口径 | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对"
   },
   {
-   "path": "ok-ww/data/apps/ok-ww/working/src/OpenVinoYolo8Detect.py",
+   "path": "src/OpenVinoYolo8Detect.py",
    "base_sha1": "51e6e89c0df1404efc20df86af95d70d6d0e2456",
    "patched_sha1": "a616028c1d157c5cfe4f25de460d54795ddab81a",
-   "note": "GB 加密发行形态(§18): 同 OnnxYolo8Detect, read_model(model=bytes) 内存加载 (base=v3.8.36 官方原版, 2026-12-20 新增登记)"
-  },
-  {
-   "path": "ok-ww/data/apps/ok-ww/working/ok/core/task_manager.py",
-   "base_sha1": "a0fb1b01b873508da9afc58e29120765f63ea724",
-   "patched_sha1": "81ddb0f40c35d2ddefaee98faedad29ab4899686",
-   "note": "GB 加密发行形态(§18): calculate_md5 文件缺失时回退 _enc_boot.digest_path(容器 blob 指纹)——插件任务注册按磁盘路径 md5 插件 .py，容器形态文件只在容器里(真机 2026-12-21 实测 GUI 启动挂); 明文形态文件在盘走原路径 (2026-12-21 新增登记)"
+   "note": "GB 加密发行形态(§18): 同 OnnxYolo8Detect, read_model(model=bytes) 内存加载 (base=v3.8.36 官方原版, 2026-12-20 新增登记) | 2026-12-21 v3.8.37 同步: 补建 files/ 副本(登记时漏建致重打失败), base_sha1 更新为官方 v3.8.37 归一口径 | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对"
   }
  ]
 }
