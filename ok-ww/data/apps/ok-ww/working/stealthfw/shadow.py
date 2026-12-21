@@ -1066,6 +1066,10 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
     if current_root:
         root = os.path.normcase(os.path.realpath(current_root))
     target = os.path.normcase(os.path.realpath(path))
+    # 2026-12-21 修复：宿主 exe 本来就住在影子目录里（AppData 伪装目录），
+    # 旧版只认"exe 在安装根下"的占用者 → 旧宿主进程杀不掉 → 目录永远删不掉
+    # → 每次启动套一层 .stale 名。exe 落在目标目录内同样视为本项目进程。
+    target_norm = os.path.normcase(os.path.abspath(path))
     me = os.getpid()
     killed = 0
     for proc in psutil.process_iter(["name", "pid", "exe", "cwd"]):
@@ -1078,7 +1082,8 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
             name = (proc.info.get("name") or "").lower()
             exe = os.path.normcase(os.path.abspath(proc.info.get("exe") or "")) \
                 if proc.info.get("exe") else ""
-            ours = bool(root) and bool(exe) and exe.startswith(root)
+            ours = ((bool(root) and bool(exe) and exe.startswith(root))
+                    or (bool(exe) and exe.startswith(target_norm + os.sep)))
             browser = name in _BROWSER_EXE_NAMES
             if not (ours or browser):
                 continue
@@ -1145,15 +1150,30 @@ def _is_our_stale(path: str) -> bool:
     改名腾位由本模块执行、名字模式固定；再叠加 owner.txt 归属校验双保险，
     绝不误认别的软件的目录。半途删空的结构指纹可能已经没了，所以改名目录
     单独认领——它们本来就已登记重启删除，这里只是让下次清扫还能再试一次。
+
+    2026-12-21 修复：支持多层套娃链（.stale-A.stale-B…）。旧版只认单层
+    （partition 后 tail.split("-") 超 2 段即拒绝），套娃两次以上的影子
+    永远不被清扫重试，只能等重启删除——真机表现即"旧影子一直删不掉"。
+    现在从右往左逐层剥壳：每层必须是 .stale-<数字>[-<数字>]，剥完剩下的
+    残根非空即认，再叠加 owner 校验。
     """
     name = os.path.basename(path)
-    head, sep, tail = name.partition(".stale-")
-    if not sep or not tail:
+    if ".stale-" not in name:
         return False
-    parts = tail.split("-")
-    if not (parts and parts[0].isdigit()):
-        return False
-    if len(parts) > 2 or (len(parts) == 2 and not parts[1].isdigit()):
+    stem = name
+    peeled = False
+    while True:
+        head, sep, tail = stem.rpartition(".stale-")
+        if not sep or not tail:
+            break
+        parts = tail.split("-")
+        if not (parts and parts[0].isdigit()):
+            break
+        if len(parts) > 2 or (len(parts) == 2 and not parts[1].isdigit()):
+            break
+        stem = head
+        peeled = True
+    if not peeled or not stem:
         return False
     return _owner(path) == SHADOW_OWNER
 
@@ -1251,6 +1271,8 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
                 removed.append(path)
             else:
                 # .58: 句柄类占用删不动 → 改名腾位 + 登记重启删除
+                # 2026-12-21：挪开前先把占用者打进日志，控制台可见"为什么删不掉"
+                _log_holders(path)
                 aside = _move_aside_stale(path)
                 if aside:
                     if moved is not None:
@@ -1315,6 +1337,8 @@ def cleanup_others(current_root: str, current_app: str | None = None,
                 removed.append(path)
             else:
                 # .58: 句柄类占用删不动 → 改名腾位 + 登记重启删除
+                # 2026-12-21：挪开前先把占用者打进日志，控制台可见"为什么删不掉"
+                _log_holders(path)
                 aside = _move_aside_stale(path)
                 if aside:
                     if moved is not None:
