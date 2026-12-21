@@ -1162,6 +1162,92 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
     return killed > 0
 
 
+def _remove_shadow_with_retry(path: str, attempts: int = 4) -> bool:
+    """删除失败先别急着排队：给杀软扫描窗口让路（2026-12-21 真机实证）。
+
+    宿主刚被杀的瞬间，Windows Defender 实时防护常常立即抢扫刚释放的
+    exe/dll——此刻整目录删不掉；几分钟后同一目录毫无占用、当场可删。
+    旧逻辑"失败一次立刻改名排队"，正好撞在这个窗口上，表现为"旧影子
+    反复删不掉、越积越多"。这里渐进等待重试（3s/6s/9s，总窗口约 18s），
+    只有重试耗尽才走改名腾位。正常启动（无占用）零等待。"""
+    import time
+    for i in range(attempts):
+        if _remove_shadow(path):
+            return True
+        if i == attempts - 1:
+            return False
+        time.sleep(3 + 3 * i)
+    return False
+
+
+def _rm_who_locks(path: str) -> list[str]:
+    """Windows Restart Manager：实名列出握着影子内文件句柄的进程（含杀软）。
+
+    只读探测，不结束任何进程。psutil 的 exe/cwd/cmdline 扫描探不到"纯句柄
+    占用"（杀软扫描、索引服务），Restart Manager 专门干这个。查不出（内核
+    句柄等）返回空列表，日志回退到原有推测文案。"""
+    if os.name != "nt":
+        return []
+    try:
+        import ctypes
+        rstrt = ctypes.WinDLL("rstrtmgr", use_last_error=True)
+    except Exception:  # noqa: BLE001
+        return []
+    session = ctypes.c_uint32(0)
+    key = ctypes.create_unicode_buffer(33)
+    try:
+        if rstrt.RmStartSession(ctypes.byref(session), 0, key) != 0:
+            return []
+        files = []
+        try:
+            for root, dirs, names in os.walk(path):
+                for n in names:
+                    files.append(os.path.join(root, n))
+                if len(files) > 300:
+                    break
+        except OSError:
+            pass
+        if not files:
+            return []
+        ftypes = (ctypes.c_wchar_p * len(files))(*files)
+        if rstrt.RmRegisterResources(session, len(files), ftypes, 0, None, 0, None) != 0:
+            return []
+        need = ctypes.c_uint32(0)
+        count0 = ctypes.c_uint32(0)
+        reboot = ctypes.c_uint32(0)
+        # 第一次调用按设计返回 ERROR_MORE_DATA(234) 并把需要的大小写进 need；
+        # reboot 指针不能传 None（否则参数无效、need 不回填）
+        rstrt.RmGetList(session, ctypes.byref(need), ctypes.byref(count0),
+                        None, ctypes.byref(reboot))
+        if not need.value:
+            return []
+
+        class _RM_INFO(ctypes.Structure):
+            # 注意：FILETIME 按 4 字节对齐（C 里紧跟 DWORD 无填充），用两个
+            # c_uint32 表达，避免 ctypes 的 int64 8 字节对齐把布局顶错位。
+            _fields_ = [("Process", ctypes.c_uint32),
+                        ("StartTime", ctypes.c_uint32 * 2),
+                        ("AppName", ctypes.c_wchar * 256),
+                        ("ServiceShortName", ctypes.c_wchar * 64)]
+
+        arr = (_RM_INFO * need.value)()
+        count = ctypes.c_uint32(need.value)
+        reboot = ctypes.c_uint32(0)
+        if rstrt.RmGetList(session, ctypes.byref(count), ctypes.byref(count),
+                           ctypes.cast(arr, ctypes.POINTER(_RM_INFO)),
+                           ctypes.byref(reboot)) != 0:
+            return []
+        out = []
+        for i in range(count.value):
+            out.append(f"{arr[i].AppName}(pid={arr[i].Process}, 服务={arr[i].ServiceShortName})")
+        return out
+    finally:
+        try:
+            rstrt.RmEndSession(session)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _move_aside_stale(path: str) -> str:
     """删不掉又不值得硬杀的顽固影子：改名腾位 + 登记重启删除。
 
@@ -1285,6 +1371,14 @@ def _log_holders(path: str, rename_failed: bool = False) -> None:
     if holders:
         logger.warning("shadow dir still held by (cwd): %s", ", ".join(holders[:10]))
         return
+    # psutil 探不到的纯句柄占用：Restart Manager 实名（杀软/索引服务等）
+    try:
+        rm = _rm_who_locks(path)
+    except Exception:  # noqa: BLE001
+        rm = []
+    if rm:
+        logger.warning("shadow dir locked by (Restart Manager): %s", ", ".join(rm[:10]))
+        return
     # 没有任何进程把 CWD 放在影子里 → 占用的是"打开的句柄"（浏览器/其
     # crashpad 子进程握着 profile 锁、杀软扫描、索引服务等），psutil 探不到。
     message = ("shadow dir still locked but no cwd holder found; likely an open "
@@ -1358,8 +1452,11 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
             elif _kill_cwd_holders(path, current_root) and _remove_shadow(path):
                 # .58: 任意本项目进程 / 浏览器内核进程的 CWD 占用 → 清掉后重删
                 removed.append(path)
+            elif _remove_shadow_with_retry(path):
+                # 2026-12-21 真机：杀软对刚释放 exe 的扫描窗口 → 等几秒重删
+                removed.append(path)
             else:
-                # .58: 句柄类占用删不动 → 改名腾位 + 登记重启删除
+                # 重试耗尽仍删不动 → 改名腾位 + 登记重启删除
                 # 2026-12-21：挪开前先把占用者打进日志，控制台可见"为什么删不掉"
                 _log_holders(path)
                 aside = _move_aside_stale(path)
@@ -1427,8 +1524,11 @@ def cleanup_others(current_root: str, current_app: str | None = None,
             elif _kill_cwd_holders(path, current_root) and _remove_shadow(path):
                 # .58: 任意本项目进程 / 浏览器内核进程的 CWD 占用 → 清掉后重删
                 removed.append(path)
+            elif _remove_shadow_with_retry(path):
+                # 2026-12-21 真机：杀软对刚释放 exe 的扫描窗口 → 等几秒重删
+                removed.append(path)
             else:
-                # .58: 句柄类占用删不动 → 改名腾位 + 登记重启删除
+                # 重试耗尽仍删不动 → 改名腾位 + 登记重启删除
                 # 2026-12-21：挪开前先把占用者打进日志，控制台可见"为什么删不掉"
                 _log_holders(path)
                 aside = _move_aside_stale(path)
