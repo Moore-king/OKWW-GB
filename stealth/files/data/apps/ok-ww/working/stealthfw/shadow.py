@@ -7,14 +7,17 @@ rewrite it afterwards.  So the runtime is *launched* from a neutral location
 instead of being disguised after the fact:
 
     %LOCALAPPDATA%\\Programs\\<hex>\\<RandomName>.exe          <- pythonw.exe
-    %LOCALAPPDATA%\\Programs\\<hex>\\python312.dll             <- hard link
+    %LOCALAPPDATA%\\Programs\\<hex>\\python312.dll             <- private copy (see build())
     %LOCALAPPDATA%\\Programs\\<hex>\\Lib                       <- junction -> python\\Lib
     %LOCALAPPDATA%\\Programs\\<hex>\\app                       <- junction -> working dir
     %LOCALAPPDATA%\\Programs\\<hex>\\<boot>.py                 <- loader
 
-Hard links and directory junctions cost no disk space, keep a single copy of the
-runtime, and make ``sys.prefix``, ``sys.executable``, the PEB image path and the
-working directory all resolve inside an unremarkable directory.
+Directory junctions cost no disk space, and make ``sys.prefix``, ``sys.executable``,
+the PEB image path and the working directory all resolve inside an unremarkable
+directory.  Runtime DLLs are private copies rather than hard links: a hard link
+would share the file object with the install-root interpreter that runs the
+launcher/cleanup (``seed_rotator``), and Windows refuses to delete a link to an
+image-mapped file (v3.8.37.03 root cause of "old shadow never deletes").
 """
 
 from __future__ import annotations
@@ -83,7 +86,86 @@ def _same_file(left: str, right: str) -> bool:
         return False
 
 
-def _link_or_copy(source: str, target: str, force: bool = False) -> str:
+def _posix_unlink(path: str) -> bool:
+    """用 POSIX 语义删除单个文件：立即摘掉目录项，文件对象等最后一个句柄关闭即销毁。
+
+    v3.8.37.03 真机根因修复的兜底：旧版影子里的 runtime DLL 是安装目录 python 的
+    硬链接（同一文件对象），清理进程自己把这个映像映射着时普通 DeleteFile 永远
+    PermissionError；POSIX 语义删除不受"仍有映像/句柄打开"影响，Win10 1709+ 支持。
+    只删这一个目录项，不跟随重解析点、不递归；失败返回 False，调用方继续走原
+    错误路径（改名腾位兜底）。
+    """
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                    ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                    ctypes.c_void_p]
+        k32.SetFileInformationByHandle.restype = wintypes.BOOL
+        k32.SetFileInformationByHandle.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                                                   ctypes.c_void_p, wintypes.DWORD]
+        k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        delete_access = 0x00010000
+        share_all = 0x00000007
+        open_existing = 3
+        # BACKUP_SEMANTICS 对普通文件无害；OPEN_REPARSE_POINT 保证只动这一级目录项
+        flags = 0x02000000 | 0x00200000
+        handle = k32.CreateFileW(path, delete_access, share_all, None, open_existing,
+                                 flags, None)
+        if not handle or handle == ctypes.c_void_p(-1).value:
+            return False
+        try:
+            class _FILE_DISPOSITION_INFO_EX(ctypes.Structure):
+                _fields_ = [("Flags", wintypes.DWORD)]
+
+            # DELETE | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE
+            info = _FILE_DISPOSITION_INFO_EX(0x1 | 0x2 | 0x10)
+            ok = k32.SetFileInformationByHandle(handle, 21, ctypes.byref(info),
+                                                ctypes.sizeof(info))
+            # POSIX 删除是异步摘名：成功标志为真即可，目录项在句柄关闭后即消失
+            # （此时再 os.path.lexists 可能还看得到，不能据此判失败）。
+            return bool(ok)
+        finally:
+            k32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001 - 探测/兜底失败继续走原路径
+        return False
+
+
+def _link_or_copy(source: str, target: str, force: bool = False, copy: bool = False) -> str:
+    """把 source 暂存到 target：默认硬链接（失败退回复制）；``copy=True`` 只做独立副本。
+
+    2026-12-21 v3.8.37.03 真机根因：运行时 DLL（python312.dll / vcruntime140.dll）
+    以前硬链接进影子，和安装目录的 python 是**同一个文件对象**。启动器用安装目录
+    python 跑 seed_rotator / repair 清理旧影子时，那个进程自己正把该文件作为映像
+    映射着 —— Windows 拒绝对"已映射映像"的文件执行 DeleteFile（哪怕删的只是影子
+    里这个硬链接别名），os.unlink 永远 PermissionError(13)。重试 18s、Restart
+    Manager 报"占用者"都没用（所谓占用者就是清理进程自己），旧影子于是永远只能
+    改名排队。运行时 DLL 改用独立副本后，各影子互不共享文件对象，普通删除即可。
+    """
+    if copy:
+        if os.path.exists(target):
+            if _same_file(source, target):
+                return "exists"  # 旧版留下的硬链接，等同源文件
+            try:
+                src, dst = os.stat(source), os.stat(target)
+                if src.st_size == dst.st_size and int(src.st_mtime) == int(dst.st_mtime):
+                    return "exists"
+            except OSError:
+                pass
+            try:
+                os.unlink(target)
+            except OSError:
+                if not _posix_unlink(target):
+                    return "locked"
+        try:
+            shutil.copy2(source, target)
+            return "copy"
+        except OSError as error:
+            raise OSError(f"cannot stage {os.path.basename(source)}: {error}") from error
     if os.path.exists(target):
         if _same_file(source, target):
             # Hard link already points at the runtime image.  It cannot be
@@ -157,6 +239,28 @@ def _serves(link: str, target: str) -> bool:
         return False
 
 
+def _rmtree_force(path: str) -> bool:
+    """删真实目录（非重解析点）：普通删，删不动的条目（只读副本文件 / 被映像
+    映射的旧运行时 DLL）走 POSIX 语义删除兜底。返回目录是否已消失。"""
+    def _onerror(func, target, _exc_info):
+        if _posix_unlink(target):
+            return
+        try:
+            os.chmod(target, 0o700)
+        except OSError:
+            pass
+        try:
+            func(target)
+        except OSError:
+            pass
+
+    try:
+        shutil.rmtree(path, onerror=_onerror)
+    except OSError:
+        pass
+    return not os.path.lexists(path)
+
+
 def _drop_entry(path: str) -> bool:
     """摘掉一个目录条目，成功返回 True。
 
@@ -171,12 +275,10 @@ def _drop_entry(path: str) -> bool:
     if _is_reparse(path):
         # 链接条目删不掉（被占用/权限），绝不能退化成 rmtree
         return False
-    try:
-        # 走到这里说明是真的非空目录，多半是上次复制模式留下的残缺副本
-        shutil.rmtree(path)
-        return True
-    except OSError:
-        return False
+    # 走到这里说明是真的非空目录，多半是复制模式留下的副本（v3.8.37.03：
+    # 副本里 openvino 的只读 .blob、被映射的旧 DLL 以前会让 rmtree 失败 →
+    # 整个影子删不掉，现在走 POSIX 兜底）
+    return _rmtree_force(path)
 
 
 def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
@@ -352,7 +454,12 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     for name in _RUNTIME_FILES:
         source = os.path.join(runtime, name)
         if os.path.isfile(source):
-            report[name] = _link_or_copy(source, os.path.join(layout["root"], name), force)
+            # 2026-12-21 v3.8.37.03：运行时 DLL 用独立副本，不再硬链接安装目录——
+            # 硬链接会让每个影子与清理进程（安装目录 python）共享同一文件对象，
+            # 清理进程自己映射着 python312.dll/vcruntime140.dll 时 Windows 拒绝
+            # 删除影子里的别名 → 旧影子永远删不掉（详见 _link_or_copy 注释）。
+            report[name] = _link_or_copy(source, os.path.join(layout["root"], name),
+                                         force, copy=True)
     report["Lib"] = _junction(layout["lib_link"], os.path.join(runtime, "Lib"), force)
     # 复制模式快照自愈（v3.8.36.00，issue #4 实证）：Lib 在 junction/symlink 建
     # 不出来时降级为一次性复制，之后真 python\Lib 的任何变化（运行时更新、杀软
@@ -1008,6 +1115,14 @@ def _remove_shadow(path: str) -> bool:
         except FileNotFoundError:
             return True
         except OSError:
+            # 2026-12-21 v3.8.37.03 真机根因：旧版影子里的 python312.dll /
+            # vcruntime140.dll 是安装目录 python 的硬链接；启动器用安装目录
+            # python 跑 seed_rotator / repair 清理时，清理进程自己就把该文件
+            # 作为映像映射着 → DeleteFile 永远 PermissionError(13)（RM 报的
+            # "占用者 Python(pid=...)" 其实就是清理进程自己/同一解释器）。
+            # 退回 POSIX 语义删除：立即摘目录项，句柄关完即销毁。
+            if _posix_unlink(full):
+                return True
             raise
 
     try:
@@ -1238,8 +1353,20 @@ def _rm_who_locks(path: str) -> list[str]:
                            ctypes.byref(reboot)) != 0:
             return []
         out = []
+        own = os.getpid()
         for i in range(count.value):
-            out.append(f"{arr[i].AppName}(pid={arr[i].Process}, 服务={arr[i].ServiceShortName})")
+            pid = arr[i].Process
+            # 2026-12-21 v3.8.37.03：RmRegisterResources 会在**调用进程自己**
+            # 身上打开待查文件句柄，RmGetList 随后把调用者自己（以及 0/4 等
+            # 系统伪进程）一并报成"占用者"——真机日志里那句
+            # "Python(pid=32168)" 就是运行 seed_rotator 的清理进程本身，
+            # 害得排查一路怀疑"退出不彻底的 python 子进程"。自己不是占用者，
+            # 滤掉；空名伪条目同理。
+            if pid == own or pid <= 4:
+                continue
+            if not arr[i].AppName and pid < 100:
+                continue
+            out.append(f"{arr[i].AppName}(pid={pid}, 服务={arr[i].ServiceShortName})")
         return out
     finally:
         try:
