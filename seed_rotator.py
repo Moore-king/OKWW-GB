@@ -14,7 +14,8 @@ stealth\run.ps1：它的 repair 会用新 seed 重建影子并启动软件。
   [2/3] 清扫本项目所有旧影子运行时——复用 stealthfw.cleanup_others：
         结构识别（不依赖 seed）+ owner.txt hex 锚点（与 coco-ww-GB 共存
         互不误删）+ junction 只删链接不删目标 + 正在运行的影子自动跳过。
-        删不掉的（句柄类占用）.58 起改名腾位并登记重启删除，不再原地堵路。
+        删不掉的（句柄类占用）.58 起改名腾位不再原地堵路：下次启动软件
+        自动重试删除，系统重启时兜底删除。
         stealthfw 不可用时退回只删 stealth_shadow.txt 记录的那一个；
   [3/3] 生成 32 位 hex 新 seed 写入 stealth.json（其余键原样保留）。
 
@@ -158,7 +159,8 @@ def _sweep_old_shadows() -> None:
     for path in removed:
         print(f"        已删除: {path}")
     for path in moved:
-        print(f"        删不掉，已改名腾位（重启后自动删除）: {path}")
+        print(f"        删不掉，已改名腾位（下次启动软件会自动重试删除；"
+              f"系统重启时兜底删除）: {path}")
     if not (removed or moved or failed or skipped):
         print("        没有旧影子")
     for path in skipped:

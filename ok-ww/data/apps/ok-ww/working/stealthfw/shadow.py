@@ -1086,6 +1086,12 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
         遗留（用户自己开的浏览器 CWD 绝不会在影子里）。
     exe 查不到、身份确认不了的进程一律不杀；explorer/杀软/索引服务天然不在
     名单内。杀完等 1.5 秒让句柄释放。
+
+    2026-12-21 v3.8.37.01 真机补充：命令行里引用影子目录路径的进程同样视为
+    本项目遗留——浏览器被杀后 crashpad_handler 等子进程会活着并握着
+    profile/目录句柄（CWD 却不在影子里、进程名也不在浏览器名单），只有它
+    们的命令行（--database=<影子路径>\\Crashpad 之类）会暴露归属。用户自己
+    的进程命令行绝不会包含这个伪装目录路径，误杀概率为零。
     """
     if os.name != "nt":
         return False
@@ -1104,7 +1110,7 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
     me = os.getpid()
     killed = 0
     victims = []
-    for proc in psutil.process_iter(["name", "pid", "exe", "cwd"]):
+    for proc in psutil.process_iter(["name", "pid", "exe", "cwd", "cmdline"]):
         try:
             if proc.info.get("pid") == me:
                 continue
@@ -1118,10 +1124,15 @@ def _kill_cwd_holders(path: str, current_root: str | None = None) -> bool:
             cwd = proc.info.get("cwd") or ""
             cwd_in_target = bool(cwd) and os.path.normcase(
                 os.path.realpath(cwd)).startswith(target)
-            if not (exe_in_target or cwd_in_target):
+            # 命令行引用影子路径 → 归属确凿（crashpad/updater 等残留子进程）
+            cmdline = os.path.normcase(
+                " ".join(proc.info.get("cmdline") or []).replace("/", "\\"))
+            cmd_hit = bool(target) and target in cmdline
+            if not (exe_in_target or cwd_in_target or cmd_hit):
                 continue
             name = (proc.info.get("name") or "").lower()
-            ours = exe_in_target or (bool(root) and bool(exe) and exe.startswith(root))
+            ours = (exe_in_target or cmd_hit
+                    or (bool(root) and bool(exe) and exe.startswith(root)))
             browser = name in _BROWSER_EXE_NAMES
             if not (ours or browser):
                 continue
@@ -1202,7 +1213,8 @@ def _move_aside_stale(path: str) -> str:
         pass
     if moved:
         logger.warning("shadow stubborn, moved aside%s: %s -> %s",
-                       " (deletion scheduled at reboot)" if scheduled else "",
+                       " (will retry deletion on next app start; OS-reboot deletion "
+                       "also registered)" if scheduled else "",
                        path, target)
         return target
     logger.warning("shadow stubborn, could not even rename %s; deletion "
@@ -1244,8 +1256,11 @@ def _is_our_stale(path: str) -> bool:
     return _owner(path) == SHADOW_OWNER
 
 
-def _log_holders(path: str) -> None:
-    """删除失败时把"谁占着目录"写进日志，下次排查不用猜。"""
+def _log_holders(path: str, rename_failed: bool = False) -> None:
+    """删除失败时把"谁占着目录"写进日志，下次排查不用猜。
+
+    ``rename_failed``：True = 改名腾位也失败了（二次调用，用于区分两阶段）。
+    """
     if os.name != "nt":
         return
     try:
@@ -1254,23 +1269,31 @@ def _log_holders(path: str) -> None:
         return
     target = os.path.normcase(os.path.realpath(path))
     holders = []
+    unclear = []   # CWD/身份查询被拒的进程——恰恰最可能是占用者（提权/保护中）
     for proc in psutil.process_iter(["name", "pid", "cwd"]):
         try:
-            cwd = proc.info.get("cwd") or ""
+            cwd = proc.info.get("cwd")
+        except Exception:  # noqa: BLE001 - AccessDenied 等
+            cwd = None
+            unclear.append(f"{proc.info.get('name')}(pid={proc.info.get('pid')})")
+            continue
+        try:
             if cwd and os.path.normcase(os.path.realpath(cwd)).startswith(target):
                 holders.append(f"{proc.info.get('name')}(pid={proc.info.get('pid')})")
         except Exception:  # noqa: BLE001
             continue
     if holders:
         logger.warning("shadow dir still held by (cwd): %s", ", ".join(holders[:10]))
-    else:
-        # 没有任何进程把 CWD 放在影子里 → 占用的是"打开的句柄"（浏览器 profile
-        # 锁文件/杀软扫描/索引服务等），psutil 探不到。日志里说明这一点，并提示
-        # 改名腾位也失败了（走到这里说明 rename 都被拦，一般是 CWD 占用未被
-        # 杀干净或目录句柄被独占）。
-        logger.warning("shadow dir still locked but no cwd holder found; "
-                       "likely an open file handle (browser profile lock / antivirus "
-                       "/ indexer), and rename-aside failed too")
+        return
+    # 没有任何进程把 CWD 放在影子里 → 占用的是"打开的句柄"（浏览器/其
+    # crashpad 子进程握着 profile 锁、杀软扫描、索引服务等），psutil 探不到。
+    message = ("shadow dir still locked but no cwd holder found; likely an open "
+               "file handle (browser leftover / antivirus / indexer)")
+    if rename_failed:
+        message += ", and rename-aside failed too"
+    if unclear:
+        message += "; holders with unreadable cwd: " + ", ".join(unclear[:10])
+    logger.warning(message)
 
 
 def cleanup_orphans(current_root: str | None = None, current_app: str | None = None,
@@ -1346,7 +1369,7 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
                     else:
                         removed.append(aside)
                 else:
-                    _log_holders(path)
+                    _log_holders(path, rename_failed=True)
                     failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)
@@ -1415,7 +1438,7 @@ def cleanup_others(current_root: str, current_app: str | None = None,
                     else:
                         removed.append(aside)
                 else:
-                    _log_holders(path)
+                    _log_holders(path, rename_failed=True)
                     failed.append(path)
     if failed:
         logger.warning("shadow cleanup could not remove: %s", failed)
