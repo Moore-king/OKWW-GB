@@ -27,14 +27,15 @@ VERSION_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
 PREFIX = "OKWW-GB/"
 WORK = PREFIX + "ok-ww/data/apps/ok-ww/working/"
 
-# 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 诊断工具 + 文档）
+# 包根一级目录/文件白名单（红线 2：包根只保留启动器 + 一键更新器 + 文档；
+# 串流诊断入口已停用，2026-12-21 维护者指示不进包——与 build_share_zip.SKIP_NAMES 对齐）
 ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
-             "OKWW-GB一键更新.cmd", "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
+             "OKWW-GB一键更新.cmd",
              "ok-ww", "seed_rotator.py", "stealth", "首次使用.txt"}
 # root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
 ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
-              "OKWW-GB 串流诊断.cmd", "streaming_diag.py",
               "CHANGELOG.md", "NOTICE.md", "LICENSE", "首次使用.txt")
+BOOT_REL = WORK[len(PREFIX):] + "_enc_boot.pyc"  # 加密发行形态（§18）运行目录引导文件
 
 # 发行包里绝不能出现的开发文件/本机文件（按包根相对路径判断）
 ZIP_BAD_TOP = ("tests/", "tools/", ".github/", ".git/", ".workbuddy/", "docs/")
@@ -74,6 +75,10 @@ def package_leak(rel: str) -> bool:
         return True
     if rel in ZIP_BAD_EXACT:
         return True
+    # 加密发行形态（§18）：运行目录下的引导文件 _enc_boot.pyc 是预期明文产物，
+    # 只有这一个 .pyc 合法（其余 .pyc 仍按泄漏处理）
+    if rel == BOOT_REL:
+        return False
     if "__pycache__" in rel or rel.endswith(".pyc") or rel.endswith(".log"):
         return True
     if any(rel.startswith(WORK + d) for d in EMPTY_RUNTIME_DIRS):
@@ -148,6 +153,9 @@ def main() -> int:
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         check("zip 完整性", zf.testzip() is None)
+        # 加密发行形态必须存在容器与引导（§18.1）
+        check("含加密容器 okww.enc", WORK + "okww.enc" in names)
+        check("含容器引导 _enc_boot.pyc", WORK + "_enc_boot.pyc" in names)
         # 包根一级白名单（红线 2）
         tops = {n.split("/")[1] for n in names if n.startswith(PREFIX) and n.count("/") >= 1}
         tops.discard("")
@@ -156,9 +164,8 @@ def main() -> int:
         # 根级 cmd 白名单（唯一启动器 + 已登记的一键更新器）
         root_cmds = sorted(n for n in names if n.startswith(PREFIX) and n.count("/") == 1
                            and n.endswith(".cmd"))
-        check("根级 cmd 白名单（启动器/更新器/串流诊断）",
-              root_cmds == [PREFIX + "OKWW-GB 串流诊断.cmd", PREFIX + "OKWW-GB 启动.cmd",
-                            PREFIX + "OKWW-GB一键更新.cmd"],
+        check("根级 cmd 白名单（启动器/一键更新器）",
+              root_cmds == [PREFIX + "OKWW-GB 启动.cmd", PREFIX + "OKWW-GB一键更新.cmd"],
               str(root_cmds))
         # root_files 登记文件齐全（§3）
         for need in ROOT_FILES:
