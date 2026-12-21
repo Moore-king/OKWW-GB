@@ -740,7 +740,18 @@ class GalGameTask(BaseTask):
             activities = science
         if self._schedule_activity(.654 + offset, activities):
             return
-        raise RuntimeError("找不到可加入日程的课程。")
+        # 兜底（2026-12-21 真机 04/01 修复）：月初白天课排满只剩傍晚格时，
+        # 列表里是打工类活动（物资采购/点单服务/货物整理…），上面的候选全
+        # 不命中——按休息优先扫全部标签页找任何可排活动；实在没有就保存
+        # 空日程继续推进，不再中断整个任务。
+        pool = ("居家休息",) + COURSES["家庭餐厅"] + COURSES["学院商店"] \
+            + COURSES["外事联络中心"] + COURSES["中央广场"] + COURSES["学生理事会"] \
+            + COURSES["社团联合"] + COURSES["海滨"] + science \
+            + COURSES["文科教室"] + COURSES["操场"]
+        for tab in (.654 + offset, .713 + offset, .773 + offset):
+            if self._schedule_activity(tab, pool):
+                return
+        self.click(save, after_sleep=.8)
 
     def _play_step(self, boxes, date):
         if self._tutorial(boxes):
