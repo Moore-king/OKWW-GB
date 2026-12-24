@@ -1,0 +1,315 @@
+"""不碰账号的端到端测试 1：隔离目录启动真实 OKWW-GB，验证插件页签/任务/开关/记录器钩子/退出清理。
+
+用法（用宿主内嵌 python 或任意 Python 3.12+）：
+    python tools\\tests\\e2e_isolated_host.py
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.04_share.zip --keep
+
+流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
+用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
+离屏 Qt 启动真实主窗口 → 检查插件页签/任务/记录器钩子 → 通过 PluginTab 停用/启用
+ok_coco_battle → 关闭主窗口 → 校验记录器补丁卸下/退出清理 → 输出 JSON 报告。
+全程不启动任务、不向游戏发键鼠、不改真实用户 AppData 配置。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.04_share.zip"
+
+PROBE = r'''
+import json, os, sys, time, traceback
+
+WORK = os.getcwd()
+sys.path.insert(0, WORK)
+REPORT = os.environ["E2E_REPORT"]
+STATE = {}
+
+def save(data):
+    with open(REPORT, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+
+def _baseww():
+    try:
+        from coco_src.task.BaseWWTask import BaseWWTask
+        STATE["BaseWWTask"] = BaseWWTask
+        return BaseWWTask
+    except ImportError:
+        return STATE.get("BaseWWTask")
+
+def snapshot_probe(win, tm, QApplication):
+    from ok.task.task import ExecutorOperation
+    cls = _baseww()
+    BaseWWTask = cls if cls is not None else object
+    controller = getattr(win, "_imported_tab_controller", None)
+    def tabs(ns):
+        objs = (controller.custom_tabs.get(ns, []) if controller else [])
+        return sorted(type(w).__name__ for w in objs)
+    def entry(ns):
+        return tm.imported_scripts.get(ns) or {}
+    return {
+        "pages": sorted(type(p).__name__ for p in win._pages.values()),
+        "page_names": sorted((getattr(p, "name", "") or p.objectName()) for p in win._pages.values()),
+        "imported_plugins": sorted(tm.imported_scripts),
+        "plugin_errors": {ns: list(e.get("errors") or []) for ns, e in tm.imported_scripts.items() if e.get("errors")},
+        "tab_errors": {ns: dict(e.get("tab_errors") or {}) for ns, e in tm.imported_scripts.items() if e.get("tab_errors")},
+        "coco_tasks": sorted(type(t).__name__ for t in entry("ok_coco_battle").get("tasks") or []),
+        "workshop_tasks": sorted(type(t).__name__ for t in entry("ok_team_workshop").get("tasks") or []),
+        "coco_tabs": tabs("ok_coco_battle"),
+        "workshop_tabs": tabs("ok_team_workshop"),
+        "recorder_installed": getattr(ExecutorOperation, "_axis_recorder", None) is not None,
+        "basewwtask_in_team_patched": bool(cls is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original")),
+        "executor_operations_patched": hasattr(ExecutorOperation, "_axis_mark"),
+    }
+
+def run_probe(app):
+    QApplication = None
+    try:
+        from PySide6.QtWidgets import QApplication
+        QApplication.processEvents()
+        win = app.main_window
+        _baseww()
+        tm = og.task_manager
+        ex = og.executor
+        STATE["win"] = win
+        STATE["app"] = app
+        report = {"stage": "startup", "version": config.get("version"),
+                  "window_title": win.windowTitle()}
+        STATE["report"] = report
+        report.update(snapshot_probe(win, tm, QApplication))
+        sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
+        report["switch_file_initial"] = os.path.isfile(sw)
+
+        # 真走 PluginTab 的停用/启用路径
+        pt = win.plugin_tab
+        entry = dict(tm.imported_scripts.get("ok_coco_battle") or {})
+        entry["file_name"] = "ok_coco_battle"
+        pt.toggle_plugin(entry, False)
+        for _ in range(5):
+            QApplication.processEvents(); time.sleep(0.05)
+        report["after_disable"] = snapshot_probe(win, tm, QApplication)
+        report["after_disable"]["switch_file"] = os.path.isfile(sw)
+        report["after_disable"]["switch_content"] = (
+            json.load(open(sw, encoding="utf-8")) if os.path.isfile(sw) else None)
+
+        pt.toggle_plugin(entry, True)
+        for _ in range(5):
+            QApplication.processEvents(); time.sleep(0.05)
+        report["after_enable"] = snapshot_probe(win, tm, QApplication)
+        report["after_enable"]["switch_content"] = (
+            json.load(open(sw, encoding="utf-8")) if os.path.isfile(sw) else None)
+
+        # 关闭主窗口 → 真实 closeEvent → exit_event + request_destroy
+        win.close()
+        from ok.task.task import ExecutorOperation
+        BaseWWTask = STATE.get("BaseWWTask")
+        deadline = time.time() + 8
+        cleaned = False
+        while time.time() < deadline:
+            rec = getattr(ExecutorOperation, "_axis_recorder", None)
+            patched = bool(BaseWWTask is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original"))
+            if rec is None and not patched:
+                cleaned = True
+                break
+            time.sleep(0.1)
+        report["exit"] = {
+            "exit_event_set": bool(ex.exit_event.is_set()),
+            "recorder_removed": getattr(ExecutorOperation, "_axis_recorder", None) is None,
+            "basewwtask_in_team_unpatched": not bool(BaseWWTask is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original")),
+            "cleanup_ok": cleaned,
+        }
+        save(report)
+    except Exception:
+        rep = STATE.get("report") or {}
+        rep["error"] = traceback.format_exc()
+        save(rep)
+        try:
+            from PySide6.QtWidgets import QApplication as QA
+            QA.instance().exit(1)
+        except Exception:
+            pass
+
+try:
+    from stealthfw import install, configure
+    install(WORK)
+    from config import config
+    config["windows"]["start_exe"] = False
+    config["check_mutex"] = False
+    configure(config)
+    from ok import OK, og
+    import ok as okmod
+    from PySide6.QtCore import QTimer
+    _orig_show = okmod.App.show_main_window
+    def _show(self):
+        _orig_show(self)
+        QTimer.singleShot(3500, lambda: run_probe(self))
+    okmod.App.show_main_window = _show
+    ok = OK(config)
+    code = 0
+    try:
+        ok.start()
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+    # event loop 已退出：补充 aboutToQuit / dispose 结果
+    try:
+        rep = json.load(open(REPORT, encoding="utf-8")) if os.path.isfile(REPORT) else {}
+        win = STATE.get("win")
+        if win is not None:
+            ctrl = getattr(win, "_imported_tab_controller", None)
+            rep.setdefault("exit", {})["controller_closed"] = bool(getattr(ctrl, "_closed", False)) if ctrl else None
+            rep["exit"]["custom_tabs_after_quit"] = sorted((ctrl.custom_tabs if ctrl else {}) or {})
+            rep["exit"]["pages_after_quit"] = sorted(type(p).__name__ for p in getattr(win, "_pages", {}).values())
+        rep["exit_code"] = code
+        save(rep)
+    except Exception:
+        pass
+    os._exit(code)
+except Exception:
+    save({"fatal": traceback.format_exc()})
+    os._exit(2)
+'''
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--zip", default=str(DEFAULT_ZIP))
+    ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--timeout", type=int, default=180)
+    args = ap.parse_args()
+    zip_path = Path(args.zip).resolve()
+    if not zip_path.is_file():
+        raise SystemExit(f"zip not found: {zip_path}")
+
+    tmp = Path(tempfile.mkdtemp(prefix="okww_e2e_host_"))
+    try:
+        t0 = time.perf_counter()
+        with zipfile.ZipFile(zip_path) as zf:
+            zf.extractall(tmp)
+        root = tmp / "OKWW-GB"
+        work = root / "ok-ww" / "data" / "apps" / "ok-ww" / "working"
+        py = root / "ok-ww" / "data" / "apps" / "ok-ww" / "python" / "python.exe"
+        if not py.is_file():
+            raise SystemExit(f"embedded python missing after extract: {py}")
+
+        # 隔离配置：禁止自动开游戏/自动更新/快捷方式/托盘最小化
+        basic_path = work / "configs" / "Basic Options.json"
+        basic = json.loads(basic_path.read_text(encoding="utf-8-sig"))
+        basic.update({
+            "Auto Start Game When App Starts": False,
+            "Exit App when Game Exits": False,
+            "Minimize Window to System Tray when Closing": False,
+            "Enable MCP Server": False,
+            "Create Start Menu Shortcut": False,
+            "Create Desktop Shortcut": False,
+            "Kill Launcher After Start": False,
+        })
+        basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
+        (work / "configs" / "main_window.json").write_text(
+            json.dumps({"last_version": "v4.0.1.04"}, ensure_ascii=False), encoding="utf-8")
+        for name in ("plugin_switches.json", "update-settings.json"):
+            p = work / "configs" / name
+            if p.exists():
+                p.unlink()
+        p2 = work / "update-settings.json"
+        if p2.exists():
+            p2.unlink()
+
+        sandbox = tmp / "sandbox"
+        (sandbox / "Local").mkdir(parents=True)
+        (sandbox / "Roaming").mkdir(parents=True)
+        (sandbox / "Temp").mkdir(parents=True)
+        report_path = tmp / "report.json"
+        probe = work / "_e2e_probe.py"
+        probe.write_text(PROBE, encoding="utf-8")
+        env = os.environ.copy()
+        env.update({
+            "LOCALAPPDATA": str(sandbox / "Local"),
+            "APPDATA": str(sandbox / "Roaming"),
+            "TEMP": str(sandbox / "Temp"),
+            "TMP": str(sandbox / "Temp"),
+            "QT_QPA_PLATFORM": "offscreen",
+            "OK_DISABLE_PYAPPIFY": "1",
+            "PYAPPIFY_UPGRADEABLE": "0",
+            "PYTHONIOENCODING": "utf-8",
+            "E2E_REPORT": str(report_path),
+        })
+        proc = subprocess.run([str(py), str(probe)], cwd=work, env=env,
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=args.timeout)
+        elapsed = round(time.perf_counter() - t0, 1)
+        report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
+        print("=== host isolated E2E ===")
+        print(f"elapsed={elapsed}s rc={proc.returncode}")
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        log_dir = work / "logs"
+        if log_dir.is_dir():
+            logs = sorted(log_dir.glob("*.log"))
+            if logs:
+                tail = logs[-1].read_text(encoding="utf-8", errors="replace").splitlines()[-15:]
+                print("--- log tail ---")
+                print("\n".join(tail))
+        if proc.returncode != 0 and proc.stderr:
+            print("--- stderr ---")
+            print(proc.stderr[-2000:])
+
+        # ---------- assertions ----------
+        errs = []
+        def check(cond, msg):
+            if not cond:
+                errs.append(msg)
+        start = {k: report.get(k) for k in ("imported_plugins", "coco_tasks", "coco_tabs", "workshop_tabs",
+                                             "recorder_installed", "basewwtask_in_team_patched")}
+        check(report.get("imported_plugins") == ["ok_coco_battle", "ok_team_workshop"],
+              f"imported plugins: {report.get('imported_plugins')}")
+        check(not report.get("plugin_errors"), f"plugin errors: {report.get('plugin_errors')}")
+        check(not report.get("tab_errors"), f"tab errors: {report.get('tab_errors')}")
+        check(report.get("coco_tasks") == ["AxisRecorderTask", "MatrixTask", "TowerTask", "WastesTask"],
+              f"coco tasks: {report.get('coco_tasks')}")
+        check(report.get("coco_tabs") == ["AxisRecorderTab", "DashboardTab", "EndgameTab", "HomeTab"],
+              f"coco tabs: {report.get('coco_tabs')}")
+        check(report.get("workshop_tabs") == ["CharacterCodeTab"], f"workshop tabs: {report.get('workshop_tabs')}")
+        check(report.get("recorder_installed") and report.get("basewwtask_in_team_patched"),
+              "recorder hooks not installed at startup")
+        off = report.get("after_disable") or {}
+        check("ok_coco_battle" not in (off.get("imported_plugins") or []), "disable: plugin still imported")
+        check(off.get("coco_tabs") == [], f"disable: coco tabs remain: {off.get('coco_tabs')}")
+        check(off.get("recorder_installed") is False and off.get("basewwtask_in_team_patched") is False,
+              "disable: recorder hooks still installed")
+        check((off.get("switch_content") or {}).get("ok_coco_battle") is False,
+              f"disable: switch file wrong: {off.get('switch_content')}")
+        on = report.get("after_enable") or {}
+        check(on.get("coco_tasks") == report.get("coco_tasks"), f"enable: tasks not restored: {on.get('coco_tasks')}")
+        check(on.get("coco_tabs") == report.get("coco_tabs"), f"enable: tabs not restored: {on.get('coco_tabs')}")
+        check(on.get("recorder_installed") is True and on.get("basewwtask_in_team_patched") is True,
+              "enable: recorder hooks not restored")
+        check(not (on.get("switch_content") or {}).get("ok_coco_battle"),
+              f"enable: switch file still disabled: {on.get('switch_content')}")
+        ex = report.get("exit") or {}
+        check(ex.get("exit_event_set") is True, "exit: exit_event not set")
+        check(ex.get("recorder_removed") is True and ex.get("basewwtask_in_team_unpatched") is True,
+              f"exit: recorder not cleaned: {ex}")
+        check(ex.get("controller_closed") is True and ex.get("custom_tabs_after_quit") == [],
+              f"exit: imported tabs not disposed: {ex}")
+        if errs:
+            print("FAIL:", *errs, sep="\n  - ")
+            return 1
+        print("PASS: isolated host E2E")
+        return 0
+    finally:
+        if args.keep:
+            print(f"kept temp dir: {tmp}")
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
