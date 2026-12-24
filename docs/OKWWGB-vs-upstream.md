@@ -1,3 +1,9 @@
+> **2026-12-24 v4.0.1 刷新**：已同步 ok-ww v4.0.1（v4.0.1.00）；取消加密发行，新增自有文件
+> `src/task/BossBook.py`、`src/task/BookSelect.py`（保护），宿主补丁新增 `src/task/FarmEchoTask.py`
+> （刷4C Boss 传送按实际行扫描修复），移除加密专用的 OnnxYolo8Detect/OpenVinoYolo8Detect/
+> EditTaskTab 三条补丁，GalGameTask 转为保护保留文件（上游 3.8.39 已移除）——以
+> `tools/host_patches/manifest.json` 实际条目为准。
+
 # okwwgb 对原版 ok-ww 的改动总账
 
 > 基线：官方 `ok-ww-win32-China-full-v3.8.36.zip`（**2026-12-20 同步**；本机 Downloads 下有副本）。
