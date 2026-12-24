@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.01，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.02，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.01**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.02**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 73 png | `working/assets/char_heads/` | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.4.0，内置 131 文件与插件仓一致）；`ok_team_workshop`（16 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.4.0，内置 131 文件与插件仓一致）；`ok_team_workshop`（v1.2.5，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -79,7 +79,7 @@
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.4.0 内置副本（上游 coco-ww v2.0.10 镜像
   + 适配 OKWW-GB v4.0.1；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json`
   例外；`check_release_ready.py` 核验 131 文件）。
-- `working/ok_import/ok_team_workshop/`：工坊 v1.2.4 内置副本（16 文件）。
+- `working/ok_import/ok_team_workshop/`：工坊 v1.2.5 内置副本（11 文件）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -100,7 +100,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.01`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.02`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；

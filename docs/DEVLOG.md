@@ -1,3 +1,14 @@
+2026-12-24 v4.0.1.02（工坊新角色中文名 + 内置工坊 v1.2.5）：
+- 原因定位：原版 coco-ww 显示中文是它自己的 i18n zh_CN po 末尾有 Lily/Anna/Qingxiao/Suoming
+  四条（莉莉/安娜/清宵/锁暝）；OKWW-GB 宿主 po（官方 ok-ww v4.0.1 + 合并补丁）缺这 4 条，
+  工坊 translate_ui 先走 og.app.tr 回落英文。官方公告核对译名：莉莉/锁暝/清宵/安娜。
+- 修复：插件 WorkshopTab translate_ui 的 zh_CN/zh_TW 回退表补 4 个角色官方译名；
+  ok-team-workshop-GB v1.2.5 + 同步内置副本；宿主 ok.po/ok.mo 补 4 条（710 条 gettext 回读）；
+  manifest po/mo/config sha 重算；数据源核对：主源仍是 coco-ww-char-code 实时拉取（12h 缓存），
+  实测 56 队/80 码（README/WorkshopNet docstring 旧数字更新）；插件仓并入内置版 TeamCodeCompat
+  字节码检测与 CustomCharLoader 兼容回退，两边逐文件一致（11 文件）。
+- 重新构建 v4.0.1.02 双包 + sha，check_release_ready 38/38；v4.0.1.01 本地包移归档。
+
 2026-12-24 v4.0.1.01（旧影子半残僵尸清理修复，群友反馈 C 盘越来越满）：
 - 实机取证（开发机残留）：LOCALAPPDATA\AppData\8311f52f（12-17，半残：无 owner/加载器/
   app.json，仅 python312.dll+exe+app 联接）与两个 .stale-*（12-21，owner 已丢）均 7.2MB，

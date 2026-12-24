@@ -222,6 +222,11 @@ def translate_ui(message):
             "Search by team, character, author or description...": "搜索队伍、角色、作者或描述...",
             "All Characters": "全部角色",
             "Character:": "角色:",
+            # 角色名兜底（宿主 ok-ww 翻译表缺新角色名时不再显示英文/拼音；与 coco-ww 官方译名一致）
+            "Anna": "安娜",
+            "Lily": "莉莉",
+            "Qingxiao": "清宵",
+            "Suoming": "锁暝",
             "{count} configurations": "{count} 个配置",
             "No shared code matches the search criteria.": "未找到符合搜索条件的配置。",
             "Team Workshop": "队伍创意工坊",
@@ -327,6 +332,11 @@ def translate_ui(message):
             "Search by team, character, author or description...": "搜尋隊伍、角色、作者或說明...",
             "All Characters": "全部角色",
             "Character:": "角色:",
+            # 角色名兜底（與 coco-ww 官方譯名一致）
+            "Anna": "安娜",
+            "Lily": "莉莉",
+            "Qingxiao": "清宵",
+            "Suoming": "鎖暝",
             "{count} configurations": "{count} 個設定",
             "No shared code matches the search criteria.": "未找到符合搜尋條件的設定。",
             "Team Workshop": "隊伍工作坊",

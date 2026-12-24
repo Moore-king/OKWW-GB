@@ -2332,3 +2332,15 @@ msgstr "素材获取里有 {wanted}，但这一行没有「前往」/「直接�
 
 msgid "boss book: clicked {button}, but neither map nor challenge screen opened"
 msgstr "点了「{button}」，10 秒内没打开地图传送也没进挑战界面"
+
+msgid "Anna"
+msgstr "安娜"
+
+msgid "Lily"
+msgstr "莉莉"
+
+msgid "Qingxiao"
+msgstr "清宵"
+
+msgid "Suoming"
+msgstr "锁暝"
