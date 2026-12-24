@@ -4,7 +4,7 @@
 > 本项目版本：**v4.0.1.09**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
+> 本次实测：**上游改动文件 13 个；自有新增/替换文件 163 个（git 跟踪）+
 > `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.6.1，内置 157 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.6.1，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -80,7 +80,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.1 内置副本（157 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.1 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
