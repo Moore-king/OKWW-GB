@@ -134,7 +134,7 @@
 
 ## 七、同步后自检清单
 
-1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 37/37，以脚本实际输出为准）；
+1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 38/38（干净工作区），以脚本实际输出为准）；
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
