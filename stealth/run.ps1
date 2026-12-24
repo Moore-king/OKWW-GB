@@ -26,12 +26,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $patchRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-
-function Write-Step($text) { Write-Host "== $text ==" -ForegroundColor Cyan }
-function Write-Ok($text)   { Write-Host "   [ok]   $text" -ForegroundColor Green }
-function Write-Skip($text) { Write-Host "   [--]   $text" -ForegroundColor DarkGray }
-function Write-Warn($text) { Write-Host "   [warn] $text" -ForegroundColor Yellow }
-function Write-Bad($text)  { Write-Host "   [fail] $text" -ForegroundColor Red }
+# 2026-12-24 P0-3：每次启动的完整输出落盘（以前只在影子失败时写一点点），
+# 出错时用户/排查者能直接看这个文件。文件在安装根、已在发行包/清单排除名单。
+$launchLog = Join-Path (Split-Path -Parent $patchRoot) 'stealth_build.log'
+try { Set-Content -LiteralPath $launchLog -Value ("ok-ww stealth launcher log " + (Get-Date -Format o)) -Encoding UTF8 } catch { }
+function Write-LogLine($line) {
+    try { Add-Content -LiteralPath $launchLog -Value $line -Encoding UTF8 } catch { }
+}
+function Write-Step($text) { Write-Host "== $text ==" -ForegroundColor Cyan; Write-LogLine "== $text ==" }
+function Write-Ok($text)   { Write-Host "   [ok]   $text" -ForegroundColor Green; Write-LogLine "   [ok]   $text" }
+function Write-Skip($text) { Write-Host "   [--]   $text" -ForegroundColor DarkGray; Write-LogLine "   [--]   $text" }
+function Write-Warn($text) { Write-Host "   [warn] $text" -ForegroundColor Yellow; Write-LogLine "   [warn] $text" }
+function Write-Bad($text)  { Write-Host "   [fail] $text" -ForegroundColor Red; Write-LogLine "   [fail] $text" }
 
 Write-Host ''
 Write-Host '  ok-ww stealth 启动器  v2 (独立框架)' -ForegroundColor White
@@ -80,6 +86,45 @@ if ($isAdmin) { Write-Ok '管理员权限（注入输入必需）' }
 elseif (-not $Yes) {
     Write-Bad '当前不是管理员：ok-ww 注入输入会失败，请用 Run-OkWW.cmd 启动（会自动提权）'
     exit 2
+}
+
+function Clear-LegacyShadowExclusions {
+    # 2026-12-24 P0-1：不再每次启动往 Defender 排除项里加随机影子目录。
+    # 首次运行（管理员）只做一次清理：删掉历史版本留下的 8 位 hex 影子路径排除项；
+    # 完成后写标记文件，之后启动不再调用 Get-MpPreference。
+    if (-not $isAdmin) { Write-Skip 'Defender 旧排除项清理需要管理员，本次跳过'; return }
+    $marker = Join-Path $working 'cache\defender_exclusions_cleaned.flag'
+    if (Test-Path -LiteralPath $marker) { return }
+    try {
+        $parents = @()
+        foreach ($envName in @('LOCALAPPDATA', 'APPDATA')) {
+            $base = [Environment]::GetEnvironmentVariable($envName)
+            if (-not $base) { continue }
+            foreach ($folder in @('Programs', 'Apps', 'AppData', 'Binaries', 'Components', 'Cache', 'Packages', 'Tools')) {
+                $parents += [IO.Path]::GetFullPath((Join-Path $base $folder)).TrimEnd('\')
+            }
+        }
+        $existing = @((Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ })
+        $removed = 0
+        foreach ($item in $existing) {
+            $full = ''
+            try { $full = [IO.Path]::GetFullPath(([string]$item).Trim().TrimEnd('\')) } catch { continue }
+            $parent = (Split-Path -Parent $full)
+            $leaf = Split-Path -Leaf $full
+            if (($parents -contains $parent) -and ($leaf -match '^[0-9a-f]{8}(\.stale-\d+(-\d+)?)*$')) {
+                try {
+                    Remove-MpPreference -ExclusionPath $item -ErrorAction Stop
+                    $removed += 1
+                    Write-Ok "已清理旧影子 Defender 排除项：$item"
+                } catch { Write-Warn "清理 Defender 排除项失败（忽略）：$($_.Exception.Message)" }
+            }
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $marker) | Out-Null
+        Set-Content -LiteralPath $marker -Value (Get-Date -Format o) -Encoding ASCII
+        if ($removed -eq 0) { Write-Skip 'Defender 排除项：无旧影子条目（以后不再自动新增/查询）' }
+    } catch {
+        Write-Warn "检查旧 Defender 排除项失败（已跳过，不影响启动）：$($_.Exception.Message)"
+    }
 }
 
 if ($Restore) {
@@ -156,36 +201,20 @@ if (-not $ready) {
 }
 if ($ready) {
     Write-Ok "宿主 $($shadow.Host)"
-    # 宿主 exe 中性化后（版本资源换成系统 conhost 身份）与原版 pythonw 哈希不再
-    # 一致，为对冲杀软按哈希误删，把影子目录加进 Defender 排除项。仅对 Defender
-    # 生效（第三方杀软无法也不应自动改配置）；失败不阻断启动。
-    $shadowRoot = Split-Path -Parent $shadow.Host
-    try {
-        $existing = @()
-        try {
-            $existing = @((Get-MpPreference -ErrorAction Stop).ExclusionPath)
-        } catch { }
-        if ($existing -notcontains $shadowRoot) {
-            Add-MpPreference -ExclusionPath $shadowRoot -ErrorAction Stop
-            Write-Ok "Defender 排除项：$shadowRoot"
-        } else {
-            Write-Ok "Defender 排除项已存在：$shadowRoot"
-        }
-    } catch {
-        Write-Warn "Defender 排除项未能添加（不影响启动）：$($_.Exception.Message)"
-    }
+    Clear-LegacyShadowExclusions
 } else {
     Write-Bad "影子运行时没建好（python 退出码 $($repair.Code)）。真实输出："
-    $repair.Lines | Select-Object -First 30 | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }
-    @("repair exit=$($repair.Code)", "install=$install", "working=$working") + $repair.Lines |
-        Set-Content $buildLog -Encoding UTF8
+    $repair.Lines | Select-Object -First 30 | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray; Write-LogLine "   $_" }
+    $failInfo = @("repair exit=$($repair.Code)", "install=$install", "working=$working") + $repair.Lines
+    $failInfo | ForEach-Object { Write-LogLine $_ }
+    try { $failInfo | Set-Content -LiteralPath ($launchLog + '.last') -Encoding UTF8 } catch { }
     Write-Host ''
     Write-Host '   排查顺序（按可能性从高到低）：' -ForegroundColor White
-    Write-Host '   1. 杀毒软件/安全卫士拦了创建链接或写 %LOCALAPPDATA%，把整个目录加排除项再双击'
-    Write-Host '   2. 路径里有中文或空格 —— 换到纯英文无空格路径（例如 D:\OKWW-GB）'
-    Write-Host '   3. 硬盘满了或者只剩很少空间（链接布局几乎不占空间；链接建不出来退化成真复制时需要约 700MB）'
-    Write-Host '   4. 之前手工改过 %LOCALAPPDATA% 里的影子目录 —— 直接删掉它再双击'
-    Write-Host "   完整日志：$buildLog" -ForegroundColor DarkGray
+    Write-Host '   1. 杀毒软件/安全卫士拦了创建目录链接或写 %LOCALAPPDATA%：手动把安装目录加入排除项后再双击'
+    Write-Host '   2. 安装目录所在盘不是 NTFS，或路径里有中文/空格 —— 换到纯英文无空格的 NTFS 路径（例如 D://OKWW-GB）'
+    Write-Host '   3. 之前手工改过 %LOCALAPPDATA% 里的影子目录 —— 直接删掉它再双击'
+    Write-Host '   4. 链接建不出来时不再静默复制几百 MB 兜底，会明确停在这里（原因见日志）'
+    Write-Host "   完整日志：$launchLog" -ForegroundColor DarkGray
     Write-Host ''
     exit 4
 }
@@ -213,7 +242,7 @@ if ($SkipCheck) {
         }
         $failures = @($report.failures)
         if ($failures.Count -eq 0) {
-            Write-Ok '全部检测面已收敛：没有稳定特征暴露'
+            Write-Ok '用户态检测面预检通过（内核/内存/行为层不在检查范围）'
         } else {
             Write-Bad "仍有 $($failures.Count) 项暴露（见上）"
             if (-not $Yes) {

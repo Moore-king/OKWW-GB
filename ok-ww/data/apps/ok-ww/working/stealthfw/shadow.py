@@ -281,8 +281,26 @@ def _drop_entry(path: str) -> bool:
     return _rmtree_force(path)
 
 
-def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
-    """把 link 指向 target：junction → 符号链接 → 直接复制，逐级降级。
+# 目录复制兜底上限（2026-12-24 P0-3）：只允许小目录（DLLs/Scripts/tcl）降级复制；
+# Lib（约 690MB）与 app（约 125MB）建不出目录联接时直接报错，不再静默 copytree 出
+# 一个 ~800MB 的影子。复制上限 64MB 足够覆盖三个小目录，且不会留下 GB 级残留。
+COPY_FALLBACK_LIMIT = 64 * 1024 * 1024
+
+
+def _dir_size(path: str) -> int:
+    total = 0
+    for base, _dirs, names in os.walk(path):
+        for name in names:
+            try:
+                total += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                pass
+    return total
+
+
+def _junction(link: str, target: str, force: bool = False, ignore=None,
+              allow_copy: bool = False, copy_limit: int = COPY_FALLBACK_LIMIT) -> str:
+    """把 link 指向 target：junction → 符号链接；仅 allow_copy 且体量小才复制。
 
     曾经有个必踩的坑：整包改名/搬家之后，影子目录里的 junction 变成断链
     （目标 D:\\MCWW 已经不存在）。断链的 os.path.isdir() 是 False，于是这里
@@ -290,6 +308,9 @@ def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
     （WinError 183），复制兜底也因为同名目录已存在而失败 —— 启动器报
     "影子构建失败" 且原因看不出来。所以判断存在性必须用 lexists，摘链接必须
     先 rmdir。
+
+    2026-12-24 P0-3：大目录（Lib/app）绝不静默复制。mklink 两种都失败时抛
+    OSError（带体量和排查提示），由启动器写入日志并提示用户处理杀软/文件系统。
     """
     if os.path.lexists(link):
         if not force and _serves(link, target):
@@ -307,6 +328,14 @@ def _junction(link: str, target: str, force: bool = False, ignore=None) -> str:
         errors.append(f"mklink {flag}: {_decode_console(result.stderr or result.stdout)}")
         if os.path.lexists(link):
             _drop_entry(link)  # 失败也可能留下半成品，清掉再降级
+    size = _dir_size(target)
+    mb = size / (1024 * 1024)
+    if not allow_copy or size > copy_limit:
+        raise OSError(
+            f"cannot link {target} -> {link} ({mb:.1f}MB); refusing to copy large directory "
+            f"(limit {copy_limit // (1024 * 1024)}MB). Fix: add the install folder to "
+            f"antivirus exclusions or move the install to an NTFS drive. Details: "
+            + "; ".join(errors))
     try:
         shutil.copytree(target, link, dirs_exist_ok=True, ignore=ignore)
         _write_copy_mark(link, target)
@@ -477,7 +506,8 @@ def build(app_dir: str | None = None, force: bool = False) -> dict:
     for extra in ("DLLs", "Scripts", "tcl"):
         source_dir = os.path.join(runtime, extra)
         if os.path.isdir(source_dir):
-            report[extra] = _junction(os.path.join(layout["root"], extra), source_dir, force)
+            report[extra] = _junction(os.path.join(layout["root"], extra), source_dir, force,
+                                      allow_copy=True)
     report["app"] = _junction(layout["app_link"], layout["app_dir"], force,
                               ignore=shutil.ignore_patterns(*_COPY_SKIP))
 
@@ -1545,6 +1575,35 @@ def _log_holders(path: str, rename_failed: bool = False) -> None:
     if unclear:
         message += "; holders with unreadable cwd: " + ", ".join(unclear[:10])
     logger.warning(message)
+
+
+MAX_OUR_SHADOWS = 2  # 1 个活动影子 + 最多 1 个正在排队等重启删除的
+
+
+def count_our_shadows(current_root: str | None = None, current_app: str | None = None,
+                      parents=None) -> int:
+    """统计位置池里属于本项目（含当前）的影子目录数，用于汇报与上限告警。"""
+    from stealthfw import naming
+
+    count = 0
+    for parent in (parents or naming.shadow_parents()):
+        if not os.path.isdir(parent):
+            continue
+        try:
+            entries = list(os.scandir(parent))
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.is_dir(follow_symlinks=False):
+                continue
+            if not _looks_like_shadow(entry.path) and not _is_our_stale(entry.path):
+                continue
+            if _belongs_to_us(entry.path, _app_target(entry.path), current_app):
+                count += 1
+    if count > MAX_OUR_SHADOWS:
+        logger.warning("shadow count over cap: %d > %d (stable layout should keep 1 active)",
+                       count, MAX_OUR_SHADOWS)
+    return count
 
 
 def cleanup_orphans(current_root: str | None = None, current_app: str | None = None,

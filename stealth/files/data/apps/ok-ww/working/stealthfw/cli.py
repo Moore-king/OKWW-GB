@@ -45,7 +45,7 @@ def cmd_repair(argv: list[str]) -> int:
     整包改名/搬家后链接指错时当场改指。不调 ``install()`` 是为了避免
     在启动器进程里把日志脱敏、痕迹清理这些副作用重复执行一遍。
     """
-    from stealthfw import app_dir, load_settings, naming, shadow
+    from stealthfw import app_dir, load_settings, maintenance, naming, shadow
 
     root = app_dir()
     settings = load_settings(root)
@@ -61,11 +61,15 @@ def cmd_repair(argv: list[str]) -> int:
     # skipped = 正在运行的；failed = 删不掉的。两者都不算成功，必须让用户看见。
     skipped: list[str] = []
     failed: list[str] = []
+    moved: list[str] = []
     orphans = shadow.cleanup_others(layout["root"], current_app=root,
-                                    skipped=skipped, failed=failed)
+                                    skipped=skipped, failed=failed, moved=moved)
+    logs = maintenance.cleanup_logs(root)
+    remaining = shadow.count_our_shadows(layout["root"], current_app=root)
     print(json.dumps({"report": report, "ready": ready, "orphans_removed": orphans,
                       "cleanup_skipped_running": skipped, "cleanup_failed": failed,
-                      **layout}, indent=2, ensure_ascii=False))
+                      "cleanup_moved_aside": moved, "shadow_count": remaining,
+                      "logs_cleanup": logs, **layout}, indent=2, ensure_ascii=False))
     return 0 if ready else 1
 
 

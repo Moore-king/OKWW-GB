@@ -43,11 +43,12 @@ Run-OkWW.cmd  (提权)
 影子目录（目录联接 + 宿主独立拷贝，几乎零额外磁盘）：
 
 ```
-%LOCALAPPDATA%\Programs\<中性hex目录>\      （Programs 下用 seed 派生的 hex 名）
+%LOCALAPPDATA%\Programs\<中性hex目录>\      （位置与 hex 名按安装路径稳定派生，不随每次启动变化）
     ConsoleHost.exe      ← pythonw.exe 独立拷贝 + 版本资源中性化（v3.8.30.21：
                            FileDescription 等换成系统 conhost 身份，任务管理器
                            进程名不再显示 "Python"；代价是文件哈希与官方 pythonw
-                           不再一致，run.ps1 每次启动确保 Defender 排除项存在）
+                           不再一致。v4.0.1.04 起不再每次启动自动加 Defender 排除项，
+                           需要时由用户手动把安装目录加排除）
     python312.dll / python3.dll / vcruntime140*.dll
     Lib / DLLs / Scripts / tcl   ← junction 指向原运行时
     app                          ← junction 指向 working
@@ -150,3 +151,17 @@ Qt6Core.dll   Qt6Widgets.dll   Qt6Gui.dll   QtCore.pyd   QtWidgets.pyd
 | 扩展摘链 | 把 Qt/cv2/openvino 也摘出 Ldr | 只影响事后枚举，对加载回调无效 |
 | 进程对象隐藏 | 自签驱动摘 `ActiveProcessLinks` | 需关 DSE，风险高 |
 | 安装目录改名 | 改目录 + `prepare --force` | 一次性，收益明显 |
+
+---
+
+## 附：v4.0.1.04 P0 收敛（2026-12-24）
+
+- 影子目录 / 宿主名 / 加载器 / 日志基名 / 窗口类按**安装路径**稳定派生；只有窗口标题、互斥体、
+  临时前缀随每次启动 seed 轮换。`seed_rotator` 清扫保留当前稳定影子目录，不再每启重建。
+- `run.ps1` 不再调用 `Add-MpPreference`；管理员首次启动一次性清理历史影子路径排除项并写标记
+  （`working/cache/defender_exclusions_cleaned.flag`），之后启动不查询、不修改排除列表。
+- 目录链接失败时 `Lib` / `app` 直接报错（写入安装根 `stealth_build.log`），不再静默 copytree；
+  只有 `DLLs` / `Scripts` / `tcl` 允许 ≤64MB 降级复制。
+- `artifact_guard` 只匹配工作目录、影子目录与安装根已知启动器/解释器的精确路径；UserAssist
+  注册表清理默认关闭（`artifacts.scrub_userassist=true` 开启）。
+- 回归测试：`ok-ww\data\apps\ok-ww\python\python.exe -m unittest discover -s tools\tests -p "test_stealthfw.py"`。

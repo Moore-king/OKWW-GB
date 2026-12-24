@@ -149,8 +149,16 @@ def _sweep_old_shadows() -> None:
     failed: list[str] = []
     moved: list[str] = []
     try:
+        # 2026-12-24 P0-2：影子目录现在按安装路径稳定（不随 seed 变），清扫时要保留
+        # 当前这一个，否则每次都把刚建好的影子删掉再重建，启动耗时白涨。
+        try:
+            from stealthfw import load_settings, naming
+            naming.install(load_settings(WORKING).get("seed"))
+            keep_root = shadow_module.paths(WORKING)["root"]
+        except Exception:
+            keep_root = INSTALL_ROOT
         removed = shadow_module.cleanup_others(
-            INSTALL_ROOT, current_app=WORKING,
+            keep_root, current_app=WORKING,
             skipped=skipped, failed=failed, moved=moved)
     except Exception as error:  # noqa: BLE001 - 降级不拦启动
         print(f"        清扫异常（{error}），退回定点删除")

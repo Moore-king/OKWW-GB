@@ -103,11 +103,68 @@ def _candidate_roots() -> list[str]:
     return [root for root in roots if root]
 
 
+def _install_root() -> str:
+    """从 working 目录（.../OKWW-GB/ok-ww/data/apps/ok-ww/working）向上五级到安装根。"""
+    cwd = os.path.normpath(os.path.abspath(os.getcwd()))
+    tail = os.path.join("ok-ww", "data", "apps", "ok-ww", "working")
+    norm = os.path.normcase(cwd)
+    if norm == os.path.normcase(tail) or norm.endswith(os.sep + os.path.normcase(tail)):
+        root = cwd
+        for _ in range(5):
+            root = os.path.dirname(root)
+        return root
+    return ""
+
+
+# 只清本程序自身精确位置（2026-12-24 P0-4）：工作目录、影子目录（含其下所有
+# 文件），以及安装根里已知的启动器/解释器文件；安装根下的文档、其它快捷方式、
+# 普通用户记录一律不碰。旧版按裸词 "ok-ww"/"ok-script" 匹配，误伤范围过大。
+_PROTECTED_ROOT_FILES = (
+    "OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py", "ok-ww.cmd",
+    os.path.join("ok-ww", "stealth", "Run-OkWW.cmd"),
+    os.path.join("ok-ww", "stealth", "run.ps1"),
+    os.path.join("ok-ww", "data", "apps", "ok-ww", "python", "python.exe"),
+    os.path.join("ok-ww", "data", "apps", "ok-ww", "python", "pythonw.exe"),
+    os.path.join("ok-ww", "data", "apps", "ok-ww", "working", "stealth_main.py"),
+)
+
+
+def _protected_dirs() -> list[str]:
+    dirs = []
+    for root in _candidate_roots():
+        try:
+            dirs.append(os.path.normcase(os.path.realpath(root)))
+        except OSError:
+            continue
+    return [d for d in dict.fromkeys(dirs) if d]
+
+
+def _protected_files() -> list[str]:
+    root = _install_root()
+    if not root:
+        return []
+    return [os.path.normcase(os.path.abspath(os.path.join(root, rel)))
+            for rel in _PROTECTED_ROOT_FILES]
+
+
+def _boundary_pattern(path: str):
+    import re
+    tail = r'(?:\\|/|"|\'|\s|,|;|$|\x00)'
+    return re.compile(re.escape(path.replace("/", "\\").lower()) + tail)
+
+
 def _matches(path_text: str) -> bool:
-    lowered = (path_text or "").lower()
-    if any(marker in lowered for marker in _SANITIZE_MARKERS):
-        return True
-    return any(root.lower() in lowered for root in _candidate_roots())
+    """text 是否包含本程序的精确运行时路径（不是任意含产品名的字符串）。"""
+    if not path_text:
+        return False
+    text = (path_text or "").replace("/", "\\").lower()
+    for folder in _protected_dirs():
+        if _boundary_pattern(folder).search(text):
+            return True
+    for target in _protected_files():
+        if _boundary_pattern(target).search(text):
+            return True
+    return False
 
 
 def scrub_recent() -> str:
@@ -138,8 +195,13 @@ def scrub_recent() -> str:
 
 
 def scrub_userassist() -> str:
-    """Remove UserAssist counters recorded for this runtime (ROT13 encoded)."""
+    """Remove UserAssist counters recorded for this runtime (ROT13 encoded).
+
+    注册表数据默认不动（2026-12-24 P0-4）：需 artifacts.scrub_userassist=true 才开。
+    """
     if not setting("artifacts.scrub_shell_history", True):
+        return "off"
+    if not setting("artifacts.scrub_userassist", False):
         return "off"
     try:
         import codecs

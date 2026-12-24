@@ -52,7 +52,7 @@
    [ok]   environment          clean
    [ok]   module_list          90 modules
    [ok]   anti_cheat_present   ACE-Tray.exe
-   [ok]   全部检测面已收敛：没有稳定特征暴露
+   [ok]   用户态检测面预检通过（内核/内存/行为层不在检查范围）
 ```
 
 启动后进程名是 `SessionHost.exe`（影子宿主），窗口标题是 `Control Panel`，

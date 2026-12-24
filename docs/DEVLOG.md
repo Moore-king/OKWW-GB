@@ -1,3 +1,27 @@
+2026-12-24 v4.0.1.04（stealthfw P0 1-5：可靠性与痕迹收敛）：
+- P0-1 Defender：run.ps1 删除每次启动 Get/Add-MpPreference 影子排除项；管理员首次启动一次性清理历史
+  影子路径排除项（12 个位置池父目录 + 8hex/.stale 名匹配）写 cache/defender_exclusions_cleaned.flag
+  后不再查询；非管理员跳过不写标记；失败提示改为手动把安装目录加排除或换 NTFS 路径。
+- P0-2 轮换收敛：naming.install 稳定字段（shadow_dir/shadow_parent/exe/loader/log_basename/overlay/
+  thread_prefix/clipboard/tray）改由安装路径派生，仅 gui_title/mutex/temp_prefix 随 seed 轮换；
+  seed_rotator 清扫改为保留当前稳定影子目录（原传 INSTALL_ROOT 导致每次把当前影子也删掉重建）；
+  maintenance.py 启动清理历史随机名日志（含 .YYYY-MM-DD.log 备份）并保留当前基名最近 12 份；
+  shadow 增 count_our_shadows/MAX_OUR_SHADOWS=2，repair 输出 shadow_count 与 logs_cleanup。
+- P0-3 禁大复制：shadow._junction 增 allow_copy（默认 False）与 COPY_FALLBACK_LIMIT=64MB；Lib/app
+  建不出 junction/symlink 直接抛 OSError（含体量/修复提示），仅 DLLs/Scripts/tcl 允许限内复制；
+  run.ps1 每次输出落盘安装根 stealth_build.log（及 .last 失败摘要），错误提示去掉 700MB 兜底说法。
+- P0-4 痕迹清理：artifact_guard._matches 改为只匹配工作目录/影子目录/安装根已知启动器精确路径
+  （带路径边界，不再匹配裸词 ok-ww/ok-script）；Recent/UserAssist 仅命中这些目标才删；
+  artifacts.scrub_userassist 新开关默认 false（注册表默认不碰）。
+- P0-5 测试：tools/tests/test_stealthfw.py 18 项（host py3.12 unittest discover）全过：naming 稳定性/
+  轮换、影子僵尸清理/保留他项目、junction 拒绝大复制/限额、_matches 误伤与 Recent 实删、日志清理
+  旧名/备份、selfcheck 输出/退出码、identity 路径列表清洗、adapters 宿主目标存在性。
+- 实测：修复前 run.ps1 -NoLaunch 4.63s，seed_rotator 0.82~0.88 + repair 0.47~0.52；修复后 run.ps1
+  3.64s，rotate 0.58~0.63 + repair 0.23~0.29；本项目影子 5→1（coco 的 1 个未动）；logs 95/7.8MB
+  →5/1.3MB；Defender 非管理员不能读（基线 1 条非影子，代码零 Add-MpPreference）；selfcheck 12 项
+  通过项不变，仅 stealth_installed 明细多 logs:removed/kept 及成功文案修正；真实管理员 Defender
+  清理路径未在本会话实测（需提权）。
+
 2026-12-24 v4.0.1.03（ok_coco_battle v2.5.0 + 工坊 v1.2.6 适配与交互）：
 - 关键修复（实测发现）：插件镜像缺 16 个角色文件走宿主兜底，导致 coco_src.char.CharFactory
   混入宿主 BaseChar 子类、CustomCharLoader 队伍代码导入 `from src.` 继承宿主 BaseChar

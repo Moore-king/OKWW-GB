@@ -78,34 +78,56 @@ def _hex(rng: random.Random, digits: int) -> str:
     return "".join(rng.choice("0123456789abcdef") for _ in range(digits))
 
 
-def install(seed: str | None = None) -> dict:
-    """(Re)initialise the name table.  ``seed`` may come from ``stealth.json``."""
+def _install_root() -> str:
+    """Return the install working directory this package belongs to.
+
+    naming.py lives in ``<working>/stealthfw/``.  Keeping this path stable lets the
+    shadow location / host name / log name stay fixed for one installation even
+    when the per-launch seed rotates (2026-12-24 P0-2: rotating the shadow path
+    every launch leaks one AppData folder per launch and breaks log rotation).
+    """
+    return os.path.normcase(os.path.abspath(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def install(seed: str | None = None, install_root: str | None = None) -> dict:
+    """(Re)initialise the name table.
+
+    * installation-stable names (shadow path, exe/loader/log names, window
+      classes/thread prefix) derive from the install path, so they survive the
+      per-launch seed rotation;
+    * per-launch rotating names (window title, mutex, temp prefix) derive from
+      ``seed`` from ``stealth.json``.
+    """
     global _seed
     if not seed:
         seed = hashlib.sha256(os.urandom(32)).hexdigest()[:32]
     _seed = seed
-    rng = random.Random(seed)
-    base_env, folder = rng.choice(_POOLS["location"])
+    stable_rng = random.Random("layout:" + (install_root or _install_root()))
+    seed_rng = random.Random(seed)
+    base_env, folder = stable_rng.choice(_POOLS["location"])
     base = os.environ.get(base_env, os.path.expanduser("~"))
     programs = os.path.join(base, folder)
-    exe = rng.choice(_POOLS["exe"])
-    loader = rng.choice(_POOLS["loader"])
+    exe = stable_rng.choice(_POOLS["exe"])
+    loader = stable_rng.choice(_POOLS["loader"])
     _state.clear()
     _state.update({
         "seed": seed,
         "shadow_parent": programs,
-        "shadow_dir": os.path.join(programs, _hex(rng, 8)),
+        "shadow_dir": os.path.join(programs, _hex(stable_rng, 8)),
         "exe_name": f"{exe}.exe",
         "loader_name": f"{loader}.py",
-        "overlay_class": f"{rng.choice(_POOLS['overlay'])}_{_hex(rng, 4)}",
-        "gui_title": f"{rng.choice(_POOLS['title'])}",
-        "mutex": f"{_hex(rng, 8)}-{_hex(rng, 4)}-{_hex(rng, 4)}-"
-                 f"{_hex(rng, 4)}-{_hex(rng, 12)}",
-        "temp_prefix": _hex(rng, 6),
-        "log_basename": f"{rng.choice(_POOLS['log'])}-{_hex(rng, 4)}",
-        "thread_prefix": rng.choice(_POOLS["thread"]),
-        "clipboard_class": f"ClipboardHost_{_hex(rng, 4)}",
-        "tray_class": f"TrayHost_{_hex(rng, 4)}",
+        "overlay_class": f"{stable_rng.choice(_POOLS['overlay'])}_{_hex(stable_rng, 4)}",
+        # Per-launch rotating identity fields (seed-driven):
+        "gui_title": f"{seed_rng.choice(_POOLS['title'])}",
+        "mutex": f"{_hex(seed_rng, 8)}-{_hex(seed_rng, 4)}-{_hex(seed_rng, 4)}-"
+                 f"{_hex(seed_rng, 4)}-{_hex(seed_rng, 12)}",
+        "temp_prefix": _hex(seed_rng, 6),
+        # Installation-stable fields:
+        "log_basename": f"{stable_rng.choice(_POOLS['log'])}-{_hex(stable_rng, 4)}",
+        "thread_prefix": stable_rng.choice(_POOLS["thread"]),
+        "clipboard_class": f"ClipboardHost_{_hex(stable_rng, 4)}",
+        "tray_class": f"TrayHost_{_hex(stable_rng, 4)}",
     })
     return dict(_state)
 

@@ -100,6 +100,8 @@ DEFAULTS: dict = {
         "disable_update": True,
         "disable_shortcuts": False,
         "scrub_shell_history": True,
+        # 2026-12-24 P0-4: 注册表 UserAssist 清理默认关闭（改设置项可显式开启）
+        "scrub_userassist": False,
     },
     "integrate": {
         "input_backend": True,
@@ -314,10 +316,11 @@ def install(app_root: str | None = None, force: bool = False) -> StealthState:
                             f"title={_state.names['gui_title']}")
 
     from stealthfw import (adapters, artifact_guard, capture_guard, identity,
-                           input_guard, proc_guard, watchdog, win_guard)
+                           input_guard, maintenance, proc_guard, watchdog, win_guard)
 
     # 顺序有讲究：日志/遥测先在；identity 的环境块清理放最后，因为任何一步
     # 的 import 都可能通过 SetEnvironmentVariableW 把变量重新写回 PEB。
+    _step("logs", maintenance.cleanup_and_report)
     _step("artifacts", artifact_guard.install)
     _step("telemetry", adapters.patch_openvino_telemetry)
     _step("process", proc_guard.install)
