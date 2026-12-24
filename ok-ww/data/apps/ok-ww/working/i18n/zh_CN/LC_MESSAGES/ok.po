@@ -2308,3 +2308,27 @@ msgstr "领取版本奖励"
 
 msgid "Check event gifts and collect all mail attachments at the start of each run."
 msgstr "每次开始日常任务时，检查并领取签到等活动赠礼和全部邮件附件。"
+
+msgid "Weekly Boss Name"
+msgstr "战歌重奏Boss"
+
+msgid "Boss Challenge Name"
+msgstr "讨伐强敌Boss"
+
+msgid "Special Nightmare Name"
+msgstr "特异梦魇Boss"
+
+msgid "Found by name in the list, new bosses appear here after one run"
+msgstr "按名字在列表里找，游戏加新Boss也不会点错；新Boss跑过一次后重启就能选"
+
+msgid "boss book: clicked {name} ({button})"
+msgstr "素材获取：点 {name} 的「{button}」"
+
+msgid "boss book: {wanted} not found, list has: {names}"
+msgstr "素材获取里没找到 {wanted}，列表里有：{names}"
+
+msgid "boss book: {wanted} is in the list but has no Go/Challenge button"
+msgstr "素材获取里有 {wanted}，但这一行没有「前往」/「直接挑战」按钮（可能还没解锁）"
+
+msgid "boss book: clicked {button}, but neither map nor challenge screen opened"
+msgstr "点了「{button}」，10 秒内没打开地图传送也没进挑战界面"

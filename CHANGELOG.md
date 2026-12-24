@@ -26,7 +26,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   `src/task/GalGameTask.py`**（转入 PROTECTED_SUBPATHS 保护，config 仍注册 GalGameTask；
   拉海洛方块随官方移除），并沿用其排程兜底补丁；
 - 补丁冲突处理（tools/host_patches/manifest.json）：config.py/package_range.py/ok.po/ok.mo
-  三方合并并重编 mo（gettext 回读通过）；宿主补丁清单现 14 条（新增 FarmEchoTask 修复条目）；
+  三方合并并重编 mo（gettext 回读通过）；宿主补丁清单现 13 条（新增 FarmEchoTask 修复条目）；
   移除加密发行专用的 OnnxYolo8Detect/OpenVinoYolo8Detect/EditTaskTab 三条补丁（恢复官方版），
   task_manager.py 去加密容器 digest 回退；GalGameTask 转保护文件保留。
 
@@ -44,14 +44,19 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 - 现象：列表首个按钮序号与配置序号错位（选第 7 个点到第 8 个炉芯机骸）；选第 5/6 个报
   「滚动后仍找不到前往挑战按钮」→「传送到首领失败」；
+- 机制：游戏每版会把新/复刻角色的材料首领放到列表最上面的「限时提前开放」分组（按钮为
+  「直接挑战」，且该首领在地区里还会再出现一行）；玩家去该副本解锁传送点后，该分组消失，
+  首领回到默认顺序——列表行数/顺序随账号状态动态变化；
 - 根因：旧 `BaseWWTask.click_on_book_target` 按写死的 total_number=20 和固定 4 行间距
-  计算滚动位置/校验，4.0 列表新增「限时提前开放」分组与地区分组标题后整体偏移，
-  `_first_scroll_target` 校验失败抛错、fallback 点可见最后一个按钮；
-- 修复：新增 `src/task/BossBook.py` + `src/task/BookSelect.py`（按 OCR 实际行+按钮归属扫描，
-  分组标题/提示条自动跳过，翻页优先点滚动条，必要时滚到顶重扫；按配置序号选第 N 个
-  可点 Boss，梦魇聚落不计特异梦魇序号）；`src/task/FarmEchoTask.py` 改调
-  `click_book_target_by_serial`，信息栏序号显示不再 -1（host_patches 登记 + 文件保护）；
-- 验证：py_compile / 导入冒烟 / 模拟行扫描单元测试（见 DEVLOG）。
+  计算滚动位置/校验，遇到「限时提前开放」/地区分组标题整体偏移，`_first_scroll_target`
+  校验失败抛错、fallback 点可见最后一个按钮；
+- 修复：新增 `src/task/BossBook.py` + `src/task/BookSelect.py`，优先**按 Boss 名字**查找
+  点击（OCR 模糊容 1 错字；同一 Boss 重复行取可点的、最像的、靠上的；滚动条翻页/回顶重扫；
+  分组标题自动跳过；新名字自动记录）；`src/task/FarmEchoTask.py` 改为
+  `Weekly/Boss Challenge/Special Nightmare Name` 下拉选择，旧序号配置首次运行按默认顺序
+  自动换算成名字（界面隐藏旧键；外文客户端仍按实际可点行数兜底）；po/mo 补 8 条文案；
+  host_patches 登记 + 文件保护；
+- 验证：py_compile / 导入冒烟 / 模拟重复行+名称匹配+序号迁移单元测试（见 DEVLOG）。
 
 **内置插件 ok_coco_battle 更新至 v2.4.0**（插件仓同步 coco-ww v2.0.6→v2.0.10，
 带宿主适配）：镜像更新 29 文件 + builtin_code_history.json；FarmEchoTask 上游改按名字选 Boss；

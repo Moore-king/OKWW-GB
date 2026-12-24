@@ -6,7 +6,8 @@ import numpy as np
 
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
-from src.task.BookSelect import click_book_target_by_serial
+from src.task import BossBook
+from src.task.BookSelect import click_book_target_by_name
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
@@ -21,6 +22,12 @@ class RealmRestartError(WaitFailedException):
 
 class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
     owns_switch_healer_config = True
+    # 传送模式 → (按名字选的配置项, 旧版按序号选的配置项)
+    TELEPORT_KEYS = {
+        'Weekly Challenge': ('Weekly Boss Name', 'Which Weekly Boss to Teleport'),
+        'Boss Challenge': ('Boss Challenge Name', 'Which Boss Challenge to Teleport'),
+        'Special Nightmare': ('Special Nightmare Name', 'Which Special Nightmare to Teleport'),
+    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -38,6 +45,10 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Echo Pickup Method': 'Walk',
             'Use Liberation': True,
             'Switch to Healer before and after Combat': True,
+            'Weekly Boss Name': '',
+            'Boss Challenge Name': '',
+            'Special Nightmare Name': '',
+            # 旧版按序号选；界面上不再显示，只在名字为空时换算成名字
             'Which Weekly Boss to Teleport': 1,
             'Which Boss Challenge to Teleport': 1,
             'Which Special Nightmare to Teleport': 1,
@@ -49,6 +60,9 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Combat Wait Time': 'Wait time before each combat (seconds), overrides Boss profile if set',
             'Use Liberation': 'Do not use Liberation to Save Time',
             'Switch to Healer before and after Combat': 'Better Chance to Keep Character Alive',
+            'Weekly Boss Name': 'Found by name in the list, new bosses appear here after one run',
+            'Boss Challenge Name': 'Found by name in the list, new bosses appear here after one run',
+            'Special Nightmare Name': 'Found by name in the list, new bosses appear here after one run',
             'Which Weekly Boss to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Boss Challenge to Teleport': 'From Top to Bottom, Starting with 1',
             'Which Special Nightmare to Teleport': 'From Top to Bottom, Starting with 1',
@@ -58,12 +72,13 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                                                 'options': ['No', 'Weekly Challenge',
                                                             'Boss Challenge', 'Special Nightmare'],
                                                 'sub_configs': {
-                                                    'Weekly Challenge': ['Which Weekly Boss to Teleport', 'Boss Level'],
-                                                    'Boss Challenge': ['Which Boss Challenge to Teleport',
-                                                                       'Boss Level'],
-                                                    'Special Nightmare': ['Which Special Nightmare to Teleport',
-                                                                          'Boss Level'],
+                                                    'Weekly Challenge': ['Weekly Boss Name', 'Boss Level'],
+                                                    'Boss Challenge': ['Boss Challenge Name', 'Boss Level'],
+                                                    'Special Nightmare': ['Special Nightmare Name', 'Boss Level'],
                                                 }}
+        for mode, (name_key, _) in self.TELEPORT_KEYS.items():
+            self.config_type[name_key] = {'type': 'drop_down',
+                                          'options': BossBook.known_options(BossBook.CATEGORY_OF_MODE[mode])}
         self.config_type['Boss Level'] = {'type': "drop_down", 'options': ['50', '60', '70', '80', '90'], }
         self.config_type['Echo Pickup Method'] = {'type': "drop_down", 'options': self.find_echo_method}
         self.boss_list = ['Other', 'Hyvatia', 'Fallacy of No Return', 'Sentry Construct', 'Lorelei', 'Lioness of Glory',
@@ -322,33 +337,46 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.init_parameters()
         self.log_info(self.tr('teleport_to_boss prepared as {walk_result}').format(walk_result=walk_result))
 
+    def _configured_boss_selection(self, teleport_to_boss):
+        """返回 (分类, 下拉显示值, 列表里要找的名字/空, 旧序号)。"""
+        category = BossBook.CATEGORY_OF_MODE[teleport_to_boss]
+        name_key, index_key = self.TELEPORT_KEYS[teleport_to_boss]
+        label = self.config.get(name_key) or ''
+        serial = self.config.get(index_key, 1)
+        if label:
+            option = BossBook.to_option(category, label)
+            if option != label:
+                logger.info(f'migrate {name_key}={label} -> {option}')
+                self.config[name_key] = option
+            label = option
+        by_name = self.game_lang == 'zh_CN'
+        if by_name and not label:
+            # 2026-12-24：旧版按序号选（列表带「限时提前开放」时会换位/重复）→ 按默认顺序
+            # 换算成 Boss 名（去掉后来新增的 Boss，和 coco-ww v2.0.10 迁移规则一致）
+            names = [n for n in BossBook.known_options(category)
+                     if BossBook.realm_of(n) not in BossBook.ADDED_AFTER_INDEX]
+            if isinstance(serial, int) and 1 <= serial <= len(names):
+                label = names[serial - 1]
+                self.config[name_key] = label
+                logger.info(f'migrate {index_key}={serial} -> {name_key}={label}')
+            else:
+                label = ''
+        target = BossBook.realm_of(label) if by_name else ''
+        return category, label, target, serial
+
     def teleport_to_configured_boss(self):
         teleport_to_boss = self.config.get('Teleport to Boss', 'No')
-        self.ensure_main(time_out=180)
-        structure = None
-        if teleport_to_boss == 'Weekly Challenge':
-            feature = 'zhange'
-            serial_number = self.config.get('Which Weekly Boss to Teleport', 1)
-            total_number = self.total_weekly_number
-        elif teleport_to_boss == 'Boss Challenge':
-            feature = 'qiangdi'
-            serial_number = self.config.get('Which Boss Challenge to Teleport', 1)
-            total_number = self.total_boss_number
-        elif teleport_to_boss == 'Special Nightmare':
-            feature = 'mengyan'
-            serial_number = self.config.get('Which Special Nightmare to Teleport', 1)
-            structure = self.nightmare_structure
-            total_number = sum(structure)
-        else:
+        if teleport_to_boss not in self.TELEPORT_KEYS:
             raise RuntimeError(self.tr('Unknown Teleport to Boss config: {teleport_to_boss}').format(teleport_to_boss=teleport_to_boss))
-
-        self.info_set('Teleport to Boss', f'{teleport_to_boss} {serial_number}')
+        self.ensure_main(time_out=180)
+        category, label, target, serial_number = self._configured_boss_selection(teleport_to_boss)
+        self.info_set('Teleport to Boss', f'{teleport_to_boss} {label if target else "#" + str(serial_number)}')
         self.openF2Book('gray_book_boss')
-        self.open_boss_book(feature)
-        # 2026-12-24：按 OCR 行实际扫描选第 N 个（旧 click_on_book_target 固定总数 20
-        # 在 4.0 列表加「限时提前开放」/分组标题后整体错位：第 7 个点到第 8 个、
-        # 第 5/6 个直接报「滚动后仍找不到前往挑战按钮」）。梦魇聚落不计特异梦魇序号。
-        is_team = click_book_target_by_serial(self, feature, serial_number)
+        self.open_boss_book(category)
+        # 2026-12-24：按名字找那一行点它自己的「前往/直接挑战」。游戏「限时提前开放」会把
+        # 新/复刻材料首领放到最上面（按钮直接挑战），玩家解锁传送点后该分组消失、首领回到
+        # 默认顺序——按名字找才不受这种动态换位/重复行影响；名字为空或外文客户端按实际行数。
+        is_team = click_book_target_by_name(self, category, target, serial_number)
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':
                 self.click_configured_boss_level()

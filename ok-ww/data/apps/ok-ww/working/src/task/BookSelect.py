@@ -1,14 +1,19 @@
-"""F2 素材获取列表的稳健选择（按序号数行，不依赖写死的列表总数/固定行号）。
+"""F2 素材获取列表的稳健选择：按 Boss 名称找行，按实际行数兜底。
 
-修复旧 click_on_book_target 的两个问题（2026-12-24 群友实测 v3.8.37.03）：
-1. 列表里加了「限时提前开放」和分组标题后，按总数 20 算的滚动位置整体错位，
-   选第 7 个会点到第 8 个；
-2. 第 5、6 个依赖 _first_scroll_target 的固定 4 行间距校验，一遇到分组标题就
-   抛「滚动后仍找不到前往挑战按钮」。
+背景（2026-12-24 群友实测 v3.8.37.03 + 维护者补充机制）：
+- 游戏每版会提前开放新/复刻角色材料首领，排在列表最上面的「限时提前开放」分组
+  （按钮是「直接挑战」）；玩家去过该副本解锁传送点后，该分组消失，首领回到地区
+  默认顺序。所以列表的行数、分组、同一 Boss 的位置都会随账号状态变化；
+- 旧 click_on_book_target 按写死的 total_number=20 和固定行距推算滚动位置，遇到
+  「限时提前开放」/地区分组整体错位：选第 7 个点到第 8 个、第 5/6 个报「滚动后
+  仍找不到前往挑战按钮」。
+- 现在优先按名字模糊匹配（容 OCR 错 1 字；同一 Boss 若在「限时提前开放」和地区各
+  出现一行，取可点的、最像的、靠上的那行），名字为空 / 外文客户端才按实际显示的
+  第 N 个可点 Boss 数（跳过分组标题；梦魇聚落不计入特异梦魇序号）。
 
 做法来自 coco-ww v2.0.10（id 2026-12-24 同步）：OCR 读每行 Boss 名、模板认右侧
 按钮，每个按钮归给它上方最近的名字；分组标题/提示条没有按钮自动不算；翻页优先
-点列表滚动条，滚不动再换位置滚轮；按从上到下的顺序数第 N 个能点的名字。
+点列表滚动条，滚不动再换位置滚轮。
 """
 
 from __future__ import annotations
@@ -44,7 +49,6 @@ BOOK_BAR_END = 1277 / 1440
 BOOK_BAR_LAST = 1268 / 1440
 BOOK_BAR_SLACK = 8 / 1440
 TEAM_SCREENS = ('team_start_challenge', 'team_close')
-_LEARNED = {}
 
 
 def _new_book_scan(keep=None):
@@ -131,7 +135,19 @@ def _book_scroll_ticks(page):
     return max(2, min(BOOK_SCROLL_TICKS, int((shown - BOOK_ROW_FULL_H) / BOOK_TICK_H)))
 
 
-def _scan_book_page(task, scan, category, frames=1):
+def _target_rows(rows, category, target):
+    """本页名字对得上 target 的行 [(距离, 行)]。只差一个字的另一个 Boss 不算。"""
+    others = [n for n in BossBook.known_names(category) if not BossBook.same_name(n, target)]
+    hits = []
+    for row in rows:
+        d = BossBook.match_distance(row.name, target)
+        if d is None or (d > 0 and BossBook.nearer_to_other(row.name, d, others)):
+            continue
+        hits.append((d, row))
+    return hits
+
+
+def _scan_book_page(task, scan, category, target='', frames=1):
     first = None
     for i in range(frames):
         if i:
@@ -148,6 +164,11 @@ def _scan_book_page(task, scan, category, frames=1):
             scan['reads'][key] = scan['reads'].get(key, 0) + 1
             if not any(BossBook.same_name(row.name, s) for s in scan['seen']):
                 scan['seen'].append(row.name)
+        if target:
+            # 看到目标行但没按钮（多半没解锁），且它下面还有别的可点行 → 报错时说清楚
+            for _, row in _target_rows(page.rows, category, target):
+                if row.btn is None and any(r.btn is not None and r.y > row.y for r in page.rows):
+                    scan['no_button'].add(BossBook.display_name(row.name))
     return first
 
 
@@ -235,57 +256,98 @@ def _scroll_book_to_top(task, scan, page, max_scrolls=8):
     return moved, page.sig
 
 
-def _pick_serial_row(rows, category, serial, scan):
-    eligible = [s for s in scan['seen'] if not (category == 'mengyan' and BossBook.norm(s) in scan['nests'])]
+def _pick_book_row(rows, category, target, serial, scan):
+    """本页能点的目标行 BookRow，没有返回 None。"""
+    if target:
+        # 同一 Boss 可能出现两次（「限时提前开放」一行 + 地区一行）：取有按钮的、最像的、靠上的
+        hits = [(d, row) for d, row in _target_rows(rows, category, target) if row.btn is not None]
+        return min(hits, key=lambda h: (h[0], h[1].y))[1] if hits else None
+    eligible = [s for s in scan['seen']
+                if not (category == 'mengyan' and BossBook.norm(s) in scan['nests'])]
     if serial < 1 or len(eligible) < serial:
         return None
     want = eligible[serial - 1]
     return next((row for row in rows if row.btn is not None and BossBook.same_name(row.name, want)), None)
 
 
-def click_book_target_by_serial(task, category, serial, max_pages=30):
-    """按从上到下的第 serial 个 Boss（跳过分组标题；梦魇聚落不计入特异梦魇序号）点击。
+def _learn_book_names(task, category, scan):
+    if task.game_lang != 'zh_CN':
+        return
+    stable = [s for s in scan['seen']
+              if scan['reads'].get(BossBook.norm(s), 0) >= 2 and BossBook.norm(s) not in scan['nests']]
+    new_names = BossBook.learn_names(category, stable)
+    if new_names:
+        logger.info(f'boss book: new bosses found {new_names}, restart to pick them')
 
-    点完照旧等地图/队伍界面；返回 True=进了队伍/等级界面（挑战入口），False=地图传送入口。
+
+def _click_hit(task, category, hit):
+    label = BossBook.option_label(category, BossBook.display_name(hit.name))
+    button = BossBook.BUTTON_LABEL.get(hit.kind, '按钮')
+    task.log_info(task.tr('boss book: clicked {name} ({button})').format(name=label, button=button))
+    logger.info(f'boss book: row {hit.name} y={hit.y:.3f} kind={hit.kind} box={hit.btn}')
+    draw = getattr(task, 'draw_boxes', None)
+    if callable(draw):
+        try:
+            draw(boxes=hit.btn, color='red')
+        except Exception:
+            pass
+    task.click(hit.btn, after_sleep=1)
+    feature = task.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREENS],
+                                time_out=10, settle_time=0.5, raise_if_not_found=False)
+    if not feature:
+        raise Exception(task.tr('boss book: clicked {button}, but neither map nor challenge screen opened').format(
+            button=button))
+    return feature.name in TEAM_SCREENS
+
+
+def click_book_target_by_name(task, category, target='', serial=0, max_pages=30):
+    """在已打开的素材获取分类里找 Boss 点击。
+
+    target 非空：按名字模糊匹配（不受「限时提前开放」动态换位/重复行影响）；
+    target 为空：按从上到下第 serial 个可点 Boss 数（首页数起，跳过分组标题；
+    梦魇聚落不计入特异梦魇序号；外文客户端走这条）。
+    点完等地图/队伍界面；返回 True=进了队伍/等级界面（挑战入口），False=地图传送入口。
     """
+    serial = serial if isinstance(serial, int) and serial >= 1 else 1
     task.sleep(0.5)
     scan = _new_book_scan()
-    page = _scan_book_page(task, scan, category, frames=2)
-    hit = _pick_serial_row(page.rows, category, serial, scan)
+    # 最上面两行只在第一屏出现，多读一帧凑够 2 次（新 Boss 一般排在最上面）
+    page = _scan_book_page(task, scan, category, target, frames=2)
+    hit = _pick_book_row(page.rows, category, target, serial, scan)
     if hit is None:
         moved, sig = _scroll_book_to_top(task, scan, page)
         if moved:
             logger.info('boss book: list was not at top, scrolled up and read again')
             scan = _new_book_scan(keep=scan)
-            page = _scan_book_page(task, scan, category, frames=2)
-        hit = _pick_serial_row(page.rows, category, serial, scan)
+            page = _scan_book_page(task, scan, category, target, frames=2)
+        hit = _pick_book_row(page.rows, category, target, serial, scan)
     sig = page.sig
     budget = max_pages * BOOK_SCROLL_TICKS
     while hit is None and budget > 0:
         ticks = min(_book_scroll_ticks(page), budget)
         budget -= ticks
         _scroll_book(task, scan, page, -ticks)
-        new = _scan_book_page(task, scan, category)
+        new = _scan_book_page(task, scan, category, target)
         if new.sig == sig:
             new = _scroll_book_retry(task, scan, page, -ticks,
-                                     lambda: _scan_book_page(task, scan, category)) or new
+                                     lambda: _scan_book_page(task, scan, category, target)) or new
         page = new
-        hit = _pick_serial_row(page.rows, category, serial, scan)
+        hit = _pick_book_row(page.rows, category, target, serial, scan)
         if hit is None and page.sig == sig:
             break
         sig = page.sig
-    if hit is None:
-        names = '、'.join(BossBook.display_name(s) for s in scan['seen'])
-        raise Exception(task.tr('boss book: #{serial} not found, list has: {names}').format(
-            serial=serial, names=names or '-'))
-    task.log_info(task.tr('boss book: clicked #{serial} {name}').format(
-        serial=serial, name=BossBook.display_name(hit.name)))
-    logger.info(f'boss book: serial={serial} row={hit.name} y={hit.y:.3f} kind={hit.kind} box={hit.btn}')
-    task.click(hit.btn, after_sleep=1)
-    feature = task.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREENS],
-                                time_out=10, settle_time=0.5, raise_if_not_found=False)
-    if not feature:
-        button = BossBook.BUTTON_LABEL.get(hit.kind, '按钮')
-        raise Exception(task.tr('boss book: clicked {button}, but neither map nor challenge screen opened').format(
-            button=button))
-    return feature.name in TEAM_SCREENS
+    _learn_book_names(task, category, scan)
+    if hit is not None:
+        return _click_hit(task, category, hit)
+    wanted = BossBook.option_label(category, BossBook.realm_of(target)) if target else f'#{serial}'
+    if scan['no_button']:
+        raise Exception(task.tr('boss book: {wanted} is in the list but has no Go/Challenge button').format(
+            wanted=wanted))
+    names = '、'.join(BossBook.option_label(category, BossBook.display_name(s)) for s in scan['seen'])
+    raise Exception(task.tr('boss book: {wanted} not found, list has: {names}').format(
+        wanted=wanted, names=names or '-'))
+
+
+def click_book_target_by_serial(task, category, serial, max_pages=30):
+    """兼容旧调用：按从上到下第 serial 个可点 Boss 点（等价于 target 为空）。"""
+    return click_book_target_by_name(task, category, target='', serial=serial, max_pages=max_pages)

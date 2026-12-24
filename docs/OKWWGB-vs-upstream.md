@@ -46,7 +46,7 @@
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
 | 10 | `pyappify/package_range.py` | 增量更新把变更的 `root_files` 并入增量包（`root/root_deleted` 键）；版本校验用上游原生 `validate_identity` |
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
-| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：`click_on_book_target` 换为 `BookSelect.click_book_target_by_serial`（按 OCR 实际行列选第 N 个 Boss，修 4.0 列表「限时提前开放」/地区分组导致的选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」）；信息栏序号显示不再 `-1` |
+| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领置顶且与地区行重复出现，解锁传送点后分组消失、首领回默认顺序——按名字找不受动态行数/顺序影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条 |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
@@ -58,9 +58,10 @@
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
-- `working/src/task/BookSelect.py`：按 OCR 实际行 + 右侧按钮归属扫描列表，支持
-  `click_book_target_by_serial`（滚动条翻页/回顶重扫、分组标题自动跳过、梦魇聚落不计特异梦魇序号）。
-  **受保护**。
+- `working/src/task/BookSelect.py`：按 OCR 行 + 右侧按钮归属扫描列表，`click_book_target_by_name`
+  按名字模糊匹配（重复行取可点/最像/靠上的一行）、名字为空或外文客户端按实际可点行数
+  （跳过分组标题/梦魇聚落；滚动条翻页/回顶重扫/自动学习新名字）；`click_book_target_by_serial`
+  为兼容包装。**受保护**。
 - `working/src/task/GalGameTask.py`：上游 v3.8.39 删除，按维护者要求保留；含自有排程兜底补丁
   （主候选落空按休息优先扫三标签页、全落空保存空日程继续推进）；**受保护**。
 - `working/stealthfw/` 19 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、

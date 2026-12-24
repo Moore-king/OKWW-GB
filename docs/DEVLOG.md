@@ -1,3 +1,15 @@
+2026-12-24 补记（维护者纠正「限时提前开放」机制 + 群友初版改动复核）：
+- 机制：新/复刻角色材料首领在「限时提前开放」置顶且地区里重复出现，玩家解锁该副本传送点后
+  分组消失、首领回默认顺序。刷4C 选 Boss 改为按名字：Add click_book_target_by_name（模糊匹配、
+  重复行取可点/最像/靠上、滚动条翻页/回顶/学习新名），FarmEchoTask 改 Name 下拉配置、旧序号
+  按默认顺序排除 ADDED_AFTER_INDEX 自动迁移（隐藏旧键，外文按行数）；po/mo 增 8 条（706 条，
+  gettext 回读）；host_patches 13 条（po/mo/FarmEchoTask sha 更新）；mock 测试（重复行/错字/
+  序号计数/迁移）全过。
+- ok_coco_battle 群友改动复核（docs/群友改动记录.md 重写）：xiancil v1.1.0 基于 coco-ww v2.0.2，
+  其中 88 文件一致、8 个源码改动、14 个搬回文件；OnnxYolo8Detect 预处理改回上游 v2.0.10
+  （float32 上游已修），仅留 DirectML 2 行（上游仍未修）；CombatCheck/FKeyStart 锁定等待上游
+  仍未修 → 保留；globals 保留插件裁剪+onnx 缺失回退；BaseCombatTask/BaseWWTask/WastesTask
+  已被上游 v2.0.10 重写 → 跟随上游；14 个搬回文件未被引用保留。
 2026-12-24 v4.0.1.00（上游同步 v3.8.37.03→v4.0.1 + 取消加密发行 + 刷4C选Boss修复 + 插件v2.4.0）：
 upgrade_from_zip --apply 成功；补丁冲突 4 文件三方合并（config.py/package_range.py/ok.po/ok.mo；
 ok.mo 用脚本按 GNU mo 重编 698 条 gettext 回读 PASS）；上游 3.8.39 删除 GalGameTask/RahaiBlocksTask/
