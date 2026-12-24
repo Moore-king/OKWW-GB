@@ -50,6 +50,7 @@ _originals: dict = {}
 _patched = False
 _block_input_calls = 0
 _rng = random.Random()
+_last_emit = 0.0
 
 
 class MOUSEINPUT(ctypes.Structure):
@@ -91,7 +92,12 @@ def human_delay() -> float:
     分布用对数正态（多数偏小、偶尔偏大的重尾），比均匀分布更接近人类的
     按键间隔统计特征——均匀分布本身可被统计检验识别（2026-12-17 P2 优化）。
     ``input.jitter_ms`` 仍作为 [下限, 软上限]：采样截断到该区间。
+
+    2026-12-24：增加相邻消息最小间隔 ``input.min_gap_ms``（默认 1ms，0=关）——
+    即使随机延迟抽到很小的值，也不会让两个键/点击落在同一毫秒；调用后记入
+    behavior_stats 输入次数与间隔统计（未启用统计时是 no-op）。
     """
+    global _last_emit
     if not setting("input.humanize", True):
         return 0.0
     low, high = jitter_bounds()
@@ -102,9 +108,23 @@ def human_delay() -> float:
     # 中位数取区间的几何中心，sigma 让尾部偶尔贴近上限
     median = (low * high) ** 0.5
     delay = min(max(_rng.lognormvariate(_math.log(median), 0.55), low), high) / 1000.0
+    try:
+        gap_raw = setting("input.min_gap_ms", 1.0)
+        gap = 0.001 if gap_raw is None else max(0.0, float(gap_raw) / 1000.0)
+    except (TypeError, ValueError):
+        gap = 0.001
+    if gap > 0 and _last_emit:
+        remaining = gap - (time.monotonic() - _last_emit)
+        if remaining > 0:
+            delay += remaining
     time.sleep(delay)
+    _last_emit = time.monotonic()
+    try:
+        from stealthfw import behavior_stats
+        behavior_stats.record_input()
+    except Exception:  # noqa: BLE001 - 统计失败绝不影响输入
+        pass
     return delay
-
 
 def _jitter_for(message: int) -> None:
     if message in _JITTER_MESSAGES:

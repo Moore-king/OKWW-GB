@@ -564,22 +564,23 @@ def patch_capture_jitter() -> str:
 # 9b. 任务等待随机化（只加不减：任务编排层的衔接等待节奏）
 # --------------------------------------------------------------------------
 def patch_task_wait_jitter() -> str:
-    """包装 ``TaskExecutor.sleep``：对较长的任务衔接等待只加不减地放大随机量。
+    """包装 ``TaskExecutor.sleep``：任务衔接等待的节奏整形（2026-12-24 低风险行为层）。
 
-    所有任务的衔接等待都汇于 ``TaskExecutor.sleep``——固定节拍的等待本身就是
-    可识别特征（输入侧已有 input_guard human_delay，采集节拍已有 capture_jitter，
-    这里补齐任务编排层）。只加不减：功能性等待不会被缩短，任务逻辑没有硬性
-    上限风险；debug_mode 保持精确（调试需要确定性）；短等待不抖
-    （behavior.task_wait_min_wait，默认 2s）。幅度可调
-    （behavior.task_wait_max_extra，默认 30%）。四档：>=5s 超长纯流程等待
-    加 0~35%、2~5s 加 0~30%、0.5~2s 加 0~25%、0.05~0.5s 微等待加 0~10%
-    （战斗里出现最频繁的技能间隔/转身缓冲——最后一块空白，v3.8.31.06），
-    均 behavior.task_wait_* 可调（0=关）。限时内容的整体 DPS 影响 ~3.5%
-    （Beta 重尾：多数只加 5%），实测打不满时把 task_wait_max_extra 调回
-    0.15 即可收敛。
+    所有任务的衔接等待都汇于 ``TaskExecutor.sleep``。行为分两档处理（详见 rhythm.py）：
+    * 中档（2~5s）与超长档（>=5s，纯流程间隔）：双侧有界抖动——50% 小幅提前
+      （上限 medium_early=3% / long_early=6%，且不低于原时长的一半）、50% 延后
+      （沿用 Beta(1.2,4) 重尾 30%/35%）；另有偶发 100~700ms 停顿与每 25 次流程等待
+      一次 400~1200ms 长停顿（behavior.pause_* / rest_*，0=关）；
+    * 短档（0.5~2s）与微档（0.05~0.5s，战斗内技能间隔/转身缓冲）：**只在原时长上
+      加不减**（保持 v3.8.31.06 口径），不缩短、不加停顿——保护自动战斗可靠性。
+
+    debug_mode 保持精确（调试需要确定性）。所有幅度 ``behavior.task_wait_*`` 可调
+    （0=关）。节奏统计由 behavior_stats 记到 logs/behavior_stats.jsonl。
     """
     import random as _random
     from ok.task.TaskExecutor import TaskExecutor
+
+    from stealthfw import behavior_stats, rhythm
 
     current = TaskExecutor.sleep
     if getattr(current, "_sfw", False):
@@ -588,54 +589,26 @@ def patch_task_wait_jitter() -> str:
     rng = _random.Random()
 
     def sleep(self, timeout: float):
+        original = timeout
+        meta = None
         try:
             if timeout and not getattr(self, "debug_mode", False):
-                # 注意不能用 `setting(...) or 默认值`——0 是合法配置（关掉抖动/
-                # 阈值归零），会被 falsy 吞掉回退到默认（2026-12-17 实测踩坑）
-                min_raw = setting("behavior.task_wait_min_wait")
-                min_wait = 2.0 if min_raw is None else float(min_raw)
-                extra_raw = setting("behavior.task_wait_max_extra")
-                max_extra = 0.30 if extra_raw is None else float(extra_raw)
-                long_raw = setting("behavior.task_wait_long_min")
-                long_min = 5.0 if long_raw is None else float(long_raw)
-                lextra_raw = setting("behavior.task_wait_long_extra")
-                long_extra = 0.35 if lextra_raw is None else float(lextra_raw)
-                micro_raw = setting("behavior.task_wait_micro_min")
-                micro_min = 0.05 if micro_raw is None else float(micro_raw)
-                mextra_raw = setting("behavior.task_wait_micro_extra")
-                micro_extra = 0.10 if mextra_raw is None else float(mextra_raw)
-                if timeout >= long_min and long_extra > 0:
-                    # 超长档（v3.8.31.05）：[long_min, ∞) 的纯流程等待（领奖励
-                    # -> 打本的间隔等）加 0~35%——战斗内几乎不存在 >=5s 的等待
-                    # （连招间隔 0.5~2s 级），此档不影响自动战斗节奏。
-                    factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
-                    timeout = timeout + timeout * factor * long_extra
-                elif timeout >= min_wait and max_extra > 0:
-                    # Beta(1.2, 4) 偏左重尾：多数只加 5% 左右，偶尔顶到上限——
-                    # 比均匀分布更接近人类任务间隔的统计形态（P2 优化）
-                    factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)  # 截断到上限
-                    timeout = timeout + timeout * factor * max_extra
-                else:
-                    # 短等待第二档（P4，v3.8.31.03）：[min_wait/4, min_wait) 的
-                    # 等待加 0~8% 极小抖动——0.5s 最多多 40ms，在人类操作误差
-                    # 之内（随机化只加不减，不会出现"界面没出来就往下识别"），
-                    # 但足以打散 0.5s/1.0s 固定值的统计聚集。0.5s 以下的微
-                    # 等待不碰。behavior.task_wait_short_extra 可调（0=关）。
-                    short_min = min_wait / 4.0
-                    short_raw = setting("behavior.task_wait_short_extra")
-                    short_max = 0.25 if short_raw is None else float(short_raw)
-                    if timeout >= short_min and short_max > 0:
-                        factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
-                        timeout = timeout + timeout * factor * short_max
-                    elif timeout >= micro_min and micro_extra > 0:
-                        # 微档（v3.8.31.06，最后一块空白）：<0.5s 的任务编排
-                        # 等待（技能间隔/转身缓冲，战斗中出现最频繁）加
-                        # 0~10%——0.1s 最多多 10ms，人手误差之内；只加不减
-                        # 无"界面没出来"风险。0.05s 以下不碰。
-                        factor = min(rng.betavariate(1.2, 4.0) * 0.6, 1.0)
-                        timeout = timeout + timeout * factor * micro_extra
+                adjusted, meta = rhythm.adjust_wait(float(timeout), rng)
+                if adjusted > 0:
+                    timeout = adjusted
         except Exception:
             logger.debug("task wait jitter skipped", exc_info=True)
+            meta = None
+        if meta is not None:
+            try:
+                task = getattr(self, "current_task", None)
+                task_name = None
+                if task is not None:
+                    task_name = getattr(task, "name", None) or type(task).__name__
+                behavior_stats.record_sleep(float(original), float(timeout), meta,
+                                            task_name=task_name)
+            except Exception:
+                pass
         return current(self, timeout)
 
     sleep._sfw = True

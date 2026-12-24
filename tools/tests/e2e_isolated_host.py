@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.06_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.07_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.06_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.07_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -183,6 +183,13 @@ try:
             rep["exit"]["custom_tabs_after_quit"] = sorted((ctrl.custom_tabs if ctrl else {}) or {})
             rep["exit"]["pages_after_quit"] = sorted(type(p).__name__ for p in getattr(win, "_pages", {}).values())
         rep["exit_code"] = code
+        try:
+            from stealthfw import behavior_stats
+            behavior_stats.flush()
+            rep["behavior_stats_file"] = os.path.isfile(
+                os.path.join(WORK, "logs", "behavior_stats.jsonl"))
+        except Exception:
+            rep["behavior_stats_file"] = False
         save(rep)
     except Exception:
         pass
@@ -245,7 +252,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.06"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.07"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():
@@ -331,6 +338,8 @@ def main() -> int:
               f"exit: recorder not cleaned: {ex}")
         check(ex.get("controller_closed") is True and ex.get("custom_tabs_after_quit") == [],
               f"exit: imported tabs not disposed: {ex}")
+        check(report.get("behavior_stats_file") is True,
+              "exit: behavior_stats.jsonl not written")
         if errs:
             print("FAIL:", *errs, sep="\n  - ")
             return 1

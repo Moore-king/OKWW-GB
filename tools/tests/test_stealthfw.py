@@ -324,5 +324,206 @@ class TestExtras(unittest.TestCase):
         self.assertEqual(adapters.uninstall.__name__, "uninstall")
 
 
+class TestRhythm(unittest.TestCase):
+    def setUp(self):
+        from stealthfw import _state, rhythm
+        self.rhythm = rhythm
+        self.state = _state
+        self.old = _state.settings
+        self._set({})
+        rhythm.reset_counters()
+
+    def tearDown(self):
+        self.state.settings = self.old
+        self.rhythm.reset_counters()
+
+    def _set(self, overrides):
+        base = {"task_wait_min_wait": 2.0, "task_wait_max_extra": 0.30,
+                "task_wait_long_min": 5.0, "task_wait_long_extra": 0.35,
+                "task_wait_short_extra": 0.25, "task_wait_micro_min": 0.05,
+                "task_wait_micro_extra": 0.10, "task_wait_medium_early": 0.03,
+                "task_wait_long_early": 0.06, "pause_prob": 0.0,
+                "pause_ms": [100, 700], "rest_every": 0, "rest_ms": [400, 1200]}
+        base.update(overrides)
+        self.state.settings = {"behavior": base}
+
+    def test_long_wait_two_sided_and_bounded(self):
+        import random
+        rng = random.Random(42)
+        samples = [self.rhythm.adjust_wait(10.0, rng) for _ in range(800)]
+        vals = [v for v, m in samples]
+        self.assertTrue(any(m["early"] for v, m in samples))
+        self.assertTrue(any(m["late"] for v, m in samples))
+        self.assertGreaterEqual(min(vals), 9.4 - 1e-9)   # <=6% early
+        self.assertLessEqual(max(vals), 13.5 + 1e-9)   # <=35% late
+        for v, m in samples:
+            if m["early"]:
+                self.assertLess(v, 10.0)
+            if m["late"]:
+                self.assertGreater(v, 10.0)
+            self.assertAlmostEqual(v - 10.0, m["jitter_s"], places=6)
+
+    def test_medium_two_sided_short_and_micro_never_early(self):
+        import random
+        rng = random.Random(7)
+        med = [self.rhythm.adjust_wait(3.0, rng) for _ in range(500)]
+        self.assertTrue(any(m["early"] for v, m in med))
+        self.assertTrue(any(m["late"] for v, m in med))
+        self.assertTrue(all(2.91 - 1e-9 <= v <= 3.9 + 1e-9 for v, m in med))
+        short = [self.rhythm.adjust_wait(1.0, rng) for _ in range(300)]
+        self.assertFalse(any(m["early"] for v, m in short))
+        self.assertTrue(all(1.0 <= v <= 1.25 + 1e-9 for v, m in short))
+        micro = [self.rhythm.adjust_wait(0.1, rng) for _ in range(300)]
+        self.assertFalse(any(m["early"] for v, m in micro))
+        self.assertTrue(all(0.1 <= v <= 0.11 + 1e-9 for v, m in micro))
+        tiny, meta = self.rhythm.adjust_wait(0.01, rng)
+        self.assertEqual(tiny, 0.01)
+        self.assertEqual(meta["tier"], "none")
+
+    def test_zero_config_disables_everything(self):
+        self._set({"task_wait_long_extra": 0, "task_wait_long_early": 0,
+                   "task_wait_max_extra": 0, "task_wait_medium_early": 0,
+                   "task_wait_short_extra": 0, "task_wait_micro_extra": 0,
+                   "pause_prob": 0, "rest_every": 0})
+        import random
+        rng = random.Random(1)
+        for t in (10.0, 3.0, 1.0, 0.1):
+            v, m = self.rhythm.adjust_wait(t, rng)
+            self.assertEqual(v, t)
+            self.assertEqual(m["jitter_s"], 0.0)
+
+    def test_pause_only_on_flow_tiers(self):
+        self._set({"task_wait_long_extra": 0, "task_wait_long_early": 0,
+                   "task_wait_max_extra": 0, "task_wait_medium_early": 0,
+                   "task_wait_short_extra": 0, "task_wait_micro_extra": 0,
+                   "pause_prob": 1.0, "pause_ms": [100, 200], "rest_every": 0})
+        import random
+        rng = random.Random(3)
+        v, m = self.rhythm.adjust_wait(3.0, rng)
+        self.assertTrue(0.1 - 1e-9 <= m["pause_s"] <= 0.2 + 1e-9)
+        self.assertAlmostEqual(v, 3.0 + m["pause_s"], places=6)
+        v2, m2 = self.rhythm.adjust_wait(1.0, rng)  # short: never paused
+        self.assertEqual(m2["pause_s"], 0.0)
+        self.assertEqual(v2, 1.0)
+
+    def test_periodic_rest_on_flow_tiers(self):
+        self._set({"task_wait_long_extra": 0, "task_wait_long_early": 0,
+                   "task_wait_max_extra": 0, "task_wait_medium_early": 0,
+                   "task_wait_short_extra": 0, "task_wait_micro_extra": 0,
+                   "pause_prob": 0, "rest_every": 3, "rest_ms": [300, 400]})
+        import random
+        rng = random.Random(5)
+        metas = [self.rhythm.adjust_wait(3.0, rng)[1] for _ in range(4)]
+        self.assertEqual([m["rest"] for m in metas], [False, False, True, False])
+        self.assertTrue(0.3 - 1e-9 <= metas[2]["rest_s"] <= 0.4 + 1e-9)
+        self.assertEqual(self.rhythm.flow_sleep_count(), 4)
+        self.rhythm.adjust_wait(1.0, rng)  # short 不计数
+        self.assertEqual(self.rhythm.flow_sleep_count(), 4)
+
+
+class TestTaskWaitAdapter(unittest.TestCase):
+    def test_wrapper_applies_rhythm_and_debug_exact(self):
+        import types
+        from stealthfw import adapters, _state, rhythm
+        from ok.task.TaskExecutor import TaskExecutor
+        old_settings = _state.settings
+        orig = TaskExecutor.sleep
+        seen = []
+
+        def fake(self, timeout):
+            seen.append(timeout)
+            return "slept"
+
+        fake._sfw = False
+        _state.settings = {"behavior": {
+            "task_wait_min_wait": 2.0, "task_wait_max_extra": 0.30,
+            "task_wait_long_min": 5.0, "task_wait_long_extra": 0.35,
+            "task_wait_short_extra": 0.25, "task_wait_micro_min": 0.05,
+            "task_wait_micro_extra": 0.10, "task_wait_medium_early": 0.03,
+            "task_wait_long_early": 0.06, "pause_prob": 0.0, "rest_every": 0,
+            "stats_enabled": False}}
+        rhythm.reset_counters()
+        TaskExecutor.sleep = fake
+        try:
+            self.assertEqual(adapters.patch_task_wait_jitter(), "wrapped")
+            dummy = types.SimpleNamespace(debug_mode=False, current_task=None)
+            for _ in range(200):
+                self.assertEqual(TaskExecutor.sleep(dummy, 10.0), "slept")
+            self.assertTrue(any(t < 10.0 for t in seen))
+            self.assertTrue(any(t > 10.0 for t in seen))
+            self.assertTrue(all(9.4 - 1e-6 <= t <= 13.5 + 1e-6 for t in seen))
+            dummy.debug_mode = True
+            TaskExecutor.sleep(dummy, 10.0)
+            self.assertEqual(seen[-1], 10.0)
+        finally:
+            TaskExecutor.sleep = orig
+            _state.settings = old_settings
+            rhythm.reset_counters()
+
+
+class TestBehaviorStats(unittest.TestCase):
+    def test_flush_jsonl_dedupe_and_trim(self):
+        from stealthfw import behavior_stats as bs
+        with tempfile.TemporaryDirectory() as tmp:
+            bs.install(tmp, enabled=True, max_sessions=2)
+            try:
+                bs.reset_session()
+                bs.record_sleep(10.0, 9.5, {"tier": "long", "early": True}, "TaskA")
+                bs.record_sleep(3.0, 3.2, {"tier": "medium", "late": True, "pause_s": 0.2}, "TaskB")
+                bs.record_sleep(3.0, 3.0, {"tier": "medium"}, "TaskB")
+                bs.record_input()
+                bs.record_input()
+                self.assertTrue(bs.flush())
+                path = Path(tmp) / "logs" / "behavior_stats.jsonl"
+                lines = path.read_text(encoding="utf-8").strip().splitlines()
+                self.assertEqual(len(lines), 1)
+                data = json.loads(lines[0])
+                self.assertEqual(data["tasks"], ["TaskA", "TaskB"])
+                self.assertEqual(data["sleeps"]["count"], 3)
+                self.assertEqual(data["sleeps"]["early"], 1)
+                self.assertEqual(data["sleeps"]["late"], 1)
+                self.assertEqual(data["sleeps"]["pause_count"], 1)
+                self.assertEqual(data["sleeps"]["requested_s"], 16.0)
+                self.assertEqual(data["by_tier"]["long"]["count"], 1)
+                self.assertEqual(data["by_tier"]["medium"]["count"], 2)
+                self.assertEqual(data["inputs"]["count"], 2)
+                self.assertTrue(bs.flush())  # same session: still one line
+                self.assertEqual(len(path.read_text(encoding="utf-8").strip().splitlines()), 1)
+                sids = [data["session_id"]]
+                for i in range(2):
+                    bs.reset_session()
+                    bs.record_sleep(3.0, 3.1, {"tier": "medium"})
+                    bs.flush()
+                    sids.append(bs.snapshot()["session_id"])
+                lines = path.read_text(encoding="utf-8").strip().splitlines()
+                self.assertEqual(len(lines), 2)  # trimmed to max_sessions=2
+                self.assertEqual(json.loads(lines[-1])["session_id"], sids[-1])
+            finally:
+                bs._transport.update({"enabled": False, "installed": False})
+
+
+class TestInputGap(unittest.TestCase):
+    def test_min_gap_and_stats(self):
+        from stealthfw import input_guard, behavior_stats, _state
+        old = _state.settings
+        with tempfile.TemporaryDirectory() as tmp:
+            behavior_stats.install(tmp, enabled=True)
+            behavior_stats.reset_session()
+            _state.settings = {"input": {"humanize": True, "jitter_ms": [2, 4],
+                                         "min_gap_ms": 40}}
+            old_emit = input_guard._last_emit
+            input_guard._last_emit = 0.0
+            try:
+                first = input_guard.human_delay()
+                second = input_guard.human_delay()
+                self.assertGreater(first, 0.0)
+                self.assertGreaterEqual(second, 0.030)  # 40ms gap minus tiny elapsed
+                self.assertEqual(behavior_stats.snapshot()["inputs"]["count"], 2)
+            finally:
+                input_guard._last_emit = old_emit
+                _state.settings = old
+                behavior_stats._transport.update({"enabled": False, "installed": False})
+
+
 if __name__ == "__main__":
     unittest.main()

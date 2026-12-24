@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.06，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.07，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.06**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.07**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | 上游原文件改动（已登记） | 13 | `tools/host_patches/manifest.json`（14 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护 |
-| stealthfw 自有层 | 21 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
+| stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 73 png | `working/assets/char_heads/` | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
@@ -66,10 +66,10 @@
   为兼容包装。**受保护**。
 - `working/src/task/GalGameTask.py`：上游 v3.8.39 删除，按维护者要求保留；含自有排程兜底补丁
   （主候选落空按休息优先扫三标签页、全落空保存空日程继续推进）；**受保护**。
-- `working/stealthfw/` 21 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
-  `browser_stream`、`capture_guard`、`cli`、`identity`、`input_guard`、`launch_prep`、`maintenance`、
-  `moonlight_stream`、`naming`、`native`、`proc_guard`、`selfcheck`、`shadow`、`verres`、`watchdog`、
-  `win_guard`）：
+- `working/stealthfw/` 23 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
+  `behavior_stats`、`browser_stream`、`capture_guard`、`cli`、`identity`、`input_guard`、`launch_prep`、
+  `maintenance`、`moonlight_stream`、`naming`、`native`、`proc_guard`、`rhythm`、`selfcheck`、`shadow`、
+  `verres`、`watchdog`、`win_guard`）：
   启动/影子运行时/进程窗口输入痕迹处理/任务等待与输入拟人化/资源守卫等；`moonlight_stream`、
   `browser_stream` 两套补丁默认停用（代码保留）。部署源 `stealth/files/` 由 `tools/sync_framework.py`
   同步到 `stealth/files/data/...`。
@@ -101,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.06`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.07`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -138,7 +138,7 @@
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
-5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 21 stealthfw +
+5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 23 stealthfw +
    char_heads 73 张 + home_background + ok_import 两插件逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。

@@ -183,3 +183,20 @@ Qt6Core.dll   Qt6Widgets.dll   Qt6Gui.dll   QtCore.pyd   QtWidgets.pyd
   （带 `WS_EX_TRANSPARENT`）即可被周期窗口巡检跳过，不会自动加 toolwindow/截屏排除/改名。
 - **串流模块懒加载（P1-9）**：`adapters.py` 默认不再导入 `moonlight_stream` / `browser_stream`，
   仅在重新启用对应补丁时才导入；`uninstall()` 只撤销已加载的模块。
+
+---
+
+## 附：v4.0.1.07 行为层低风险第一批（2026-12-24）
+
+- **任务等待双侧有界抖动**（`stealthfw/rhythm.py` + `adapters.patch_task_wait_jitter`）：
+  中档（2~5s）与超长档（≥5s，纯流程间隔）50% 小幅提前 / 50% 重尾延后，提前上限
+  `behavior.task_wait_medium_early=0.03` / `behavior.task_wait_long_early=0.06`（且不低于原时长 50%），
+  延后仍用 `task_wait_max_extra=0.30` / `task_wait_long_extra=0.35`；**短档与微档（战斗内）只加不减**，
+  绝不提前、不加停顿；`debug_mode` 保持精确；所有参数 0=关。
+- **非战斗流程停顿**：中/超长档每次有 `behavior.pause_prob=0.06` 概率追加
+  `behavior.pause_ms=[100,700]` 停顿；每 `behavior.rest_every=25` 次流程等待追加
+  `behavior.rest_ms=[400,1200]` 长停顿（周期计数模块级，短/微档不计数）。
+- **输入同毫秒保护**：`input.min_gap_ms=1.0` 保证相邻输入消息不落同一毫秒。
+- **行为观测**：`stealthfw/behavior_stats.py` 每会话向 `logs/behavior_stats.jsonl` 写一行 JSON
+  （duration/tasks/sleeps/by_tier/sleep_interval_s/inputs.interval_ms；保留最近
+  `behavior.stats_max_sessions=200` 条；`behavior.stats_enabled=false` 可关），只读不参与决策。

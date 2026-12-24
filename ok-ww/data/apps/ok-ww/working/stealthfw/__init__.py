@@ -77,6 +77,8 @@ DEFAULTS: dict = {
         "humanize": True,
         "coordinate_jitter_px": 3,
         "jitter_ms": [2, 32],
+        # 相邻输入消息最小间隔（毫秒，0=关）：避免多个键/点击落在同一毫秒
+        "min_gap_ms": 1.0,
         "avoid_block_input": True,
         "activate_before_input": True,
         "sendinput_syscall": True,
@@ -127,7 +129,18 @@ DEFAULTS: dict = {
         "task_wait_short_extra": 0.25,
         "task_wait_micro_min": 0.05,
         "task_wait_micro_extra": 0.10,
+        # 2026-12-24 低风险行为层：中档/超长档允许小幅提前（短/微档恒为 0，保护战斗节奏）
+        "task_wait_medium_early": 0.03,
+        "task_wait_long_early": 0.06,
+        # 非战斗流程（中档/超长档）偶发停顿 100~700ms；每 25 次流程等待加一次 400~1200ms 长停顿
+        "pause_prob": 0.06,
+        "pause_ms": [100, 700],
+        "rest_every": 25,
+        "rest_ms": [400, 1200],
         "click_up_extra_ms": [0, 25],
+        # 行为观测（logs/behavior_stats.jsonl）
+        "stats_enabled": True,
+        "stats_max_sessions": 200,
     },
     # Moonlight 串流模式: Pynput 是前台真实键鼠, 串流窗不是前台时输入全丢。
     # 【未完善, 补丁默认停用(维护者 2026-12-19)】配置结构保留等人开发,
@@ -328,6 +341,8 @@ def install(app_root: str | None = None, force: bool = False) -> StealthState:
     _step("input", input_guard.install)
     _step("capture", capture_guard.install)
     _step("adapters", adapters.apply)
+    from stealthfw import behavior_stats
+    _step("rhythm-stats", lambda: behavior_stats.install(_state.app_dir))
     _step("watchdog", watchdog.start)
     _step("identity", identity.harden)
     _step("identity-final", identity.scrub_environment)

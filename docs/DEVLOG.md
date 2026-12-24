@@ -1,3 +1,23 @@
+2026-12-24 v4.0.1.07（行为层低风险第一批）：
+- 新增 stealthfw/rhythm.py：adjust_wait(timeout, rng, cfg=None) → (adjusted, meta)。
+  tier 判定沿用旧四档；long(>=5s): early 默认 0.06/late 0.35；medium(2~5s): early 0.03/late 0.30；
+  short(0.5~2s)/micro(0.05~0.5s): early=0（只加不减）；方向 50/50；提前下限 timeout*0.5；
+  long/medium 才计 flow 计数器，偶发 pause_prob=0.06 pause_ms[100,700] 与每 rest_every=25 次
+  rest_ms[400,1200]；0 配置用 is None 严格生效；配置读取 behavior.task_wait_* 原键保留兼容。
+- adapters.patch_task_wait_jitter 改为调用 rhythm.adjust_wait + behavior_stats.record_sleep；
+  debug_mode 精确不抖；task_name 取 current_task.name 记录任务顺序。
+- 新增 stealthfw/behavior_stats.py：会话统计（duration/tasks/sleeps/by_tier/early/late/pauses/
+  rest/sleep_interval_s/inputs.interval_ms），flush 写 <working>/logs/behavior_stats.jsonl，
+  同 session_id 覆盖去重、保留最近 stats_max_sessions=200 行、每 900s 自动 flush、atexit flush。
+  install() 中新增步骤 rhythm-stats（adapters.apply 之后）。
+- input_guard.human_delay：新增 input.min_gap_ms（默认 1.0ms，0=关）保证相邻输入消息不落同一毫秒；
+  调用后 behavior_stats.record_input()。
+- 新配置默认值写入 __init__.DEFAULTS.behavior/input（旧用户 stealth.json 自动补齐合并）。
+- 测试：test_stealthfw.py +8 项（TestRhythm 5、TestTaskWaitAdapter 1、TestBehaviorStats 1、
+  TestInputGap 1）共 29 项全过；sync_framework 同步 24 文件一致。
+- 版本 v4.0.1.07；文档/总账计数 21→23 个 stealthfw py；构建 share/update + sha；check 38/38；
+  归档 v4.0.1.07 时按规则移除更早的 .04 归档。
+
 2026-12-24 v4.0.1.06（全量回归 + 口径修正，无功能改动）：
 - 注释/文档口径：BossBook/BookSelect/FarmEchoTask（working + host_patches 副本 + 插件镜像）与
   CHANGELOG/DEVLOG/OKWWGB-vs-upstream 的「限时提前开放」改为真实机制（从原地区置顶到最前，同一时刻
