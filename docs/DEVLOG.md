@@ -1,3 +1,19 @@
+2026-12-24 v4.0.1.08（插件 v2.6.0：keybar 悬浮按键框）：
+- 插件镜像 src_mirror/src/keybar/{__init__,bar,flow,row,watch}.py（上游 coco-ww v2.0.10 5 文件，
+  import 改写 coco_src：bar.gamelog / row.endgame.characters / watch.recorder+CombatCheck+BaseWWTask；
+  报错文案“重启 coco-ww”改“重启”）；上游 __init__.add_settings 保留未调用。
+- HomeTab：KEYBAR_SHOW_KEY='Keybar Show' / KEYBAR_PLACE_KEY='Keybar Place' 存插件 Config
+  (configs/HomeTab.json)；_PluginKeyBarConfig 适配 keybar .get(SHOW/PLACE)；自动战斗卡片底部
+  ToggleRow(40,label='悬浮按键框')（ToggleRow 增可选 label，默认行为不变）+ 位置切换按钮（开关开才显示）；
+  showEvent→_ensure_key_bar() 建 KeyBar 并连接 aboutToQuit→dispose；dispose 幂等卸载；
+  _refresh_keybar 挂入 refresh()。
+- 插件仓 v2.6.0：manifest、CHANGELOG、README、docs/keybar适配说明.md、tests/test_keybar.py
+  （58 项，在宿主 working+内置插件+offscreen 下全过；1 处 foreground_input import 改 coco_src）。
+- 内置副本全量同步（copy 5 文件：CHANGELOG/docs/群友改动记录/README/manifest + 之前手拷的
+  keybar 5 文件/HomeTab；repo 162 vs builtin 160 差 tests/.gitignore）。
+- 构建 v4.0.1.08：share/update/sha/index；归档 .07（保留 .06/.07）；check_release_ready 38/38；
+  四套 E2E + keybar 58 项全过；隔离宿主 E2E 增 keybar 生命周期断言。
+
 2026-12-24 v4.0.1.07（行为层低风险第一批）：
 - 新增 stealthfw/rhythm.py：adjust_wait(timeout, rng, cfg=None) → (adjusted, meta)。
   tier 判定沿用旧四档；long(>=5s): early 默认 0.06/late 0.35；medium(2~5s): early 0.03/late 0.30；

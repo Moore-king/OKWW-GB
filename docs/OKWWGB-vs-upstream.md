@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.07，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.08，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.07**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.08**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -80,7 +80,7 @@
 - `working/assets/char_heads/` 73 张 png：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.5.1 内置副本（152 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.0 内置副本（157 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -101,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.07`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.08`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；

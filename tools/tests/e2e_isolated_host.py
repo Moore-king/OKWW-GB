@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.07_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.08_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.07_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.08_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -85,6 +85,13 @@ def snapshot_probe(win, tm, QApplication):
         "executor_operations_patched": hasattr(ExecutorOperation, "axis_mark"),
     }
 
+def _find_home(win):
+    ctrl = getattr(win, "_imported_tab_controller", None)
+    for w in (ctrl.custom_tabs.get("ok_coco_battle", []) if ctrl else []):
+        if type(w).__name__ == "HomeTab":
+            return w
+    return None
+
 def run_probe(app):
     QApplication = None
     try:
@@ -100,6 +107,46 @@ def run_probe(app):
                   "window_title": win.windowTitle()}
         STATE["report"] = report
         report.update(snapshot_probe(win, tm, QApplication))
+        # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换 ----
+        home = _find_home(win)
+        kb = {"home_found": home is not None}
+        report["keybar"] = kb
+        if home is not None:
+            home._ensure_key_bar()
+            for _ in range(6):
+                QApplication.processEvents(); time.sleep(0.03)
+            bar = getattr(home, "_key_bar", None)
+            kb.update({
+                "created": bar is not None,
+                "toggle_attr": hasattr(home, "keybar_toggle"),
+                "place_attr": hasattr(home, "keybar_place_button"),
+                "default_show": home.config.get("Keybar Show", None),
+                "default_place": home.config.get("Keybar Place", None),
+            })
+            if bar is not None:
+                home.config["Keybar Show"] = True
+                home.config["Keybar Place"] = "下方"
+                home._refresh_keybar()
+                kb["cfg_read_show"] = bool(bar._config.get("悬浮按键框"))
+                kb["cfg_read_place"] = bar._config.get("按键框位置")
+                try:
+                    disk = json.load(open(os.path.join(WORK, "configs", "HomeTab.json"), encoding="utf-8"))
+                except Exception:
+                    disk = {}
+                kb["disk_show"] = disk.get("Keybar Show")
+                kb["disk_place"] = disk.get("Keybar Place")
+                home.keybar_toggle._on = True
+                home._on_keybar_toggle()
+                kb["toggle_flipped"] = home.config.get("Keybar Show") is False
+                home.keybar_toggle._on = False
+                home._on_keybar_toggle()
+                kb["toggle_flipped_back"] = home.config.get("Keybar Show") is True
+                home._on_keybar_place()
+                kb["place_flipped"] = home.config.get("Keybar Place")
+                home._on_keybar_place()
+                kb["place_flipped_back"] = home.config.get("Keybar Place")
+            STATE["home"] = home
+            STATE["bar"] = bar
         sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
         report["switch_file_initial"] = os.path.isfile(sw)
 
@@ -114,6 +161,9 @@ def run_probe(app):
         report["after_disable"]["switch_file"] = os.path.isfile(sw)
         report["after_disable"]["switch_content"] = (
             json.load(open(sw, encoding="utf-8")) if os.path.isfile(sw) else None)
+        old_home = STATE.get("home")
+        report["after_disable"]["home_keybar_disposed"] = bool(
+            old_home is None or getattr(old_home, "_key_bar", None) is None)
 
         pt.toggle_plugin(entry, True)
         for _ in range(5):
@@ -121,6 +171,18 @@ def run_probe(app):
         report["after_enable"] = snapshot_probe(win, tm, QApplication)
         report["after_enable"]["switch_content"] = (
             json.load(open(sw, encoding="utf-8")) if os.path.isfile(sw) else None)
+        new_home = _find_home(win)
+        if new_home is not None:
+            new_home._ensure_key_bar()
+            for _ in range(6):
+                QApplication.processEvents(); time.sleep(0.03)
+            new_bar = getattr(new_home, "_key_bar", None)
+            report["after_enable"]["keybar_recreated"] = new_bar is not None
+            if new_bar is not None:
+                new_bar.dispose()
+                new_home._key_bar = None
+        else:
+            report["after_enable"]["keybar_recreated"] = False
 
         # 关闭主窗口 → 真实 closeEvent → exit_event + request_destroy
         win.close()
@@ -135,11 +197,19 @@ def run_probe(app):
                 cleaned = True
                 break
             time.sleep(0.1)
+        bar_ref, home_ref = STATE.get("bar"), STATE.get("home")
+        kb_exit = {
+            "keybar_disposed": bool(home_ref is None or getattr(home_ref, "_key_bar", None) is None),
+        }
+        if bar_ref is not None:
+            kb_exit["keybar_timer_stopped"] = not bar_ref._timer.isActive()
+            kb_exit["keybar_watch_stopped"] = bool(bar_ref._watch.fight is None and not bar_ref._watch._wanted())
         report["exit"] = {
             "exit_event_set": bool(ex.exit_event.is_set()),
             "recorder_removed": getattr(ExecutorOperation, "_axis_recorder", None) is None,
             "basewwtask_in_team_unpatched": not bool(BaseWWTask is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original")),
             "cleanup_ok": cleaned,
+            **kb_exit,
         }
         save(report)
     except Exception:
@@ -252,7 +322,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.07"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.08"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():
@@ -340,6 +410,26 @@ def main() -> int:
               f"exit: imported tabs not disposed: {ex}")
         check(report.get("behavior_stats_file") is True,
               "exit: behavior_stats.jsonl not written")
+        kb = report.get("keybar") or {}
+        check(kb.get("home_found") and kb.get("created"), f"keybar not created: {kb}")
+        check(kb.get("toggle_attr") and kb.get("place_attr"), f"keybar controls missing: {kb}")
+        check(kb.get("default_show") is False and kb.get("default_place") == "上方",
+              f"keybar defaults wrong: {kb}")
+        check(kb.get("cfg_read_show") is True and kb.get("cfg_read_place") == "下方",
+              f"keybar adapter did not see config: {kb}")
+        check(kb.get("disk_show") is True and kb.get("disk_place") == "下方",
+              f"keybar config not persisted: {kb}")
+        check(kb.get("toggle_flipped") is True and kb.get("toggle_flipped_back") is True,
+              f"keybar toggle callback failed: {kb}")
+        check(kb.get("place_flipped") == "上方" and kb.get("place_flipped_back") == "下方",
+              f"keybar place switching failed: {kb}")
+        check((report.get("after_disable") or {}).get("home_keybar_disposed") is True,
+              f"keybar not disposed on plugin disable: {report.get('after_disable')}")
+        check((report.get("after_enable") or {}).get("keybar_recreated") is True,
+              f"keybar not recreated after plugin enable: {report.get('after_enable')}")
+        check(ex.get("keybar_disposed") is True and ex.get("keybar_timer_stopped") is True
+              and ex.get("keybar_watch_stopped") is True,
+              f"exit: keybar not cleaned up: {ex}")
         if errs:
             print("FAIL:", *errs, sep="\n  - ")
             return 1
