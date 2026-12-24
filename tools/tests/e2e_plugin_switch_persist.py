@@ -95,6 +95,23 @@ except Exception:
 '''
 
 
+
+def cleanup_tree(path):
+    """删除临时目录：chmod 重试 + 等待句柄释放（E2E 残留在 TEMP 里不卫生）。"""
+    import time as _time
+    def _onerr(func, p, exc):
+        try:
+            os.chmod(p, 0o777)
+            func(p)
+        except Exception:
+            pass
+    for _ in range(8):
+        shutil.rmtree(path, onerror=_onerr)
+        if not os.path.lexists(path):
+            return True
+        _time.sleep(0.5)
+    return not os.path.lexists(path)
+
 def main() -> int:
     zip_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_ZIP
     if not zip_path.is_file():
@@ -154,7 +171,7 @@ def main() -> int:
         print("PASS: plugin switch persistence E2E")
         return 0
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        cleanup_tree(tmp)
 
 
 if __name__ == "__main__":
