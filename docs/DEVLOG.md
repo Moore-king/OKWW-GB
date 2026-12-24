@@ -1,7 +1,9 @@
 2026-12-25 v4.0.1.10（侧栏宽度 64 / 自动打本切页提速 / 工坊三源联动；插件 v2.7.0）：
 - 维护者截图反馈 4 项：
-  1) 侧栏折叠偏宽：COMPACT_WIDTH 78->64，折叠档 NavItem 右边距 12->4、间距 8->0，图标 ICON_LEFT=13
-     仍居中（离屏实测图标中心/侧栏中心=32.0/32.0）；host_patches 第 6 条 + files/ 副本 + 总账同步；
+  1) 侧栏折叠偏宽：COMPACT_WIDTH 78->64->48（12-25 维护者复反馈 64 仍宽且左侧留白大）：折叠档
+     NavItem 左右对称边距 ICON_LEFT=5、间距 0，图标 18px 左右各 15px 居中（中心 24/24）；折叠档隐藏
+     滚动条（滚轮仍可滚，实测 0->60）避免占宽挤偏/裁切；角标改叠加图标右上角；条目设最小宽 0/Ignored
+     使内容宽=视口 28，不再横向溢出；host_patches 第 6 条 + files/ 副本 + 总账同步；
      说明：首页自动战斗开关与刷 4C 页签/开始按钮走宿主 tasks_page API 操作宿主 AutoCombatTask/FarmEchoTask，
      交互语义同原版 okww（卡片 UI 为插件自绘）；
   2) 自动打本深塔/矩阵/海墟切换卡顿：planner（member_profile lru_cache、_fits/_spend/bound/search 三成员内联）、

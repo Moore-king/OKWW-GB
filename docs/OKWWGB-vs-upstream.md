@@ -25,7 +25,7 @@
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 30 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（13 个，全部已登记 host_patches）
 
@@ -40,7 +40,7 @@
 | 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，710 条，gettext 回读通过） |
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json` |
 | 5 | `ok/ui/qt/plugins/PluginTab.py` | 插件管理页每卡片加「启用/停用插件」按钮（即时生效，`toggle_plugin`） |
-| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）；折叠档 `NavItem` 右边距 `12 → 4`、图文间距 `8 → 0`，图标仍按 `ICON_LEFT` 居中 |
+| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）→ `48`（12-25 反馈 64 仍宽：图标 18px + 左右各 15px 居中）；折叠档 `NavItem` 左右边距对称 `ICON_LEFT=5`、图文间距 `0`，隐藏折叠档滚动条（仍可滚轮）避免占宽裁切/挤偏；角标改叠加图标右上角；展开档图标 `x=15` |
 | 7 | `ok/core/start_controller.py` | 自动启动游戏门禁 `_may_launch_game`：Basic Options 开关关闭且游戏未运行时 `_do_start` 不代启、提示手动启动；任务内 `start_device` 重启路径不受影响 |
 | 8 | `ok/util/GlobalConfig.py` | `Auto Start Game When App Starts` 默认 `False → True`（2026-12-16 维护者要求） |
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
@@ -161,6 +161,9 @@
 - **v4.0.1.09**：插件 v2.6.1（`_task` 按类名回退修复自动战斗卡片/刷4C 页签隐藏及 keybar 开关不可见；
   HomeTab 隐藏与宿主全局运行栏重复的启动按钮/状态胶囊）；补 `assets/char_heads/Anna.png`（74 张）；
   新增插件 `docs/适配改动总账.md`。
-- **v4.0.1.10**：host_patches 第 6 条 `ok/ui/qt/kit/navigation.py` 折叠宽度 78 → 64（折叠档右边距 12 → 4、
-  间距 8 → 0，图标仍居中）；内置插件升级 ok_coco_battle v2.7.0（自动打本切页提速：方案 LRU 缓存 +
-  planner/缓存优化 + PickCombo/LazyCombo；工坊三源并集 + 下载兜底/并发 + `local_catalog_stamp` 自动重读目录）。
+- **v4.0.1.10**：host_patches 第 6 条 `ok/ui/qt/kit/navigation.py` 折叠宽度 78 → 64 → **48**（12-25 反馈 64 仍宽：
+  折叠档左右对称 `ICON_LEFT=5`，图标 18px + 左右各 15px 居中；折叠档隐藏滚动条仍可滚轮；角标叠加图标右上角；
+  展开档图标 x=15）；内置插件升级 ok_coco_battle v2.7.0（自动打本切页提速：方案 LRU 缓存 + planner/缓存优化 +
+  PickCombo/LazyCombo；工坊三源并集 + 下载兜底/并发 + `local_catalog_stamp` 自动重读目录）；
+  构建工具 `build_share_zip.changelog_notes` 更新索引 notes 改取 `docs/release-notes/<版本>.md`（防内部词公开），
+  `check_release_ready` 新增「更新索引说明无内部词」检查（38 → 39 项）。

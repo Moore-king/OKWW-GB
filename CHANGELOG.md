@@ -18,9 +18,10 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 **侧栏折叠宽度调整 + 自动打本切页提速 + 工坊三源联动（内置插件 ok_coco_battle v2.7.0）**
 
-- **左侧导航栏折叠宽度 78 → 64**（host_patches 第 6 条 `ok/ui/qt/kit/navigation.py`）：折叠档
-  `NavItem` 右边距 12 → 4、图文间距 8 → 0，图标仍按 `ICON_LEFT` 居中；折叠后图标栏 64px
-  （78px 偏宽留白），展开仍 216px，过渡动画不变；
+- **左侧导航栏折叠宽度 78 → 48**（host_patches 第 6 条 `ok/ui/qt/kit/navigation.py`）：18px 图标左右各留
+  15px 完全居中（12-24 先收至 64，12-25 反馈仍宽再收至 48）；折叠档 `NavItem` 左右边距对称
+  `ICON_LEFT=5`、间距 0，隐藏折叠档滚动条（滚轮仍可滚动）避免占宽把图标挤偏/裁切；角标叠加图标右上角；
+  展开仍 216px，展开档图标 x=15，过渡动画不变；
 - **自动打本深塔/矩阵/海墟切换卡顿**（插件 `EndgameTab.py` + `src_mirror/src/endgame/*`）：
   - 方案 LRU 缓存（16 条，键 = 玩法 + 选项 + 角色库 JSON + 目录 id）、同方案对象去重、
     整表重建期间 `setUpdatesEnabled(False)`、`PickCombo` 直接继承 `QComboBox`、

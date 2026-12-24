@@ -11,8 +11,8 @@
     {
       "path": "ok/ui/qt/kit/navigation.py",
       "base_sha1": "a43d2c960b64bd2c746b997f30fbfd87637485d2",
-      "patched_sha1": "21159139f43b12854175091a93c617e5135b7910",
-      "note": "左侧导航栏图标档宽度: COMPACT_WIDTH 60->78(12-14)->64(12-24 反馈 78 偏宽, 折叠档右侧边距 12->4/间距 8->0, 图标仍居中) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "patched_sha1": "ed1deae14d3a87a05a9465648b4ecf29fd1b27d3",
+      "note": "左侧导航栏图标档宽度: COMPACT_WIDTH 60->78(12-14)->64(12-24 反馈 78 偏宽)->48(12-25 反馈 64 仍宽, 图标左右各 15px 居中; 折叠档对称边距 ICON_LEFT=5, 隐藏滚动条避免裁切/挤偏, 角标改叠加图标右上角; 展开档图标 x=15) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
       "path": "ok/ui/qt/plugins/PluginTab.py",

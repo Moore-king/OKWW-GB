@@ -49,9 +49,8 @@ def _diagonal_blend(base: QPixmap, top: QPixmap, progress: float) -> QPixmap:
     return pixmap
 
 EXPANDED_WIDTH = 216
-COMPACT_WIDTH = 64  # 图标档宽度：60 偏窄(12-14)、78 偏宽(12-24) 取中，图标仍居中
+COMPACT_WIDTH = 48  # 图标档：18px 图标 + 左右各 15px（60 会被滚动条裁切、78/64 偏宽），图标居中
 ICON_TEXT_SPACING = 8
-COMPACT_RIGHT_MARGIN = 4  # 折叠档隐藏文字后右侧只留角标位，避免图标被挤压
 COLLAPSE_DURATION = 180
 # The sidebar highlight often travels far, so it moves faster than tab indicators.
 NAV_INDICATOR_DURATION = 150
@@ -74,8 +73,10 @@ class NavItem(QPushButton):
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(36)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setToolTip(text)
+        self._compact = False
 
         self.icon_label = QLabel(self)
         self.icon_label.setFixedSize(18, 18)
@@ -97,7 +98,7 @@ class NavItem(QPushButton):
         layout.addWidget(self.icon_label)
         layout.addWidget(self.text_label, 1)
         layout.addStretch(0)
-        layout.addWidget(self.dot)
+        # 角标不进布局：折叠档叠在图标右上角，展开档贴条目右侧（折叠栏很窄，放布局里会被裁掉）。
 
         # On selection the accent color sweeps across the icon from bottom left
         # to top right.
@@ -134,10 +135,24 @@ class NavItem(QPushButton):
         self.dot.setVisible(visible)
 
     def set_compact(self, compact: bool) -> None:
+        self._compact = compact
         self.text_label.setVisible(not compact)
-        # 折叠档走图标栏窄边距，保持图标位置不变（左距固定），仅收掉右侧留白与图文间距。
-        self._layout.setContentsMargins(ICON_LEFT, 0, COMPACT_RIGHT_MARGIN if compact else 12, 0)
+        # 折叠档左右边距对称，图标正好居中且条目宽度=折叠内容宽（不横向溢出/裁切）。
+        right = ICON_LEFT if compact else 12
+        self._layout.setContentsMargins(ICON_LEFT, 0, right, 0)
         self._layout.setSpacing(0 if compact else ICON_TEXT_SPACING)
+        self._layout.activate()
+        self._place_dot()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._place_dot()
+
+    def _place_dot(self) -> None:
+        if self._compact:
+            self.dot.move(ICON_LEFT + 18 - 5, (self.height() - 18) // 2 - 2)
+        else:
+            self.dot.move(self.width() - 12 - self.dot.width(), (self.height() - self.dot.height()) // 2)
 
     def _on_toggled(self, checked: bool) -> None:
         set_style_property(self.text_label, "selected", checked)
@@ -335,6 +350,9 @@ class NavigationView(QWidget):
         self.collapse_button.setText(self.tr("Expand") if compact else self.tr("Collapse"))
         target = COMPACT_WIDTH if compact else EXPANDED_WIDTH
         self._animation.stop()
+        # 折叠档隐藏滚动条（仍可滚轮滚动），避免滚动条占宽把图标挤偏/裁切。
+        self._scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff if compact else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         if compact:
             self._show_text(False)
         if animate and self.isVisible():
