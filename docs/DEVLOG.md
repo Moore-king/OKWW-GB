@@ -1,15 +1,3 @@
-2026-12-24 补记（维护者纠正「限时提前开放」机制 + 群友初版改动复核）：
-- 机制：新/复刻角色材料首领在「限时提前开放」置顶且地区里重复出现，玩家解锁该副本传送点后
-  分组消失、首领回默认顺序。刷4C 选 Boss 改为按名字：Add click_book_target_by_name（模糊匹配、
-  重复行取可点/最像/靠上、滚动条翻页/回顶/学习新名），FarmEchoTask 改 Name 下拉配置、旧序号
-  按默认顺序排除 ADDED_AFTER_INDEX 自动迁移（隐藏旧键，外文按行数）；po/mo 增 8 条（706 条，
-  gettext 回读）；host_patches 13 条（po/mo/FarmEchoTask sha 更新）；mock 测试（重复行/错字/
-  序号计数/迁移）全过。
-- ok_coco_battle 群友改动复核（docs/群友改动记录.md 重写）：xiancil v1.1.0 基于 coco-ww v2.0.2，
-  其中 88 文件一致、8 个源码改动、14 个搬回文件；OnnxYolo8Detect 预处理改回上游 v2.0.10
-  （float32 上游已修），仅留 DirectML 2 行（上游仍未修）；CombatCheck/FKeyStart 锁定等待上游
-  仍未修 → 保留；globals 保留插件裁剪+onnx 缺失回退；BaseCombatTask/BaseWWTask/WastesTask
-  已被上游 v2.0.10 重写 → 跟随上游；14 个搬回文件未被引用保留。
 2026-12-24 v4.0.1.00（上游同步 v3.8.37.03→v4.0.1 + 取消加密发行 + 刷4C选Boss修复 + 插件v2.4.0）：
 upgrade_from_zip --apply 成功；补丁冲突 4 文件三方合并（config.py/package_range.py/ok.po/ok.mo；
 ok.mo 用脚本按 GNU mo 重编 698 条 gettext 回读 PASS）；上游 3.8.39 删除 GalGameTask/RahaiBlocksTask/
@@ -27,6 +15,18 @@ click_book_target_by_serial 且信息栏序号不再-1；已登记 host_patches�
 CustomCharLoader 去宿主加密回退恢复上游；FarmEchoTask 保留 click_solo_challenge；宿主
 v4.0.1 生产布局导入冒烟 15 模块+4 页签全过；同名自动战斗/刷4C 由宿主提供、插件只注册
 深塔/矩阵/海墟不冲突）。
+2026-12-24 补记（维护者纠正「限时提前开放」机制 + 群友初版改动复核）：
+- 机制：新/复刻角色材料首领在「限时提前开放」置顶且地区里重复出现，玩家解锁该副本传送点后
+  分组消失、首领回默认顺序。刷4C 选 Boss 改为按名字：Add click_book_target_by_name（模糊匹配、
+  重复行取可点/最像/靠上、滚动条翻页/回顶/学习新名），FarmEchoTask 改 Name 下拉配置、旧序号
+  按默认顺序排除 ADDED_AFTER_INDEX 自动迁移（隐藏旧键，外文按行数）；po/mo 增 8 条（706 条，
+  gettext 回读）；host_patches 13 条（po/mo/FarmEchoTask sha 更新）；mock 测试（重复行/错字/
+  序号计数/迁移）全过。
+- ok_coco_battle 群友改动复核（docs/群友改动记录.md 重写）：xiancil v1.1.0 基于 coco-ww v2.0.2，
+  其中 88 文件一致、8 个源码改动、14 个搬回文件；OnnxYolo8Detect 预处理改回上游 v2.0.10
+  （float32 上游已修），仅留 DirectML 2 行（上游仍未修）；CombatCheck/FKeyStart 锁定等待上游
+  仍未修 → 保留；globals 保留插件裁剪+onnx 缺失回退；BaseCombatTask/BaseWWTask/WastesTask
+  已被上游 v2.0.10 重写 → 跟随上游；14 个搬回文件未被引用保留。
 2026-12-22 v3.8.37.03（发布轮）：累计发布截至 .31.07 之后全部更新（含官方同步至 v3.8.37、.31.50~.37.03 的自有修复）。发布前检查脚本对齐现行口径（12-21 维护者已指示串流诊断入口不进包：ROOT_TOPS/ROOT_FILES/根级 cmd 白名单同步移除 串流诊断.cmd 与 streaming_diag.py；加密发行形态 §18：工作目录只允许 _enc_boot.pyc 这一个引导 .pyc 通过泄漏检查，并新增 okww.enc 容器/引导存在性检查）；补公开措辞发行说明 docs/release-notes/v3.8.37.03.md；清掉根目录误生成的 configs/_con_full_size.json（cwd 写配置残留，旧包因此多出 configs 目录）。改动提交后重建加密包并重跑 verify，通过后发 Release。
 2026-12-20 v3.8.36.00（上游同步 v3.8.31→v3.8.36 + 浏览器串流停用）：维护者提供官方
 v3.8.36 包。预览：新增 0/变更 40/删除 721(绝大多数 __pycache__)，宿主补丁冲突 4 条
