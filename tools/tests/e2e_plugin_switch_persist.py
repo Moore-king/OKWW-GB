@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.05_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.06_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -28,6 +28,18 @@ STATE = {}
 def save(d):
     with open(REPORT, "w", encoding="utf-8") as fh:
         json.dump(d, fh, ensure_ascii=False, indent=2)
+def _hard_exit(code):
+    # 同 e2e_isolated_host：offscreen Qt 退出时 DLL detach 崩溃，用 TerminateProcess 保留退出码
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateProcess.restype = wintypes.BOOL
+        k.TerminateProcess(k.GetCurrentProcess(), int(code) & 0xFFFFFFFF)
+    except Exception:
+        os._exit(code)
 try:
     from stealthfw import install, configure
     install(WORK)
@@ -76,10 +88,10 @@ try:
         save(rep)
     except Exception:
         pass
-    os._exit(code)
+    _hard_exit(code)
 except Exception:
     save({"fatal": traceback.format_exc()})
-    os._exit(2)
+    _hard_exit(2)
 '''
 
 
@@ -100,7 +112,7 @@ def main() -> int:
                       "Create Desktop Shortcut": False, "Create Start Menu Shortcut": False,
                       "Kill Launcher After Start": False, "Auto Resize Game Window": False})
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
-        (work / "configs" / "main_window.json").write_text(json.dumps({"last_version": "v4.0.1.05"}), encoding="utf-8")
+        (work / "configs" / "main_window.json").write_text(json.dumps({"last_version": "v4.0.1.06"}), encoding="utf-8")
         (work / "configs" / "plugin_switches.json").write_text(json.dumps({"ok_coco_battle": False}), encoding="utf-8")
         probe = work / "_e2e_switch_probe.py"
         probe.write_text(PROBE, encoding="utf-8")

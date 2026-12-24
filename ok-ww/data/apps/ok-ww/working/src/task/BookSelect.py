@@ -303,7 +303,7 @@ def _click_hit(task, category, hit):
 def click_book_target_by_name(task, category, target='', serial=0, max_pages=30):
     """在已打开的素材获取分类里找 Boss 点击。
 
-    target 非空：按名字模糊匹配（不受「限时提前开放」动态换位/重复行影响）；
+    target 非空：按名字模糊匹配（不受「限时提前开放」置顶/移回原地区影响）；
     target 为空：按从上到下第 serial 个可点 Boss 数（首页数起，跳过分组标题；
     梦魇聚落不计入特异梦魇序号；外文客户端走这条）。
     点完等地图/队伍界面；返回 True=进了队伍/等级界面（挑战入口），False=地图传送入口。

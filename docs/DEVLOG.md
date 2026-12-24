@@ -1,3 +1,19 @@
+2026-12-24 v4.0.1.06（全量回归 + 口径修正，无功能改动）：
+- 注释/文档口径：BossBook/BookSelect/FarmEchoTask（working + host_patches 副本 + 插件镜像）与
+  CHANGELOG/DEVLOG/OKWWGB-vs-upstream 的「限时提前开放」改为真实机制（从原地区置顶到最前，同一时刻
+  只出现一处；解锁传送点或卡池结束后移回原地区；不再写"重复行/两处出现/主线没推也能打"）。
+- 插件 ok_coco_battle v2.5.1（仅 BossBook 注释修正），OKWW 内置副本同步，manifest 版本 2.5.1。
+- 总账计数修正：po/mo 710 条、stealthfw 21 个 py（列 maintenance/launch_prep）、更新清单 7559 条、
+  check_release_ready 37/37、config 版本行 v4.0.1.06；删除重复的 ok_coco_battle v2.4.0 条目。
+- 新 E2E tools/tests/e2e_upgrade_old_release.py：从严归档 v3.8.37.03 旧包（其自带旧 applier）走本地
+  HTTP（Range/无 Range 两模式）→ 真实 update_to_version 增量/全量更新到最新 → 与最新 share 解压树
+  逐文件比对：hard_diffs=0（595 写入/4 删除、root_files、stealth 全部一致）；允许差异仅 app.json 状态
+  （current_version 推进）、configs/Basic Options.json、stealth.json 用户标记、.update 日志。
+- E2E 探针退出崩溃修正：offscreen Qt 在 os._exit→ExitProcess(DLL detach) 触发 0xC0000005；探针改
+  TerminateProcess 保留退出码（隔离宿主/停用持久化两脚本），不再误报。
+- 构建 v4.0.1.06：share/update 双包 + sha + 更新索引；归档 v4.0.1.05；check_release_ready 37/37；
+  四套 E2E 全 PASS（isolated host / switch persist / updater local / old-release 双路径）。
+
 2026-12-24 v4.0.1.05（P1 6-9 + 插件停用重启 bug 修复）：
 - Bug：plugin_switches.json 停用 ok_coco_battle 后重启仍加载 tabs/tasks/AxisRecorder 钩子（E2E 发现）。
   TaskManager.load_imported_tasks 加 plugin_enabled 过滤；ok/core/task_manager.py 入 host_patches

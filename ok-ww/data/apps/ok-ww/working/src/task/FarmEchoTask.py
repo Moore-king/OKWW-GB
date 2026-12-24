@@ -375,7 +375,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.open_boss_book(category)
         # 2026-12-24：按名字找那一行点它自己的「前往/直接挑战」。游戏「限时提前开放」会把
         # 新/复刻材料首领放到最上面（按钮直接挑战），玩家解锁传送点后该分组消失、首领回到
-        # 默认顺序——按名字找才不受这种动态换位/重复行影响；名字为空或外文客户端按实际行数。
+        # 默认顺序——按名字找才不受这种动态置顶/移回原地区影响；名字为空或外文客户端按实际行数。
         is_team = click_book_target_by_name(self, category, target, serial_number)
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':

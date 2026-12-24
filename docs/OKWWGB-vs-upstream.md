@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.05，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.06，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.05**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.06**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 73 png | `working/assets/char_heads/` | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.5.0，内置 155 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.5.1，内置 152 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -37,7 +37,7 @@
 |---|---|---|
 | 1 | `config.py` | 版本行跟踪 + Moonlight 串流组（默认停用）+ 浏览器串流（云玩加）配置页（已停用）+ 浏览器/云游戏组 + `global_configs` 注册 + `windows` 三分支；保留 `GalGameTask` 在 onetime_tasks 列表；`plugin=True`、`version` 由 `upgrade_from_zip.patch_config` 写 |
 | 2 | `i18n/zh_CN/LC_MESSAGES/ok.po` | gettext 文案：Auto Start Game → 自动启动游戏；新增「游戏未运行，请先手动启动游戏」；并入上游新增条目 |
-| 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，698 条，gettext 回读通过） |
+| 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，710 条，gettext 回读通过） |
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json` |
 | 5 | `ok/ui/qt/plugins/PluginTab.py` | 插件管理页每卡片加「启用/停用插件」按钮（即时生效，`toggle_plugin`） |
 | 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏加宽 `COMPACT_WIDTH 60 → 78` |
@@ -66,23 +66,21 @@
   为兼容包装。**受保护**。
 - `working/src/task/GalGameTask.py`：上游 v3.8.39 删除，按维护者要求保留；含自有排程兜底补丁
   （主候选落空按休息优先扫三标签页、全落空保存空日程继续推进）；**受保护**。
-- `working/stealthfw/` 19 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
-  `browser_stream`、`capture_guard`、`cli`、`identity`、`input_guard`、`moonlight_stream`、`naming`、
-  `native`、`proc_guard`、`selfcheck`、`shadow`、`verres`、`watchdog`、`win_guard`）：
+- `working/stealthfw/` 21 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
+  `browser_stream`、`capture_guard`、`cli`、`identity`、`input_guard`、`launch_prep`、`maintenance`、
+  `moonlight_stream`、`naming`、`native`、`proc_guard`、`selfcheck`、`shadow`、`verres`、`watchdog`、
+  `win_guard`）：
   启动/影子运行时/进程窗口输入痕迹处理/任务等待与输入拟人化/资源守卫等；`moonlight_stream`、
   `browser_stream` 两套补丁默认停用（代码保留）。部署源 `stealth/files/` 由 `tools/sync_framework.py`
   同步到 `stealth/files/data/...`。
-  - 2026-12-24 备注：`CustomCharLoader` 不再需要宿主加密回退；`stealthfw` 未改，无需同步。
+  - 2026-12-24 备注：`CustomCharLoader` 不再需要宿主加密回退；stealthfw P0/P1 改动后已运行 `sync_framework.py` 同步部署源（`--check` 通过）。
 - `working/stealth.json`、`working/stealth_main.py`：隐蔽层配置与入口（`seed` 由 `.gitignore`
   的 skip-worktree 保护，不入库；打包时剥掉）。
 - `working/assets/home_background.jpg`：首页默认背景图。
 - `working/assets/char_heads/` 73 张 png：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.4.0 内置副本（上游 coco-ww v2.0.10 镜像
-  + 适配 OKWW-GB v4.0.1；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json`
-  例外；`check_release_ready.py` 核验 131 文件）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：COCO 插件 v2.5.0 内置副本（155 文件，含 `assets/templates/` 三张 Anna 特征模板）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.5.1 内置副本（152 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -103,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.03`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.06`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -129,18 +127,18 @@
   - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
     `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
   - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
-    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7536 条（纳入
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7559 条（纳入
     `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
     sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。
 
 ## 七、同步后自检清单
 
-1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 32/32；
+1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 37/37，以脚本实际输出为准）；
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
-5. 按 §二–§五 逐类核对：12 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 19 stealthfw +
+5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 21 stealthfw +
    char_heads 73 张 + home_background + ok_import 两插件逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。

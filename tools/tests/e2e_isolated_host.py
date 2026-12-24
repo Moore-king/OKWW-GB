@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.05_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.06_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.05_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.06_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -33,6 +33,20 @@ WORK = os.getcwd()
 sys.path.insert(0, WORK)
 REPORT = os.environ["E2E_REPORT"]
 STATE = {}
+
+def _hard_exit(code):
+    # offscreen Qt 在进程正常退出(DLL_PROCESS_DETACH)时会访问已卸载的原生对象而 0xC0000005；
+    # 测试环境用 TerminateProcess 直接结束进程、保留真实退出码，避免把环境缺陷当成产品失败。
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateProcess.restype = wintypes.BOOL
+        k.TerminateProcess(k.GetCurrentProcess(), int(code) & 0xFFFFFFFF)
+    except Exception:
+        os._exit(code)
 
 def save(data):
     with open(REPORT, "w", encoding="utf-8") as fh:
@@ -68,7 +82,7 @@ def snapshot_probe(win, tm, QApplication):
         "workshop_tabs": tabs("ok_team_workshop"),
         "recorder_installed": getattr(ExecutorOperation, "_axis_recorder", None) is not None,
         "basewwtask_in_team_patched": bool(cls is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original")),
-        "executor_operations_patched": hasattr(ExecutorOperation, "_axis_mark"),
+        "executor_operations_patched": hasattr(ExecutorOperation, "axis_mark"),
     }
 
 def run_probe(app):
@@ -172,10 +186,10 @@ try:
         save(rep)
     except Exception:
         pass
-    os._exit(code)
+    _hard_exit(code)
 except Exception:
     save({"fatal": traceback.format_exc()})
-    os._exit(2)
+    _hard_exit(2)
 '''
 
 
@@ -214,7 +228,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.05"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.06"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():

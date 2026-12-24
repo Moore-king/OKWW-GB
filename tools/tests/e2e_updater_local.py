@@ -31,9 +31,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
-DEFAULT_ZIP = DIST / "OKWW-GB_v4.0.1.05_share.zip"
+DEFAULT_ZIP = DIST / "OKWW-GB_v4.0.1.06_share.zip"
 INDEX = DIST / "okww-gb-win32-update.json"
-TARGET_VERSION = "v4.0.1.05"
+TARGET_VERSION = "v4.0.1.06"
 OLD_VERSION = "v4.0.1.03"
 
 RUNNER = r'''
