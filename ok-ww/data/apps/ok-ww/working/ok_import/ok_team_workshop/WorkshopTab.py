@@ -2015,29 +2015,59 @@ class CharacterCodeTab(CustomTab):
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
         dialog.exec()
 
+    def _workshop_download_urls(self, code):
+        """索引条目的下载地址候选：rawUrl / downloadUrl（旧服务器改写到主源 raw 完整路径）+ 主源 codes/<文件名> 兜底。"""
+        base = urlparse(WORKSHOP_TEAMS_ALL_URL)
+        prefix = base.path.rsplit("/", 1)[0]  # /<owner>/<repo>/<branch>
+        urls = []
+        for key in ("rawUrl", "downloadUrl"):
+            url = str(code.get(key) or "").strip()
+            if not url:
+                continue
+            parsed = urlparse(url)
+            # 旧服务器已下线：文件实际在主源仓库 codes/ 下，缺仓库/分支前缀的地址会 404
+            if parsed.hostname == "okwwcharcode.ok-script.com":
+                parsed = parsed._replace(scheme="https", netloc=base.netloc, path=prefix + parsed.path)
+                url = parsed.geturl()
+            if url not in urls:
+                urls.append(url)
+        filename = Path(str(code.get("filename") or "")).name
+        if filename.lower().endswith(".zip"):
+            fallback = f"{base.scheme}://{base.netloc}{prefix}/codes/{quote(filename)}"
+            if fallback not in urls:
+                urls.append(fallback)
+        return filename, urls
+
     def _import_workshop_code(self, code, parent):
-        url = code.get("rawUrl") or code.get("downloadUrl")
-        parsed = urlparse(str(url or ""))
-        # Published workshop indexes can still contain the previous server's URLs.
-        if parsed.hostname == "okwwcharcode.ok-script.com":
-            parsed = parsed._replace(netloc=urlparse(WORKSHOP_TEAMS_ALL_URL).netloc)
-            url = parsed.geturl()
-        allowed = (WORKSHOP_NET.is_allowed(url) if WORKSHOP_NET is not None
-                   else (parsed.scheme == "https" and parsed.hostname in WORKSHOP_ARCHIVE_HOSTS))
-        if not allowed:
+        filename, urls = self._workshop_download_urls(code)
+        if WORKSHOP_NET is not None:
+            urls = [url for url in urls if WORKSHOP_NET.is_allowed(url)]
+        else:
+            urls = [url for url in urls
+                    if urlparse(url).scheme == "https" and urlparse(url).hostname in WORKSHOP_ARCHIVE_HOSTS]
+        if not urls:
             show_info_bar(parent, self.tr("Workshop download URL is invalid."), title=self.tr("Error"), error=True)
             return
         try:
             if WORKSHOP_NET is not None:
-                # 索引里的 rawUrl 指向已下线仓库：WorkshopNet 会换仓库/换镜像并发取第一个成功的
-                content = WORKSHOP_NET.fetch_bytes([url], 20_000_000)
+                # 索引里的地址可能指向已下线仓库/旧服务器：WorkshopNet 会换仓库/换镜像并发取第一个成功的
+                content = WORKSHOP_NET.fetch_bytes(urls, 20_000_000)
             else:
-                with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
-                    content = response.read(20_000_001)
+                content = None
+                last_error = None
+                for url in urls:
+                    try:
+                        with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
+                            content = response.read(20_000_001)
+                        break
+                    except Exception as error:  # noqa: BLE001 单个地址失败继续试下一个
+                        last_error = error
+                if content is None:
+                    raise last_error or ValueError(self.tr("Workshop download URL is invalid."))
             if len(content) > 20_000_000:
                 raise ValueError(self.tr("Workshop archive is too large."))
             with tempfile.TemporaryDirectory() as temp_dir:
-                archive_path = Path(temp_dir) / Path(str(code.get("filename") or "team.zip")).name
+                archive_path = Path(temp_dir) / (filename or "team.zip")
                 archive_path.write_bytes(content)
                 self._preview_and_import_archive(archive_path, expected_team=None)
         except Exception as e:

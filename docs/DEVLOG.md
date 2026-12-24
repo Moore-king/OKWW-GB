@@ -23,6 +23,10 @@
 - 构建自查发现：build_share_zip 更新索引 notes 直接截 CHANGELOG（含 host_patches/stealthfw 等内部词）随公开
   index 下发；修复 changelog_notes 优先 docs/release-notes/<ver>.md + check_release_ready 增「更新索引说明
   无内部词」（38→39 项）；重建后 39/39，索引 notes 为公开说明；
+- 交互复查（12-25 01:xx）：软件+两插件互读实测——两加载器对现有 5 支队伍状态/代码/漂移判定一致；
+  工坊导出/导入/改码后 coco 识别一致；工坊全部切内置/切回导入 coco 判定正确；下载入库的存档两插件都能读；
+  `local_catalog_stamp` 对文件编辑/下载均变化；发现并修工坊插件 `_import_workshop_code` 旧服务器地址
+  只换域名缺仓库前缀（会 404）→ 升 v1.2.7 映射到主源 raw 完整路径 + 三候选兜底，内置副本同步；
 - 测试与构建结果见当日 memory。
 
 2026-12-24 v4.0.1.09（插件 v2.6.1：宿主任务查找/重复启动按钮/keybar 开关可见/安娜头像/总账）：

@@ -1,3 +1,10 @@
+## 1.2.7 — 2026-12-25
+- **下载地址兜底与 ok_coco_battle 对齐**：工坊页导入工坊队伍时，对索引里残留的旧服务器地址
+  `okwwcharcode.ok-script.com` 正确映射到主源 raw 仓库完整路径（原实现只换域名、保留
+  `/codes/...`，缺仓库/分支前缀会 404）；并同时尝试 `rawUrl`、`downloadUrl` 与主源
+  `codes/<文件名>` 兜底，支持镜像加速与仓库变体（旧 ok-oldking 仓库换社区快照），
+  与自动打本「下载要用的轴」采用同一套下载策略。
+
 ## 1.2.6 — 2026-12-24
 - **与 ok_coco_battle 插件共用队伍数据的兼容修复**：`vendor/CustomCharLoader.py` 的
   `set_team_code_mode` 切代码模式时清掉 `team.json` 里的 `builtin_copies`

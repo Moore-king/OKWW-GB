@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.7，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 30 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -79,7 +79,7 @@
 - `working/assets/home_background.jpg`：首页默认背景图。
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
-- `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
+- `working/ok_import/ok_team_workshop/`：工坊 v1.2.7 内置副本（11 文件）。
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.7.0 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
@@ -166,4 +166,5 @@
   展开档图标 x=15）；内置插件升级 ok_coco_battle v2.7.0（自动打本切页提速：方案 LRU 缓存 + planner/缓存优化 +
   PickCombo/LazyCombo；工坊三源并集 + 下载兜底/并发 + `local_catalog_stamp` 自动重读目录）；
   构建工具 `build_share_zip.changelog_notes` 更新索引 notes 改取 `docs/release-notes/<版本>.md`（防内部词公开），
-  `check_release_ready` 新增「更新索引说明无内部词」检查（38 → 39 项）。
+  `check_release_ready` 新增「更新索引说明无内部词」检查（38 → 39 项）；内置工坊插件同步 v1.2.7
+  （12-25 交互复查：旧下载服务器地址映射到主源 raw 完整路径 + `rawUrl`/`downloadUrl`/`codes/<文件名>` 兜底）。

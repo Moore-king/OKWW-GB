@@ -1,6 +1,6 @@
 # OKWW-GB 更新日志
 
-OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.6）+ 本项目的集成修复。
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.7）+ 本项目的集成修复。
 
 ## 版本号规则
 
@@ -39,7 +39,9 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
     `download_workshop_entries(workers=2)` 并发下载、原顺序串行写存档库；
   - 新增 `local_catalog_stamp()`（工坊缓存戳 + custom_teams/custom_team_variants 两层目录摘要），
     `EndgameTab.showEvent` 发现变化静默重读目录并重算；
-- **内置插件**：同步 ok_coco_battle v2.7.0（内置 163 文件与插件仓逐文件一致）；
+- **内置插件**：同步 ok_coco_battle v2.7.0（内置 163 文件与插件仓逐文件一致）+ ok-team-workshop-GB v1.2.7
+  （工坊导入下载地址兜底修复：旧服务器 `okwwcharcode.ok-script.com` 映射到主源 raw 完整仓库路径，
+  同时试 `rawUrl`/`downloadUrl`/主源 `codes/<文件名>`，与自动打本下载策略一致；11 文件逐文件一致）；
 - **更新索引说明改公开措辞**：`build_share_zip.changelog_notes` 优先取 `docs/release-notes/<版本>.md`
   （缺失才回退 CHANGELOG），并在 `check_release_ready.py` 新增「更新索引说明无内部词」检查（38 → 39 项）——
   此前更新索引 `notes` 直接截 CHANGELOG 开发向小节（含 `host_patches`/`stealthfw` 等词）随公开索引下发；
