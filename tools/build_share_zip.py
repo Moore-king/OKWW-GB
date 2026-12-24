@@ -136,7 +136,16 @@ def in_manifest(rel_str: str) -> bool:
 
 
 def changelog_notes(version: str) -> str:
-    """从 CHANGELOG.md 提取本版小节正文，作为更新说明。"""
+    """更新索引 notes：优先用公开措辞的发行说明 docs/release-notes/<版本>.md（与 Release 正文同源，
+    公开可读的更新索引不能带 CHANGELOG 的开发向内部词）；缺失时回退 CHANGELOG.md 本版小节。"""
+    notes_path = ROOT / "docs" / "release-notes" / f"{version}.md"
+    if notes_path.is_file():
+        try:
+            public = notes_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            public = ""
+        if public:
+            return public[:2000]
     try:
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     except OSError:

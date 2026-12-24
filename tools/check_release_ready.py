@@ -267,6 +267,9 @@ def main() -> int:
               f"index={str(full.get('sha256'))[:12]}… update={update_actual[:12]}…")
         check("更新索引 size 一致", full.get("size") == update_path.stat().st_size,
               f"index={full.get('size')}")
+        inotes = str(idx.get("notes") or "")
+        ihits = [w for w in PUBLIC_BAD_WORDS if w in inotes]
+        check("更新索引说明无内部词", not ihits, ", ".join(ihits[:6]))
 
     # 7. dist 保留最近 4 版发行包（维护者 2026-12-17 要求：旧版资源事故恢复用，
     #    不再"只留最新"删旧包——v3.8.31 头像事故靠 .27 旧包完成对账）。
