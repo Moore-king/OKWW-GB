@@ -1,3 +1,17 @@
+2026-12-24 v4.0.1.01（旧影子半残僵尸清理修复，群友反馈 C 盘越来越满）：
+- 实机取证（开发机残留）：LOCALAPPDATA\AppData\8311f52f（12-17，半残：无 owner/加载器/
+  app.json，仅 python312.dll+exe+app 联接）与两个 .stale-*（12-21，owner 已丢）均 7.2MB，
+  当前 cleanup_others dry-run 只认出 1 个正常影子 → 3 个僵尸永远漏扫（旧版删除中途失败
+  留下的）。代码审查另确认 _remove_shadow 第三轮把 owner.txt 和其余文件同批删，中途失败
+  可能丢 owner 造新僵尸；copy 模式（junction 失败）单影子 ~800MB（Lib 690M+app 125M）。
+- 修复 stealthfw/shadow.py：_SHADOW_NAME_RE（8hex + .stale- 套娃）为强指纹，shaped +
+  python312.dll 即候选（不再要求 owner/app.json/.py/app 联接）；_is_our_stale 丢 owner
+  的改名目录也进候选由 _belongs_to_us 裁定；_remove_shadow 明确 owner.txt 最后删；
+  _belongs_to_us 对 target 缺失孤儿按结构指纹；cleanup_* 父目录 scan 异常跳过不中断。
+- 验证：本机真实残留 dry-run 3 僵尸全命中；合成用例实删（正常/半残/无主stale 删除，
+  coco 影子与无关目录保留）通过。sync_framework 同步部署源；版本 v4.0.1.01；
+  manifest config patched_sha1 重算；重打包 share/update + sha + check_release_ready。
+
 2026-12-24 v4.0.1.00（上游同步 v3.8.37.03→v4.0.1 + 取消加密发行 + 刷4C选Boss修复 + 插件v2.4.0）：
 upgrade_from_zip --apply 成功；补丁冲突 4 文件三方合并（config.py/package_range.py/ok.po/ok.mo；
 ok.mo 用脚本按 GNU mo 重编 698 条 gettext 回读 PASS）；上游 3.8.39 删除 GalGameTask/RahaiBlocksTask/

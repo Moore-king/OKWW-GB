@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.00，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.01，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.00**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.01**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -100,7 +100,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.00`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.01`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；

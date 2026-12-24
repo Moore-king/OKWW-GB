@@ -632,16 +632,30 @@ LEGACY_PREFIXES = ("v3.8.",)
 # "ok-ww" / "okww" / "mcww" 都不是 "coco-ww-GB" 的子串，coco 那边也不会反过来命中。
 # mcww 是本项目改名 MCWW 之前的历史目录名。
 LEGACY_PATH_HINTS = ("okww", "ok-ww", "mcww")
+# 影子目录名固定格式：8 位小写 hex；改名腾位后追加 .stale-<时间戳>[-N]（可多层套娃）。
+# 名字形状本身就是强指纹（与本框架命名规则一致），用来认领"删到一半"的残留目录。
+_SHADOW_NAME_RE = re.compile(r"^[0-9a-f]{8}(?:\.stale-\d+(?:-\d+)?)*$")
 
 
 def _looks_like_shadow(path: str) -> bool:
-    """结构上像不像影子：解释器核心 + app 入口 + 至少一个标识/加载器文件。
+    """结构上像不像影子：解释器核心 + (规范目录名 或 app 入口/标识文件)。
 
-    %LOCALAPPDATA% 下的 Programs 等目录里常有别的软件（aDrive、Electron 应用…），
-    它们不会有 python312.dll + app 这种组合，所以不会误判。
+    %LOCALAPPDATA% 下的 Programs/Apps 等目录里常有别的软件（aDrive、Electron 应用…），
+    但不会出现 8 位 hex 目录名 + python312.dll 的组合，不会误判。
+
+    2026-12-24 修复（C 盘越用越满）：旧版删除中途失败（或历史版本先删了
+    owner.txt/加载器/app 联接）会留下"半残影子"——python312.dll + 宿主 exe 还在，
+    但 owner.txt / app.json / .py 加载器都没了；旧识别条件全部落空，这些目录
+    永远不再被清扫，每次启动换 seed 就多留一个（复制模式下单个可达 ~800MB）。
+    现在只要目录名符合影子命名格式（8 位 hex / .stale-*）且带解释器核心，
+    即认定为影子候选，再由 `_belongs_to_us` 做归属判断。
     """
     if not os.path.isfile(os.path.join(path, _RUNTIME_MARKER)):
         return False
+    name = os.path.basename(os.path.normpath(path))
+    shaped = bool(_SHADOW_NAME_RE.match(name))
+    if shaped:
+        return True
     if not os.path.lexists(os.path.join(path, "app")):
         return False
     if any(os.path.exists(os.path.join(path, name)) for name in _IDENTITY_MARKERS):
@@ -1002,9 +1016,12 @@ _LOADER_POOL = {name.lower() for name in (
 
 
 def _has_shadow_signature(path: str) -> bool:
-    """结构指纹确认：不依赖 owner / 版本 / 路径，专治标识引入前的老影子。"""
+    """结构指纹确认：不依赖 owner / 版本 / 路径，专治标识引入前/删到一半的老影子。"""
     if not os.path.isfile(os.path.join(path, _RUNTIME_MARKER)):
         return False
+    name = os.path.basename(os.path.normpath(path))
+    if _SHADOW_NAME_RE.match(name):
+        return True
     if not os.path.lexists(os.path.join(path, "app")):
         return False
     try:
@@ -1038,7 +1055,8 @@ def _belongs_to_us(path: str, target: str | None, current_app: str | None) -> bo
     # 安装目录被改名时上面线索都会失效。最后一道保险只用于**指向已消失安装**的孤儿：
     # 没有活着的安装依赖它，删掉绝不会误伤另一项目正在用的影子；正在运行的另有
     # _is_in_use 兜底。覆盖安装（目标就是当前安装）已由上面的 current_app 分支认领。
-    if target and not os.path.isdir(target):
+    # 2026-12-24：app 联接已经被摘掉的半残孤儿（target=None）同样按结构指纹认领。
+    if not target or not os.path.isdir(target):
         return _has_shadow_signature(path)
     return False
 
@@ -1140,8 +1158,15 @@ def _remove_shadow(path: str) -> bool:
                 except FileNotFoundError:
                     pass
         for entry in entries:
-            if os.path.lexists(entry.path) and entry.is_file(follow_symlinks=False):
+            if os.path.lexists(entry.path) and entry.is_file(follow_symlinks=False) \
+                    and entry.name.lower() != _OWNER_FILE:
                 _try_unlink(entry.path)
+        # owner.txt 必须最后一个删（2026-12-24）：它是下次清扫认领归属的最后锚点。
+        # 以前它和其余标记在同一个循环里按 scandir 顺序删，中途有文件删不掉时
+        # owner 可能已经被删掉 → 目录变成"无主半残僵尸"，永不被清扫。
+        owner_path = os.path.join(path, _OWNER_FILE)
+        if os.path.lexists(owner_path):
+            _try_unlink(owner_path)
         try:
             os.rmdir(path)
         except FileNotFoundError:
@@ -1466,7 +1491,12 @@ def _is_our_stale(path: str) -> bool:
         peeled = True
     if not peeled or not stem:
         return False
-    return _owner(path) == SHADOW_OWNER
+    if _owner(path) == SHADOW_OWNER:
+        return True
+    # 2026-12-24：改名目录可能在新版 owner-last 规则前就被删掉了 owner.txt（半残僵尸）。
+    # 名字形状符合 (.stale-) 且目录名是规范影子名，先放进候选，归属仍由
+    # _belongs_to_us（路径线索/结构指纹/owner）最终裁定，不会动别项目的活影子。
+    return bool(_SHADOW_NAME_RE.match(os.path.normpath(name)))
 
 
 def _log_holders(path: str, rename_failed: bool = False) -> None:
@@ -1542,7 +1572,12 @@ def cleanup_orphans(current_root: str | None = None, current_app: str | None = N
     for parent in (parents or naming.shadow_parents()):
         if not os.path.isdir(parent):
             continue
-        for entry in os.scandir(parent):
+        try:
+            parent_entries = list(os.scandir(parent))
+        except OSError as error:
+            logger.debug("shadow parent scan skipped %s: %s", parent, error)
+            continue
+        for entry in parent_entries:
             if not entry.is_dir(follow_symlinks=False):
                 continue
             path = entry.path
@@ -1627,7 +1662,12 @@ def cleanup_others(current_root: str, current_app: str | None = None,
     for parent in (parents or naming.shadow_parents()):
         if not os.path.isdir(parent):
             continue
-        for entry in os.scandir(parent):
+        try:
+            parent_entries = list(os.scandir(parent))
+        except OSError as error:
+            logger.debug("shadow parent scan skipped %s: %s", parent, error)
+            continue
+        for entry in parent_entries:
             if not entry.is_dir(follow_symlinks=False):
                 continue
             path = entry.path
