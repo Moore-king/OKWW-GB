@@ -1,3 +1,19 @@
+2026-12-24 v4.0.1.03（ok_coco_battle v2.5.0 + 工坊 v1.2.6 适配与交互）：
+- 关键修复（实测发现）：插件镜像缺 16 个角色文件走宿主兜底，导致 coco_src.char.CharFactory
+  混入宿主 BaseChar 子类、CustomCharLoader 队伍代码导入 `from src.` 继承宿主 BaseChar
+  过不了继承校验 → 5 个现有导入型队伍全部回退内置。修复：补齐 18 个 v2.0.10 角色文件
+  （全部继承 coco BaseChar）；CustomCharLoader 执行前把 src. 导入改写 coco_src.；
+  _normalize_code/code_digest/read_builtin_char_code 统一回退 src 写法；builtin_code_history
+  追加宿主内置代码摘要（8 条）；工坊 vendor set_team_code_mode 清旧 builtin_copies。
+  验证：5 队伍逐成员加载 OK；工坊新建/导入/切内置/切导入往返 OK；59 角色全部 coco BaseChar。
+- AxisRecorderTask 注册进 manifest tasks（触发任务，默认开启同上游）；生产布局宿主 python
+  实跑 after_init 安装 recorder / on_destroy 卸载（patch 6/6 命中、holder 挂摘正常）。
+  范围只 patch coco_src 引擎（coco 打本+手打）；宿主自动战斗/刷4C 不记录（按批准方案 A）。
+- EndgameTab 矩阵 UI 补 4 项（target/retry/luck/coco）并只在全自动分析显示；Anna 164 行 +
+  YangYangSp 入镜像；Anna 模板放插件 assets/templates 走 ok_coco_battle/ 命名空间，FeatureSet
+  实测解析出的 box 正确；HomeTab 队伍代码按钮路由实测：工坊页存在→切换，缺失→提示。
+- 内置同步：ok_coco 155 文件 / workshop 11 文件逐文件一致；版本 bumps；重建双包 38/38。
+
 2026-12-24 v4.0.1.02（工坊新角色中文名 + 内置工坊 v1.2.5）：
 - 原因定位：原版 coco-ww 显示中文是它自己的 i18n zh_CN po 末尾有 Lily/Anna/Qingxiao/Suoming
   四条（莉莉/安娜/清宵/锁暝）；OKWW-GB 宿主 po（官方 ok-ww v4.0.1 + 合并补丁）缺这 4 条，

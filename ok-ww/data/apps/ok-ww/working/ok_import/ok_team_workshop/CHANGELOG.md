@@ -1,3 +1,9 @@
+## 1.2.6 — 2026-12-24
+- **与 ok_coco_battle 插件共用队伍数据的兼容修复**：`vendor/CustomCharLoader.py` 的
+  `set_team_code_mode` 切代码模式时清掉 `team.json` 里的 `builtin_copies`
+  （coco-ww v2.0.10 加载器记录的内置代码副本摘要）。工坊切模式会改写代码文件，
+  旧摘要过期会让 coco 侧把刚切回内置的代码误判成手改过的自定义代码。
+
 ## 1.2.5 — 2026-12-24
 - **修复新角色在工坊里显示英文/拼音**（如 Anna / Lily / Qingxiao / Suoming）：这些角色的
   中文译名在宿主 ok-ww 的翻译表里缺失，插件中文（zh_CN / zh_TW）回退表补上官方译名

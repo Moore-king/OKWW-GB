@@ -59,7 +59,7 @@
     {
       "path": "config.py",
       "base_sha1": "3f9214c7fcd534da9de34b35322c4b39d696901c",
-      "patched_sha1": "d5404a4fb4436de08363f56f2061b57d13cc75fe",
+      "patched_sha1": "9a62fcb0d1bb1bc1aaa8bd7193bf809d006e7942",
       "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行"
     },
     {

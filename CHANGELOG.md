@@ -1,6 +1,6 @@
 # OKWW-GB 更新日志
 
-OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.5）+ 本项目的集成修复。
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.6）+ 本项目的集成修复。
 
 ## 版本号规则
 
@@ -12,7 +12,27 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.1.02**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+当前版本：**v4.0.1.03**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+
+## v4.0.1.03 — 2026-12-24
+
+**内置插件适配与交互修复（ok_coco_battle v2.5.0 + ok-team-workshop-GB v1.2.6）**
+
+- **两插件共用的队伍代码修复**：ok_coco_battle 加载 `configs/custom_teams` 队伍代码时
+  把 `src.` 导入改写为 `coco_src.`，修复导入型队伍代码继承宿主 BaseChar 导致继承校验失败、
+  全部回退内置代码的问题；内置代码比较/摘要/写出统一回退 `src` 写法，工坊、宿主与
+  原版 coco-ww 导出的队伍代码互通；补齐镜像 16 个角色文件（59 个角色全部继承 coco
+  BaseChar），宿主 5 个实际队伍逐成员加载通过；
+- **ok_coco_battle HomeTab「队伍代码」按钮**：定位 ok-team-workshop-GB 页面，未启用工坊时
+  明确提示；工坊 `vendor/CustomCharLoader.py` 切代码模式清理过期 `builtin_copies`；
+- **跑轴记录接入**：manifest 注册触发任务 `coco_src.recorder.AxisRecorder`（「跑轴记录」，
+  默认开启同上游），记录 coco 打本 + 手打模式到 `logs/axis_runs`，实机宿主布局安装/卸载
+  验证通过；范围不含宿主自带自动战斗/刷 4C（避免 patch 宿主战斗类）；
+- **矩阵全自动分析 UI 补齐**：「总分到」「每队最多重打」「估计多拿 X 分也重打」「椰果轴凹 N 次」；
+- **角色同步**：镜像 Anna（完整双打法）与 YangYangSp（声骸修复），Anna 的 3 个特征模板放入
+  插件 `assets/templates/` 并按 `ok_coco_battle/` 命名空间引用（宿主 `Labels.py` 零改动）；
+- 插件仓推送：ok_coco_battle v2.5.0、ok-team-workshop-GB v1.2.6；内置副本逐文件一致
+  （ok_coco_battle 155 文件、ok_team_workshop 11 文件）。
 
 ## v4.0.1.02 — 2026-12-24
 

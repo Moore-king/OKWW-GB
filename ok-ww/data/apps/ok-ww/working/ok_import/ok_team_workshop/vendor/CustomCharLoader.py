@@ -214,6 +214,10 @@ def set_team_code_mode(team, mode):
     class_names = normalize_team(team)
     manifest = read_team_manifest(class_names)
     manifest["code_mode"] = TEAM_CODE_MODE_IMPORT if mode == TEAM_CODE_MODE_IMPORT else TEAM_CODE_MODE_BUILTIN
+    # coco-ww v2.0.10 的加载器会在 team.json 记 builtin_copies（切内置时写进目录的内置代码
+    # 摘要）；工坊切换模式会改写代码文件，旧摘要就过期了，必须清掉，否则 coco 侧会拿旧摘要
+    # 把刚切回内置的代码误判成手改过的自定义代码。让 coco 按当前代码重新识别。
+    manifest.pop("builtin_copies", None)
     return write_team_manifest(class_names, manifest)
 
 
