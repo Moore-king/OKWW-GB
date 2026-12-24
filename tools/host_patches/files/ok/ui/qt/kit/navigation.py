@@ -49,8 +49,9 @@ def _diagonal_blend(base: QPixmap, top: QPixmap, progress: float) -> QPixmap:
     return pixmap
 
 EXPANDED_WIDTH = 216
-COMPACT_WIDTH = 78  # 用户反馈 60 太窄（2026-12-14）：加宽图标栏，图标仍居中
+COMPACT_WIDTH = 64  # 图标档宽度：60 偏窄(12-14)、78 偏宽(12-24) 取中，图标仍居中
 ICON_TEXT_SPACING = 8
+COMPACT_RIGHT_MARGIN = 4  # 折叠档隐藏文字后右侧只留角标位，避免图标被挤压
 COLLAPSE_DURATION = 180
 # The sidebar highlight often travels far, so it moves faster than tab indicators.
 NAV_INDICATOR_DURATION = 150
@@ -89,9 +90,10 @@ class NavItem(QPushButton):
 
         # Fixed margins and a trailing spacer keep the icon in place while the
         # sidebar width animates and the label is hidden.
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(ICON_LEFT, 0, 12, 0)
-        layout.setSpacing(ICON_TEXT_SPACING)
+        self._layout = QHBoxLayout(self)
+        self._layout.setContentsMargins(ICON_LEFT, 0, 12, 0)
+        self._layout.setSpacing(ICON_TEXT_SPACING)
+        layout = self._layout
         layout.addWidget(self.icon_label)
         layout.addWidget(self.text_label, 1)
         layout.addStretch(0)
@@ -133,6 +135,9 @@ class NavItem(QPushButton):
 
     def set_compact(self, compact: bool) -> None:
         self.text_label.setVisible(not compact)
+        # 折叠档走图标栏窄边距，保持图标位置不变（左距固定），仅收掉右侧留白与图文间距。
+        self._layout.setContentsMargins(ICON_LEFT, 0, COMPACT_RIGHT_MARGIN if compact else 12, 0)
+        self._layout.setSpacing(0 if compact else ICON_TEXT_SPACING)
 
     def _on_toggled(self, checked: bool) -> None:
         set_style_property(self.text_label, "selected", checked)

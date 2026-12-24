@@ -1,3 +1,25 @@
+2026-12-25 v4.0.1.10（侧栏宽度 64 / 自动打本切页提速 / 工坊三源联动；插件 v2.7.0）：
+- 维护者截图反馈 4 项：
+  1) 侧栏折叠偏宽：COMPACT_WIDTH 78->64，折叠档 NavItem 右边距 12->4、间距 8->0，图标 ICON_LEFT=13
+     仍居中（离屏实测图标中心/侧栏中心=32.0/32.0）；host_patches 第 6 条 + files/ 副本 + 总账同步；
+     说明：首页自动战斗开关与刷 4C 页签/开始按钮走宿主 tasks_page API 操作宿主 AutoCombatTask/FarmEchoTask，
+     交互语义同原版 okww（卡片 UI 为插件自绘）；
+  2) 自动打本深塔/矩阵/海墟切换卡顿：planner（member_profile lru_cache、_fits/_spend/bound/search 三成员内联）、
+     tower_buffs.floor_gain/wastes_tokens.token_gain/preference 缓存、characters.team_modes 快路径；
+     EndgameTab _plan_cache LRU16、_cached_suggested、_show_plan 去重、setUpdatesEnabled、PickCombo 直承
+     QComboBox、LazyCombo（_buff_combo/_token_combo 延迟弹层）；离屏切页 0.72~0.83s->0.05~0.27s（缓存
+     0.05~0.09s），矩阵/海墟方案 0.73~0.83/0.77s -> 0.26/0.19s（bench_plan3/bench_ui4）；
+  3) 工坊交互：插件 char/Workshop.py 重写为三源并发并集（主源+derek+yamada；97 条 vs 原 80）、镜像前缀/
+     仓库变体/jsDelivr 并发、旧域名重写、12h 缓存；team_code.download_workshop_entries(workers=2)；
+     axis_catalog.local_catalog_stamp + EndgameTab.showEvent 自动重读目录；实测 yamada 独有
+     Aemeath_Cartethyia_Denia_なななのです_1.1.1.zip 与 derek 独有 Aemeath_Lynae_Mornye_楽山_1.0.0.zip 可下载入库；
+  4) 三源更新核对：GitHub latest v4.0.1.09 四资产 digest、CNB/AtomGit stable 资产与本地一致（以本轮实测为准）。
+- 插件：manifest v2.7.0；CHANGELOG/README/docs/适配改动总账（§2.7 工坊联动/§2.8 性能）/上游合并说明同步；
+- 宿主：内置插件 163 文件全量同步（diff -rq 零差异）；config.py 版本行 + files/ 副本 + manifest
+  config patched_sha1 重算 + app.json current_version；E2E 默认包名/版本常量 4.0.1.10；README/CHANGELOG/
+  OKWWGB-vs-upstream（v4.0.1.10 + §八记录）+ release-notes/v4.0.1.10.md（公开措辞）；
+- 测试与构建结果见当日 memory。
+
 2026-12-24 v4.0.1.09（插件 v2.6.1：宿主任务查找/重复启动按钮/keybar 开关可见/安娜头像/总账）：
 - 问题（维护者截图反馈）：
   1) 首页右上角两个「启动」：OKWW-GB 全局运行栏始终显示，插件 HomeTab 又画了自己的 run_button

@@ -12,7 +12,34 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.1.09**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+当前版本：**v4.0.1.10**（上游基线 ok-ww v4.0.1，2026-12-25 更新）
+
+## v4.0.1.10 — 2026-12-25
+
+**侧栏折叠宽度调整 + 自动打本切页提速 + 工坊三源联动（内置插件 ok_coco_battle v2.7.0）**
+
+- **左侧导航栏折叠宽度 78 → 64**（host_patches 第 6 条 `ok/ui/qt/kit/navigation.py`）：折叠档
+  `NavItem` 右边距 12 → 4、图文间距 8 → 0，图标仍按 `ICON_LEFT` 居中；折叠后图标栏 64px
+  （78px 偏宽留白），展开仍 216px，过渡动画不变；
+- **自动打本深塔/矩阵/海墟切换卡顿**（插件 `EndgameTab.py` + `src_mirror/src/endgame/*`）：
+  - 方案 LRU 缓存（16 条，键 = 玩法 + 选项 + 角色库 JSON + 目录 id）、同方案对象去重、
+    整表重建期间 `setUpdatesEnabled(False)`、`PickCombo` 直接继承 `QComboBox`、
+    新增 `LazyCombo`（首次打开弹层才建 `QListView`/主题）；
+  - `planner`：`member_profile` 缓存、`_fits/_spend` 与 `best_packing` 的 `bound`/`search`
+    三成员内联快速路径；`tower_buffs.floor_gain`/`wastes_tokens.token_gain`/`preference` 缓存；
+    `characters.team_modes` 跳过非双形态角色；
+  - 离屏实测：切页签 0.72~0.83s → 0.05~0.27s（命中缓存 0.05~0.09s）；矩阵/海墟方案生成
+    0.73~0.83s / 0.77s → 0.26s / 0.19s；
+- **工坊三源并集与联动**（插件 `char/Workshop.py` 重写 + `axis_catalog.py`/`team_code.py`）：
+  - 索引三源并发并集（主源 `wk321425/coco-ww-char-code` + `derek3411888` + `yamadafz`，主源优先），
+    实测 97 条（原单源 80 条）；镜像前缀 + 仓库变体 + jsDelivr 并发下载、域名白名单、
+    旧域名 `okwwcharcode.ok-script.com` 重写、12h 本地缓存（`cache/char/workshop_net/`）；
+  - 「刷新工坊索引」强制刷新并写 `cache/endgame/workshop_codes.json`；「下载要用的轴」改
+    `download_workshop_entries(workers=2)` 并发下载、原顺序串行写存档库；
+  - 新增 `local_catalog_stamp()`（工坊缓存戳 + custom_teams/custom_team_variants 两层目录摘要），
+    `EndgameTab.showEvent` 发现变化静默重读目录并重算；
+- **内置插件**：同步 ok_coco_battle v2.7.0（内置 163 文件与插件仓逐文件一致）；
+- 测试：`test_stealthfw.py` 29 项、`test_keybar.py` 58 项、四套 E2E 全过（见 DEVLOG）。
 
 ## v4.0.1.09 — 2026-12-24
 

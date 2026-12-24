@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.09，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.10，2026-12-25）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.09**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.10**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 13 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.6.1，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -40,7 +40,7 @@
 | 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，710 条，gettext 回读通过） |
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json` |
 | 5 | `ok/ui/qt/plugins/PluginTab.py` | 插件管理页每卡片加「启用/停用插件」按钮（即时生效，`toggle_plugin`） |
-| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏加宽 `COMPACT_WIDTH 60 → 78` |
+| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）；折叠档 `NavItem` 右边距 `12 → 4`、图文间距 `8 → 0`，图标仍按 `ICON_LEFT` 居中 |
 | 7 | `ok/core/start_controller.py` | 自动启动游戏门禁 `_may_launch_game`：Basic Options 开关关闭且游戏未运行时 `_do_start` 不代启、提示手动启动；任务内 `start_device` 重启路径不受影响 |
 | 8 | `ok/util/GlobalConfig.py` | `Auto Start Game When App Starts` 默认 `False → True`（2026-12-16 维护者要求） |
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
@@ -80,7 +80,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.1 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.7.0 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -101,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.09`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.10`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -143,7 +143,7 @@
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24 后续版本记录（v4.0.1.04 → v4.0.1.09）
+## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.10）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -161,3 +161,6 @@
 - **v4.0.1.09**：插件 v2.6.1（`_task` 按类名回退修复自动战斗卡片/刷4C 页签隐藏及 keybar 开关不可见；
   HomeTab 隐藏与宿主全局运行栏重复的启动按钮/状态胶囊）；补 `assets/char_heads/Anna.png`（74 张）；
   新增插件 `docs/适配改动总账.md`。
+- **v4.0.1.10**：host_patches 第 6 条 `ok/ui/qt/kit/navigation.py` 折叠宽度 78 → 64（折叠档右边距 12 → 4、
+  间距 8 → 0，图标仍居中）；内置插件升级 ok_coco_battle v2.7.0（自动打本切页提速：方案 LRU 缓存 +
+  planner/缓存优化 + PickCombo/LazyCombo；工坊三源并集 + 下载兜底/并发 + `local_catalog_stamp` 自动重读目录）。
