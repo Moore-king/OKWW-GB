@@ -1,11 +1,11 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.08，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.09，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.08**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.09**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
-> `assets/char_heads/` 73 张（.gitignore 排除但随包且受保护）；上游缺失 0 个**
+> `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
@@ -22,8 +22,8 @@
 | stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
-| 插件头像资源 | 73 png | `working/assets/char_heads/` | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.5.1，内置 152 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.6.1，内置 157 文件与插件仓一致）；`ok_team_workshop`（v1.2.6，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -56,7 +56,7 @@
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
 `ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
-## 三、自有新增/替换文件（不在官方 zip 中，163 个 git 跟踪 + char_heads 73 张）
+## 三、自有新增/替换文件（不在官方 zip 中，163 个 git 跟踪 + char_heads 74 张）
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
@@ -77,10 +77,10 @@
 - `working/stealth.json`、`working/stealth_main.py`：隐蔽层配置与入口（`seed` 由 `.gitignore`
   的 skip-worktree 保护，不入库；打包时剥掉）。
 - `working/assets/home_background.jpg`：首页默认背景图。
-- `working/assets/char_heads/` 73 张 png：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
+- `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.6 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.0 内置副本（157 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.6.1 内置副本（157 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -101,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.08`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.09`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -139,6 +139,25 @@
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
 5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 23 stealthfw +
-   char_heads 73 张 + home_background + ok_import 两插件逐文件一致 + config/root_files；
+   char_heads 74 张 + home_background + ok_import 两插件逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
+
+## 八、2026-12-24 后续版本记录（v4.0.1.04 → v4.0.1.09）
+
+> 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
+
+- **v4.0.1.04**：stealthfw P0（不再每次启动写 Defender 排除项；影子/日志名按安装路径稳定；
+  Lib/app 禁止静默复制兜底；artifact_guard 精确路径 + UserAssist 默认关；单测 18 项）。
+- **v4.0.1.05**：`ok/core/task_manager.py` 插件停用过滤（host_patches 第 13 条）；
+  stealthfw P1（启动链合并 `launch_prep.py`、自检范围声明 + 6 项新检查、浮窗白名单、串流模块懒加载）。
+- **v4.0.1.06**：注释/文档口径修正（限时提前开放机制）；插件 v2.5.1；新增旧版升级 E2E
+  （v3.8.37.03→最新 增量/全量双路径 hard_diff=0）。
+- **v4.0.1.07**：行为层第一批（`stealthfw/rhythm.py` 双侧有界等待抖动/流程停顿/周期停顿、
+  `stealthfw/behavior_stats.py` 观测写 `logs/behavior_stats.jsonl`、`input.min_gap_ms`）；
+  stealthfw 自有层 21→23 个 py。
+- **v4.0.1.08**：内置插件 v2.6.0（keybar 悬浮按键框：镜像 5 文件、HomeTab 开关/位置、dispose 生命周期）；
+  补齐 34 个此前漏 `git add -f` 的内置插件文件到宿主 git。
+- **v4.0.1.09**：插件 v2.6.1（`_task` 按类名回退修复自动战斗卡片/刷4C 页签隐藏及 keybar 开关不可见；
+  HomeTab 隐藏与宿主全局运行栏重复的启动按钮/状态胶囊）；补 `assets/char_heads/Anna.png`（74 张）；
+  新增插件 `docs/适配改动总账.md`。

@@ -1,3 +1,26 @@
+2026-12-24 v4.0.1.09（插件 v2.6.1：宿主任务查找/重复启动按钮/keybar 开关可见/安娜头像/总账）：
+- 问题（维护者截图反馈）：
+  1) 首页右上角两个「启动」：OKWW-GB 全局运行栏始终显示，插件 HomeTab 又画了自己的 run_button
+     +status_chip，两者都调 og.main_window.run_bar.toggle_executor（逻辑不冲突，纯重复）。
+     修复：HomeTab._sync_host_run_bar() 检测到宿主 run_bar 时 hide status_chip/run_button（showEvent 调）。
+  2) keybar 开关找不到：HomeTab._auto_task() 用 get_task_by_class(coco_src.task.AutoCombatTask) 匹配，
+     宿主任务类是 src.task.AutoCombatTask（模块名不同）→ None → _refresh_combat 把 combat_card 整张
+     setVisible(False)，开关跟着消失；_farm_task 同理（刷4C页签空）。修复 _task()：类对象取不到时
+     get_task_by_class_name(name) 回退 + 任务列表按类名。
+  3) 安娜头像灰块：宿主 working/assets/char_heads 缺 Anna.png（上游 coco-ww 有）；从 coco-ww 同源拷贝
+     （检查仅缺这 1 张，现根目录 59 png + cards/variants 15 = 74）。
+- 文档：插件新增 docs/适配改动总账.md（表格化列出相对原版 coco-ww v2.0.10 的全部适配：
+  自有文件/命名空间/角色 18 文件+CustomCharLoader/战斗 Onnx+CombatCheck+FKeyStart+globals+任务/
+  录制 recorder+AxisRecorder/keybar 5 文件/HomeTab+EndgameTab UI 适配/资源/测试/维护规则）；
+  README 链接；docs/keybar适配说明.md 与 docs/上游v2.0.10合并说明.md 修正过时口径；
+  插件 manifest v2.6.1，提交 d375c5c 已推。
+- 宿主：内置插件 163 文件全量同步（复制 7：CHANGELOG/HomeTab/manifest/README/docs×3）；
+  OKWWGB-vs-upstream 更新 v4.0.1.09/插件 v2.6.1/头像 74 张 + 新增「八、v4.0.1.04→.09 后续版本记录」；
+  char_heads 74 张 gitignore 不入库（强加？本轮先按历史不强制入库，见后续）。
+- 验证：keybar 58 项、stealthfw 29 项、隔离宿主 E2E（增 auto_task_found/farm_task_found/
+  combat_card_hidden=false/keybar_toggle_hidden=false/run_button_hidden=true/status_chip_hidden=true）
+  待跑；其余 E2E 同轮复跑。
+
 2026-12-24 v4.0.1.08（插件 v2.6.0：keybar 悬浮按键框）：
 - 插件镜像 src_mirror/src/keybar/{__init__,bar,flow,row,watch}.py（上游 coco-ww v2.0.10 5 文件，
   import 改写 coco_src：bar.gamelog / row.endgame.characters / watch.recorder+CombatCheck+BaseWWTask；

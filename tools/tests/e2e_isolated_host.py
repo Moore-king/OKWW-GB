@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.08_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.09_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.08_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.09_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -112,16 +112,31 @@ def run_probe(app):
         kb = {"home_found": home is not None}
         report["keybar"] = kb
         if home is not None:
+            # 先切到首页页签，触发真实 showEvent（隐藏重复运行栏控件 + refresh + 建 keybar）
+            try:
+                win.switch_to(home)
+                for _ in range(8):
+                    QApplication.processEvents(); time.sleep(0.05)
+            except Exception as exc:
+                kb["switch_error"] = repr(exc)
             home._ensure_key_bar()
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.03)
             bar = getattr(home, "_key_bar", None)
+            auto_task = home._auto_task()
             kb.update({
                 "created": bar is not None,
                 "toggle_attr": hasattr(home, "keybar_toggle"),
                 "place_attr": hasattr(home, "keybar_place_button"),
                 "default_show": home.config.get("Keybar Show", None),
                 "default_place": home.config.get("Keybar Place", None),
+                "auto_task_found": auto_task is not None,
+                "auto_task_type": type(auto_task).__name__ if auto_task is not None else None,
+                "farm_task_found": home._farm_task() is not None,
+                "combat_card_hidden": bool(home.combat_card.isHidden()),
+                "keybar_toggle_hidden": bool(home.keybar_toggle.isHidden()),
+                "host_run_button_hidden": bool(home.run_button.isHidden()),
+                "host_status_chip_hidden": bool(home.status_chip.isHidden()),
             })
             if bar is not None:
                 home.config["Keybar Show"] = True
@@ -322,7 +337,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.08"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.09"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():
@@ -412,6 +427,12 @@ def main() -> int:
               "exit: behavior_stats.jsonl not written")
         kb = report.get("keybar") or {}
         check(kb.get("home_found") and kb.get("created"), f"keybar not created: {kb}")
+        check(kb.get("auto_task_found") is True and kb.get("farm_task_found") is True,
+              f"host tasks not found from HomeTab: {kb}")
+        check(kb.get("combat_card_hidden") is False and kb.get("keybar_toggle_hidden") is False,
+              f"combat card/keybar toggle hidden on host: {kb}")
+        check(kb.get("host_run_button_hidden") is True and kb.get("host_status_chip_hidden") is True,
+              f"duplicate start button/status chip still visible: {kb}")
         check(kb.get("toggle_attr") and kb.get("place_attr"), f"keybar controls missing: {kb}")
         check(kb.get("default_show") is False and kb.get("default_place") == "上方",
               f"keybar defaults wrong: {kb}")
