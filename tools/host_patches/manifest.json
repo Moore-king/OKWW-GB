@@ -9,12 +9,6 @@
       "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
     },
     {
-      "path": "ok/core/task_manager.py",
-      "base_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
-      "patched_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
-      "note": "插件启停开关: load_imported_tasks 跳过停用插件, load_import_folder 自动恢复启用 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-21 v3.8.37 同步: 三方合并零冲突, base=官方 v3.8.37, 路径修正为 working 相对 | 2026-12-24: 移除加密容器 digest 回退（停止加密发行）"
-    },
-    {
       "path": "ok/ui/qt/kit/navigation.py",
       "base_sha1": "a43d2c960b64bd2c746b997f30fbfd87637485d2",
       "patched_sha1": "3155afd20406ac226239cb168180300eadfb99c6",
