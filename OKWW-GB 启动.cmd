@@ -30,14 +30,15 @@ set "DO_ROTATE=1"
 for %%A in (%*) do (
     if /I "%%~A"=="-Restore" set "DO_ROTATE=0"
 )
-
+set "OKWW_GB_ROTATE=%DO_ROTATE%"
+set "OKWW_GB_ENTRY=%~dp0stealth\run.ps1"
 if "%DO_ROTATE%"=="1" (
     echo.
     echo [identity] rotating seed before launch...
-    "%~dp0ok-ww\data\apps\ok-ww\python\python.exe" -c "import sys; sys.path.insert(0, r'%CD%'); import seed_rotator; seed_rotator.rotate()"
 )
-
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0stealth\run.ps1" %*
+rem P1-6: one entry; script text is loaded through the env path so the child
+rem command line carries neither the install path nor the launcher folder.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([ScriptBlock]::Create([IO.File]::ReadAllText($env:OKWW_GB_ENTRY))) %*"
 set "RC=%ERRORLEVEL%"
 rem Same behavior as existing launcher: on clean exit stay 6s to show result;
 rem on failure/exposure keep the window open for troubleshooting.

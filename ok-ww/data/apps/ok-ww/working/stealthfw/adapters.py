@@ -36,12 +36,26 @@ import sys
 import threading
 
 from stealthfw import enabled, naming, setting
-# ---- moonlight 适配组（未完善，默认停用，维护者 2026-12-19 决定）----
-# 代码保留等人开发；补丁从 apply() 列表注释掉，运行时零影响。
-# 重新启用：把 apply() 里对应四行取消注释即可（卸载链已对称保留，装卸幂等）。
-from stealthfw.moonlight_stream import (patch_moonlight_stream, patch_dm_find_hwnd,
-                                        patch_live_window_switch, patch_wgc_win10)
-from stealthfw.browser_stream import patch_browser_stream, unpatch_browser_stream
+# 2026-12-24 P1-9：moonlight_stream / browser_stream（合计约 2200 行）已停用，改为
+# 懒加载：apply() 不再默认 import，只有重新启用对应补丁时才按需导入，减少启动
+# 成本、包体内存占用与静态扫描面。下面的惰性引用保留原有调用名。
+def _stream_patch(name):
+    def call(*args, **kwargs):
+        if name.startswith(("patch_moonlight", "patch_dm", "patch_live", "patch_wgc")):
+            from stealthfw import moonlight_stream as mod
+        else:
+            from stealthfw import browser_stream as mod
+        return getattr(mod, name)(*args, **kwargs)
+    call.__name__ = name
+    return call
+
+
+# 重新启用 apply() 里注释掉的串流补丁时可直接引用这些惰性包装（调用时才导入模块）
+patch_moonlight_stream = _stream_patch("patch_moonlight_stream")
+patch_dm_find_hwnd = _stream_patch("patch_dm_find_hwnd")
+patch_live_window_switch = _stream_patch("patch_live_window_switch")
+patch_wgc_win10 = _stream_patch("patch_wgc_win10")
+patch_browser_stream = _stream_patch("patch_browser_stream")
 
 logger = logging.getLogger("stealthfw.adapters")
 
@@ -1115,34 +1129,25 @@ def uninstall() -> None:
     original = getattr(MainWindow._startup_update_check, "_sfw_original", None)
     if original is not None:
         MainWindow._startup_update_check = original
-    from stealthfw.moonlight_stream import (release_all, unpatch_start_gate,
-                                            unpatch_dm_find_hwnd, unpatch_live_window_switch,
-                                            unpatch_moonlight_stream, unpatch_wgc_win10)
-    release_all("uninstall")
-    try:
-        unpatch_moonlight_stream()
-    except Exception:  # noqa: BLE001
-        logger.debug("moonlight stream uninstall skipped", exc_info=True)
-    try:
-        unpatch_wgc_win10()
-    except Exception:  # noqa: BLE001
-        logger.debug("wgc win10 uninstall skipped", exc_info=True)
-    try:
-        unpatch_start_gate()
-    except Exception:  # noqa: BLE001
-        logger.debug("moonlight gate uninstall skipped", exc_info=True)
-    try:
-        unpatch_dm_find_hwnd()
-    except Exception:  # noqa: BLE001
-        logger.debug("dm find_hwnd uninstall skipped", exc_info=True)
-    try:
-        unpatch_live_window_switch()
-    except Exception:  # noqa: BLE001
-        logger.debug("live window switch uninstall skipped", exc_info=True)
-    try:
-        unpatch_browser_stream()
-    except Exception:  # noqa: BLE001
-        logger.debug("browser stream uninstall skipped", exc_info=True)
+    # 停用的串流补丁若从未被导入，就没有任何东西要撤（懒加载，不碰模块）。
+    if "stealthfw.moonlight_stream" in sys.modules:
+        from stealthfw import moonlight_stream as _moon
+        try:
+            _moon.release_all("uninstall")
+        except Exception:  # noqa: BLE001
+            logger.debug("release_all skipped", exc_info=True)
+        for _name in ("unpatch_moonlight_stream", "unpatch_wgc_win10", "unpatch_start_gate",
+                      "unpatch_dm_find_hwnd", "unpatch_live_window_switch"):
+            try:
+                getattr(_moon, _name)()
+            except Exception:  # noqa: BLE001
+                logger.debug("%s skipped", _name, exc_info=True)
+    if "stealthfw.browser_stream" in sys.modules:
+        from stealthfw import browser_stream as _browser
+        try:
+            _browser.unpatch_browser_stream()
+        except Exception:  # noqa: BLE001
+            logger.debug("browser stream uninstall skipped", exc_info=True)
     try:
         from ok.device.interaction_methods.pynput import PynputInteraction
         for attr in ("clickable", "click", "send_key", "send_key_down", "send_key_up",

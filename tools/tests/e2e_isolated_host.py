@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.04_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.05_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.04_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.05_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -214,7 +214,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.04"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.05"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():
@@ -268,6 +268,7 @@ def main() -> int:
                 errs.append(msg)
         start = {k: report.get(k) for k in ("imported_plugins", "coco_tasks", "coco_tabs", "workshop_tabs",
                                              "recorder_installed", "basewwtask_in_team_patched")}
+        check(proc.returncode == 0, f"host process exit code: {proc.returncode}")
         check(report.get("imported_plugins") == ["ok_coco_battle", "ok_team_workshop"],
               f"imported plugins: {report.get('imported_plugins')}")
         check(not report.get("plugin_errors"), f"plugin errors: {report.get('plugin_errors')}")

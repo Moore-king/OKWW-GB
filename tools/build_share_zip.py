@@ -50,7 +50,7 @@ SKIP_DIRS = {
     "logs", "screenshots", "cache", "__pycache__", ".git", ".cache",
     ".workbuddy", "dist", "tools", "docs", ".github",
 }
-SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log",
+SKIP_NAMES = {"stealth_shadow.txt", "stealth_launch.cmd", "stealth_build.log", "stealth_build.log.last",
               "sf_report.json", "py-spy.exe", ".gitignore", ".gitattributes",
               "CONTRIBUTING.md", "README.md",
               # 官方裸启动器：不带隐蔽层直接跑 main.py，双击等于绕过整个隐蔽层，

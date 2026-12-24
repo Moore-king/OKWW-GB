@@ -370,9 +370,13 @@ class TaskManager:
 
     def load_imported_tasks(self):
         """Scan ok_import/ folder and load all valid imported scripts."""
+        from ok.core.plugins import plugin_enabled
         from ok.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
+            if not plugin_enabled(imp['file_name']):
+                logger.info(f"Skipping disabled plugin: {imp['file_name']}")
+                continue
             if imp['file_name'] not in self.imported_scripts:
                 self._load_import_entry(imp)
 

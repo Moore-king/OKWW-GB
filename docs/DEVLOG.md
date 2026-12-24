@@ -1,3 +1,25 @@
+2026-12-24 v4.0.1.05（P1 6-9 + 插件停用重启 bug 修复）：
+- Bug：plugin_switches.json 停用 ok_coco_battle 后重启仍加载 tabs/tasks/AxisRecorder 钩子（E2E 发现）。
+  TaskManager.load_imported_tasks 加 plugin_enabled 过滤；ok/core/task_manager.py 入 host_patches
+  （base=官方 v4.0.1 14704f93，patched b7c41690，manifest 14 条，files 副本 LF）。
+- P1-6：新增 stealthfw/launch_prep.py，run.ps1 一次 python 准备调用完成 seed 轮换+影子 repair+清扫+
+  日志清理（原 启动.cmd 单独 python seed_rotator + run.ps1 python repair 两进程）；启动.cmd 删除
+  python 调用，改环境变量 OKWW_GB_ENTRY/OKWW_GB_ROTATE + 系统脚本入口 scriptblock（child cmdline
+  不含安装路径/stealth）；Run-OkWW.cmd 同；run.ps1 的 prep/selfcheck 用 base64 -c + 环境变量传参，
+  selfcheck 影子宿主命令行不再带 -m stealthfw / 临时 --out 路径；Invoke-FramePython 失败重试只
+  force 不重复轮换；env 用完清理。
+- P1-7：selfcheck 增加 shadow_mode（Lib/app=link 才 ok）、shadow_count（<=2）、logs（<=40 文件/
+  <=64MB）、defender_exclusions（注册表读，非管理员 unverified 不算失败）、process_chain（父链
+  残留路径/stealthfw/seed_rotator 检测）、window_class（自身窗口标题/类名）；data.scope.verified/
+  not_verified；format 末尾 scope 声明；run.ps1 打印检查范围。本机非管理员 run：新增项 shadow_mode
+  link/link、shadow_count 1、logs 5/1.2MB、defender unverified、window_class 0、process_chain 因
+  测试命令串含 run.ps1 路径误报（真实 cmd 启动链无）；elevated 如旧非管理员失败。
+- P1-8：win_guard 加 register_overlay/unregister_overlay/is_overlay_whitelisted；harden_own_windows
+  跳过白名单与 WS_EX_TRANSPARENT 浮窗（不套样式/截屏排除/改名）。
+- P1-9：adapters 去掉顶层 moonlight_stream/browser_stream import，改 _stream_patch 惰性包装；
+  uninstall 仅在 sys.modules 已加载时撤销。
+- 测试：test_stealthfw 21 项全过（+logs_stats/win_guard 白名单/stream 懒加载）。
+
 2026-12-24 v4.0.1.04（stealthfw P0 1-5：可靠性与痕迹收敛）：
 - P0-1 Defender：run.ps1 删除每次启动 Get/Add-MpPreference 影子排除项；管理员首次启动一次性清理历史
   影子路径排除项（12 个位置池父目录 + 8hex/.stale 名匹配）写 cache/defender_exclusions_cleaned.flag

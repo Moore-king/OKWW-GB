@@ -7,6 +7,7 @@ dist/
 ok-ww/data/apps/ok-ww/working/stealth_shadow.txt
 ok-ww/data/apps/ok-ww/working/stealth_launch.cmd
 stealth_build.log
+stealth_build.log.last
 
 # 运行产物
 ok-ww/data/apps/ok-ww/working/logs/

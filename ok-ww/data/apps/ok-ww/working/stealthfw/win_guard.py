@@ -26,6 +26,7 @@ WS_EX_APPWINDOW = 0x00040000
 WDA_NONE = 0
 WDA_MONITOR = 1
 WDA_EXCLUDEFROMCAPTURE = 0x11
+WS_EX_TRANSPARENT = 0x00000020  # Qt WindowTransparentForInput 会带上它（点得穿的浮窗）
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
 
@@ -48,6 +49,38 @@ def _title_needs_disguise(title: str) -> bool:
     return bool(_VERSION_IN_TITLE.search(text))
 
 _hardened: set[int] = set()
+# P1-8 插件浮窗白名单：keybar / 自定义 overlay 由插件调用 register_overlay 登记
+# （或天然带 WS_EX_TRANSPARENT）；周期巡检直接跳过，避免误改样式/截屏排除。
+_whitelisted: dict[int, str] = {}
+
+
+def register_overlay(window=None, hwnd: int | None = None, reason: str = "plugin-overlay") -> int:
+    """把插件浮窗加入巡检白名单；返回登记的 HWND（0 表示取不到）。"""
+    handle = int(hwnd or 0)
+    if not handle and window is not None:
+        try:
+            handle = int(window.winId())
+        except Exception:
+            handle = 0
+    if handle:
+        _whitelisted[handle] = reason
+    return handle
+
+
+def unregister_overlay(window=None, hwnd: int | None = None) -> None:
+    handle = int(hwnd or 0)
+    if not handle and window is not None:
+        try:
+            handle = int(window.winId())
+        except Exception:
+            handle = 0
+    _whitelisted.pop(handle, None)
+
+
+def is_overlay_whitelisted(hwnd: int) -> bool:
+    if hwnd in _whitelisted:
+        return True
+    return bool(_get_exstyle(hwnd) & WS_EX_TRANSPARENT)
 
 
 def install() -> str:
@@ -220,6 +253,10 @@ def harden_own_windows() -> int:
     neutral = setting("window.title") or naming.get("gui_title") or ""
     for hwnd in own_windows():
         try:
+            if is_overlay_whitelisted(hwnd):
+                # 插件浮窗（keybar/自定义 overlay）不自动套 toolwindow/截屏排除/改名；
+                # 需要什么由插件自己在创建时决定（或显式调用 harden_window）。
+                continue
             if hwnd in _hardened:
                 # 已加固过：只复核标题是否被应用重设回带版本号/产品名的串。
                 if neutral:

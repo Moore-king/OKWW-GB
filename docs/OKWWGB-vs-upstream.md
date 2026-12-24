@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.03，2026-12-24）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.05，2026-12-24）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.03**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.05**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 12 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -17,9 +17,9 @@
 
 | 类别 | 数量 | 位置 | 同步保护 |
 |---|---|---|---|
-| 上游原文件改动（已登记） | 12 | `tools/host_patches/manifest.json`（13 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
+| 上游原文件改动（已登记） | 13 | `tools/host_patches/manifest.json`（14 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护 |
-| stealthfw 自有层 | 19 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
+| stealthfw 自有层 | 21 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 73 png | `working/assets/char_heads/` | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
@@ -27,9 +27,9 @@
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 30 py + 8 md | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
-## 二、上游原文件改动（12 个，全部已登记 host_patches）
+## 二、上游原文件改动（13 个，全部已登记 host_patches）
 
-登记表 `tools/host_patches/manifest.json` 共 13 条：12 条针对上游存在文件 + 1 条
+登记表 `tools/host_patches/manifest.json` 共 14 条：13 条针对上游存在文件 + 1 条
 `src/task/GalGameTask.py`（上游 v3.8.39 已删除，按维护者 2026-12-24 要求保留，转为保护文件）。
 每条含 `base_sha1`（官方 zip 内容 LF 归一）与 `patched_sha1`，副本在 `tools/host_patches/files/<path>`。
 
@@ -46,13 +46,15 @@
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
 | 10 | `pyappify/package_range.py` | 增量更新把变更的 `root_files` 并入增量包（`root/root_deleted` 键）；版本校验用上游原生 `validate_identity` |
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
-| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领置顶且与地区行重复出现，解锁传送点后分组消失、首领回默认顺序——按名字找不受动态行数/顺序影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条 |
+| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条 |
+| 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题） |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
-（以及 `ok/core/task_manager.py` 的加密 digest 回退）已恢复官方原文并移除登记。
+（当时的 `ok/core/task_manager.py` 加密 digest 回退）已恢复官方原文并移除登记；v4.0.1.05
+重新登记 `ok/core/task_manager.py`（插件停用开关过滤）。
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
-`ok/core/task_manager.py` 曾有一条登记但 `base==patched`（无实际差异，已清理，manifest 14→13 条）。
+`ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
 ## 三、自有新增/替换文件（不在官方 zip 中，163 个 git 跟踪 + char_heads 73 张）
 

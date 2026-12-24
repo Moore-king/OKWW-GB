@@ -237,7 +237,8 @@ class TestSelfcheck(unittest.TestCase):
                            {"name": "b", "ok": False, "detail": "y"}], "failures": []}
         data["failures"] = [c for c in data["checks"] if not c["ok"]]
         text = selfcheck.format_text(data)
-        self.assertIn("1 surface(s) still exposed", text)
+        self.assertIn("1 user-mode surface(s) still exposed", text)
+        self.assertIn("kernel/memory/behavioral layers are NOT verified", text)
         self.assertIn("[FAIL] b", text)
         self.assertEqual(selfcheck.out_path(["--out", "x.json"]), "x.json")
         self.assertEqual(selfcheck.out_path(["--out=y.json"]), "y.json")
@@ -283,6 +284,44 @@ class TestIdentityAndAdapters(unittest.TestCase):
                 if not hasattr(module, name):
                     missing.append(f"{module_name}.{name}")
         self.assertEqual(missing, [])
+
+
+class TestExtras(unittest.TestCase):
+    def test_logs_stats(self):
+        from stealthfw import selfcheck
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = Path(tmp) / "logs"
+            (logs / "sub").mkdir(parents=True)
+            (logs / "a.log").write_text("12345", encoding="utf-8")
+            (logs / "sub" / "b.log").write_text("123", encoding="utf-8")
+            self.assertEqual(selfcheck._logs_stats(tmp), (2, 8))
+
+    def test_win_guard_plugin_whitelist(self):
+        from stealthfw import win_guard
+        calls = []
+        win_guard._whitelisted.clear()
+        with mock.patch.object(win_guard, "own_windows", return_value=[101, 102, 103]), \
+                mock.patch.object(win_guard, "is_overlay_whitelisted",
+                                  side_effect=lambda h: h == 101 or bool(win_guard._get_exstyle(h) & 0x20)), \
+                mock.patch.object(win_guard, "harden_window", side_effect=lambda h, **kw: calls.append(h) or {}), \
+                mock.patch.object(win_guard, "title_of", return_value="neutral"), \
+                mock.patch.object(win_guard, "_get_exstyle", side_effect=lambda h: 0x20 if h == 102 else 0):
+            win_guard.register_overlay(hwnd=101, reason="test-overlay")
+            # 101 = 显式登记；102 = WS_EX_TRANSPARENT 自动豁免；103 = 普通窗口照常加固
+            win_guard.harden_own_windows()
+        self.assertEqual(calls, [103])
+        win_guard.unregister_overlay(hwnd=101)
+        self.assertNotIn(101, win_guard._whitelisted)
+
+    def test_stream_modules_lazy_loaded(self):
+        import importlib
+        for name in ("stealthfw.moonlight_stream", "stealthfw.browser_stream"):
+            sys.modules.pop(name, None)
+        import stealthfw.adapters as adapters
+        importlib.reload(adapters)
+        self.assertNotIn("stealthfw.moonlight_stream", sys.modules)
+        self.assertNotIn("stealthfw.browser_stream", sys.modules)
+        self.assertEqual(adapters.uninstall.__name__, "uninstall")
 
 
 if __name__ == "__main__":

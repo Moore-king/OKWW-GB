@@ -25,7 +25,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$patchRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+# 通过 启动.cmd 的 scriptblock 入口调用时 $MyInvocation.MyCommand.Path 为空；
+# 优先取文件路径，其次读启动器通过环境变量传入的入口路径（P1-6）。
+$selfPath = $MyInvocation.MyCommand.Path
+if (-not $selfPath) { $selfPath = $env:OKWW_GB_ENTRY }
+$patchRoot = Split-Path -Parent $selfPath
+if (-not $patchRoot) { throw 'cannot locate launcher directory (OKWW_GB_ENTRY missing)' }
+# P1-6：Python 辅助代码用 base64 传入，cmdline 里不再出现 stealthfw/seed_rotator/安装路径参数。
+$prepCode = "import base64;exec(base64.b64decode('aW1wb3J0IG9zLHN5cwpzeXMucGF0aC5pbnNlcnQoMCwgb3MuZW52aXJvblsiT0tXV19HQl9XT1JLSU5HIl0pCmZyb20gc3RlYWx0aGZ3LmxhdW5jaF9wcmVwIGltcG9ydCBwcmVwYXJlCnJhaXNlIFN5c3RlbUV4aXQocHJlcGFyZShvcy5lbnZpcm9uLmdldCgiT0tXV19HQl9ST1RBVEUiKSA9PSAiMSIsIG9zLmVudmlyb24uZ2V0KCJPS1dXX0dCX0ZPUkNFIikgPT0gIjEiKSk='))"
+$selfcheckCode = "import base64;exec(base64.b64decode('aW1wb3J0IG9zCmZyb20gc3RlYWx0aGZ3IGltcG9ydCBzZWxmY2hlY2sKcmFpc2UgU3lzdGVtRXhpdChzZWxmY2hlY2subWFpbihbIi0tanNvbiIsICItLW91dCIsIG9zLmVudmlyb25bIk9LV1dfR0JfU0VMRkNIRUNLX09VVCJdXSkp'))"
 # 2026-12-24 P0-3：每次启动的完整输出落盘（以前只在影子失败时写一点点），
 # 出错时用户/排查者能直接看这个文件。文件在安装根、已在发行包/清单排除名单。
 $launchLog = Join-Path (Split-Path -Parent $patchRoot) 'stealth_build.log'
@@ -190,15 +198,24 @@ function Invoke-FramePython {
 # 每次启动都核对一遍影子。链接都对时它什么都不做（不复制、不重建）；
 # 整包改名/搬家之后，影子里的旧链接会指到已经不存在的目录（或者搬家前那份），
 # 这一步当场改指 —— 不需要用户再去 %LOCALAPPDATA% 里手动删目录。
-$repair = Invoke-FramePython @('-m', 'stealthfw', 'repair')
+# P1-6：seed 轮换 + 影子修复/清扫/日志清理合并为一个 Python 进程执行（原来由
+# 启动.cmd 跑一次 seed_rotator、run.ps1 再跑一次 repair）。环境变量传参避免命令行
+# 出现安装路径/stealthfw/seed_rotator 字样。
+$env:OKWW_GB_WORKING = $working
+if (-not $env:OKWW_GB_ROTATE) { $env:OKWW_GB_ROTATE = '0' }
+$env:OKWW_GB_FORCE = '0'
+$repair = Invoke-FramePython @('-c', $prepCode)
 $shadow = Read-Shadow
 $ready = ($repair.Code -eq 0) -and (Test-Shadow $shadow)
 if (-not $ready) {
     Write-Warn "第一次没通过（python 退出码 $($repair.Code)），改用强制重建再试一次"
-    $repair = Invoke-FramePython @('-m', 'stealthfw', 'repair', '--force')
+    $env:OKWW_GB_ROTATE = '0'
+    $env:OKWW_GB_FORCE = '1'
+    $repair = Invoke-FramePython @('-c', $prepCode)
     $shadow = Read-Shadow
     $ready = ($repair.Code -eq 0) -and (Test-Shadow $shadow)
 }
+Remove-Item Env:OKWW_GB_WORKING, Env:OKWW_GB_FORCE, Env:OKWW_GB_ROTATE -ErrorAction SilentlyContinue
 if ($ready) {
     Write-Ok "宿主 $($shadow.Host)"
     Clear-LegacyShadowExclusions
@@ -227,8 +244,11 @@ if ($SkipCheck) {
     Write-Step '检测面预检'
     $reportFile = Join-Path $env:TEMP ('~' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
     try {
-        Start-Process -FilePath $shadow.Host -ArgumentList @('-m', 'stealthfw', 'selfcheck', '--json', '--out', "`"$reportFile`"") -WorkingDirectory $working -WindowStyle Hidden -Wait -ErrorAction Stop
+        $env:OKWW_GB_SELFCHECK_OUT = $reportFile
+        Start-Process -FilePath $shadow.Host -ArgumentList @('-c', "`"$selfcheckCode`"") -WorkingDirectory $working -WindowStyle Hidden -Wait -ErrorAction Stop
+        Remove-Item Env:OKWW_GB_SELFCHECK_OUT -ErrorAction SilentlyContinue
     } catch {
+        Remove-Item Env:OKWW_GB_SELFCHECK_OUT -ErrorAction SilentlyContinue
         Write-Warn "自检进程未能启动：$($_.Exception.Message)"
     }
     if (-not (Test-Path $reportFile)) {
@@ -240,6 +260,9 @@ if ($SkipCheck) {
             $line = '{0,-20} {1}' -f $check.name, $check.detail
             if ($check.ok) { Write-Ok $line } else { Write-Bad $line }
         }
+        $scopeLine = '   检查范围：仅用户态可枚举项；内核/驱动/内存/行为层不在检查范围'
+        Write-Host $scopeLine -ForegroundColor DarkGray
+        Write-LogLine $scopeLine
         $failures = @($report.failures)
         if ($failures.Count -eq 0) {
             Write-Ok '用户态检测面预检通过（内核/内存/行为层不在检查范围）'

@@ -20,7 +20,8 @@ if errorlevel 1 (
     exit /b
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %*
+set "OKWW_GB_ENTRY=%~dp0run.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([ScriptBlock]::Create([IO.File]::ReadAllText($env:OKWW_GB_ENTRY))) %*"
 set "RC=%ERRORLEVEL%"
 
 echo.

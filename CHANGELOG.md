@@ -12,7 +12,32 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.1.04**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+当前版本：**v4.0.1.05**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+
+## v4.0.1.05 — 2026-12-24
+
+**P1 中期优化（6-9）+ 插件停用开关重启生效修复**
+
+- **插件停用重启生效**：`TaskManager.load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件
+  （此前只在插件管理页点停用时卸载，重启后又被加载）；`ok/core/task_manager.py` 登记 host_patches
+  （14 条，副本同步）。
+- **P1-6 启动进程链收敛**：`OKWW-GB 启动.cmd` 不再单起一次 `python -c import seed_rotator`；
+  seed 轮换 + 影子修复/清扫/日志清理合并为一次 Python 准备进程（新增 `stealthfw/launch_prep.py`）；
+  `启动.cmd`/`Run-OkWW.cmd` 通过环境变量把入口交给系统外壳（命令行不再出现安装路径/stealth 目录名），
+  自检启动也改用 base64 `-c` + 环境变量传参；直接双击/脚本入口与参数保持兼容。
+- **P1-7 自检诚实度与新增检查**：输出明确「检查范围：仅用户态可枚举项；内核/驱动/内存/行为层不在
+  检查范围」，格式文案改为 user-mode 口径；新增 `shadow_mode`（Lib/app 链接或 copy）、`shadow_count`
+  （僵尸影子数/上限 2）、`logs`（数量/体积）、`defender_exclusions`（总数/影子路径数，非管理员标
+  unverified）、`process_chain`（父进程链残留安装路径/stealthfw/seed_rotator）、`window_class`（自身
+  顶层窗口标题/类名残留）；JSON 增加 `scope.verified/not_verified`。
+- **P1-8 插件浮窗白名单**：`win_guard.register_overlay/unregister_overlay` 显式登记 + `WS_EX_TRANSPARENT`
+  （Qt WindowTransparentForInput）自动豁免；周期巡检跳过这些窗口，不再误改样式/截屏排除/标题，
+  供后续 keybar 等插件浮窗使用。
+- **P1-9 停用串流模块懒加载**：`adapters.py` 不再顶层 import `moonlight_stream`/`browser_stream`（约
+  2200 行）；启用注释里的补丁时才按需导入，卸载仅在模块已加载时撤销；减少启动 import 成本与静态
+  扫描面。
+- **验证**：21 项 stealthfw 回归测试（新增 logs/win_guard 白名单/懒加载用例）通过；隔离宿主 E2E
+  （含停用插件重启不加载）与本地 HTTP 更新 E2E 通过。
 
 ## v4.0.1.04 — 2026-12-24
 

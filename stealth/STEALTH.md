@@ -109,7 +109,7 @@ Run-OkWW.cmd  (提权)
   "capture":  { "prefer": ["WGC","WGC_HDR","BitBlt_RenderFull"], "jitter": true,
                 "sweep_every": 0.125, "max_extra_ms": 6.0 },
   "artifacts":{ "sanitize_logs": true, "disable_analytics": true, "disable_update": true,
-                "scrub_shell_history": true },
+                "scrub_shell_history": true, "scrub_userassist": false },
   "integrate": { /* 每个 adapter 一个开关，见 adapters.py */ }
 }
 ```
@@ -165,3 +165,21 @@ Qt6Core.dll   Qt6Widgets.dll   Qt6Gui.dll   QtCore.pyd   QtWidgets.pyd
 - `artifact_guard` 只匹配工作目录、影子目录与安装根已知启动器/解释器的精确路径；UserAssist
   注册表清理默认关闭（`artifacts.scrub_userassist=true` 开启）。
 - 回归测试：`ok-ww\data\apps\ok-ww\python\python.exe -m unittest discover -s tools\tests -p "test_stealthfw.py"`。
+
+
+---
+
+## 附：v4.0.1.05 P1 中期优化（2026-12-24）
+
+- **启动链（P1-6）**：seed 轮换 + 影子 repair/清扫/日志清理合并为一个 Python 准备进程
+  （`stealthfw/launch_prep.py`，run.ps1 一次调用）；`启动.cmd` / `Run-OkWW.cmd` 通过环境变量
+  把脚本入口交给系统外壳，子进程命令行不再出现安装路径/stealth 目录；自检进程也用 base64
+  代码 + 环境变量传参。入口仍不可避免留在父 cmd 与安装目录解释器镜像路径中（无原生启动器时）。
+- **自检（P1-7）**：明确输出「仅用户态；内核/内存/行为层不验证」；新增 `shadow_mode`、
+  `shadow_count`、`logs`、`defender_exclusions`、`process_chain`、`window_class` 检查；JSON 增加
+  `scope.verified/not_verified`。`defender_exclusions` 非管理员显示 unverified 不算失败。
+- **插件浮窗白名单（P1-8）**：插件创建浮窗（如后续 keybar）后调用
+  `stealthfw.win_guard.register_overlay(widget)` 登记，或使用 Qt `WindowTransparentForInput`
+  （带 `WS_EX_TRANSPARENT`）即可被周期窗口巡检跳过，不会自动加 toolwindow/截屏排除/改名。
+- **串流模块懒加载（P1-9）**：`adapters.py` 默认不再导入 `moonlight_stream` / `browser_stream`，
+  仅在重新启用对应补丁时才导入；`uninstall()` 只撤销已加载的模块。
