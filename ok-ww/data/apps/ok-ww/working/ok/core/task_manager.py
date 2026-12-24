@@ -556,18 +556,8 @@ def calculate_md5(file_path):
     # Create an MD5 hash object
     md5_hash = hashlib.md5()
 
-    # GB 加密发行形态（§18）：插件 .py 只存在于加密容器（磁盘被启动清理），
-    # 路径读取回退到容器 blob 指纹——同版本容器内字节确定，源码变化才变化，
-    # 语义（变更检测指纹）不变；明文形态文件在盘，走原路径。
-    try:
-        handle = open(file_path, 'rb')
-    except (FileNotFoundError, OSError):
-        try:
-            import _enc_boot
-        except ImportError:
-            raise
-        return _enc_boot.digest_path(file_path)
-    with handle as file:
+    # Open the file in binary mode and read it in chunks
+    with open(file_path, 'rb') as file:
         for chunk in iter(lambda: file.read(4096), b""):
             md5_hash.update(chunk)
 

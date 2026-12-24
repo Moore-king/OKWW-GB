@@ -56,6 +56,7 @@ PRESERVE = {
 PROTECTED_SUBPATHS = (
     "assets/char_heads/",
     "assets/home_background.jpg",  # 我们的首页背景（§17.2 总账），官方 zip 不带
+    "src/task/GalGameTask.py",  # 维护者 2026-12-24 要求保留 GalGame（上游 v3.8.39 已移除）
 )
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
 ROOT_PREFIX = "ok-ww/"

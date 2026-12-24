@@ -15,13 +15,6 @@ class OpenVinoYolo8Detect:
 
     def __init__(self, weights='echo.onnx', model_h=640, model_w=640, iou_thres=0.45):
         self.dic_labels = {0: 'echo'}
-        # GB 加密发行形态：onnx 模型打进加密容器（§18），运行时解密为 bytes；
-        # 明文形态（源码/未加密包）没有 _enc_boot，原样返回路径。
-        try:
-            import _enc_boot
-            weights = _enc_boot.get_model_blob(weights)
-        except Exception:
-            pass
         self.weights = weights
         self.model_size = (model_w, model_h)
         self.iou_threshold = iou_thres
