@@ -94,6 +94,10 @@ def collect() -> list[Path]:
             if rel_str.startswith("ok-ww/data/apps/ok-ww/working/configs/"):
                 if name not in KEEP_CONFIGS:
                     continue
+            # 插件自己的 settings.json 是用户数据：清单不收，包也不带（否则新装与
+            # 自动更新后的目录会差这一个文件；插件没有它按默认处理）
+            if rel_str.startswith("ok-ww/data/apps/ok-ww/working/ok_import/") and name == "settings.json":
+                continue
             files.append(full)
     return files
 
@@ -165,33 +169,48 @@ def main() -> int:
     version = json.loads((APP / "app.json").read_text(encoding="utf-8-sig")).get("current_version", "?")
     out = Path(args.out) if args.out else ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
-    if out.exists():
-        out.unlink()
+    # 软件内自动更新/全量兜底用「干净更新包」：只含清单声明的 app 文件 + 根级/stealth
+    # 文件，不带 app.json、configs 默认值、working/stealth.json 等用户数据。原因：
+    # pyappify.package_apply 全量包会拒绝清单外的 app 文件（Archive includes
+    # undeclared app files），而 share 包为了手动新装必须带默认配置；旧版（如
+    # v3.8.37.03）的 applier 改不了，只能靠发行物把两种包分开。
+    update_out = (out.with_name(out.name[:-len("_share.zip")] + "_update.zip")
+                  if out.name.endswith("_share.zip") else out.with_name(out.stem + "_update.zip"))
+    for p in (out, update_out):
+        if p.exists():
+            p.unlink()
 
     files = collect()
     print(f"根目录 : {ROOT}")
     print(f"版本   : {version}")
     print(f"文件数 : {len(files)}")
-    print(f"输出   : {out}")
+    print(f"手动新装包 : {out}")
+    print(f"更新整包   : {update_out}")
 
     total_in = 0
     manifest: dict[str, dict] = {}
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf, \
+            zipfile.ZipFile(update_out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zfu:
         for rel_dir in EMPTY_DIRS:
             if (ROOT / rel_dir).is_dir():
                 zf.write(ROOT / rel_dir, "OKWW-GB/" + rel_dir + "/")
         for index, full in enumerate(files, 1):
             data = override(full)
-            arc = "OKWW-GB/" + full.relative_to(ROOT).as_posix()
+            rel_str = full.relative_to(ROOT).as_posix()
+            arc = "OKWW-GB/" + rel_str
+            in_update = (not rel_str.startswith(APP_PREFIX)) or in_manifest(rel_str)
             if data is None:
                 zf.write(full, arc)
+                if in_update:
+                    zfu.write(full, arc)
                 payload = full.read_bytes()
                 total_in += full.stat().st_size
             else:
                 zf.writestr(arc, data)
+                if in_update:
+                    zfu.writestr(arc, data)
                 payload = data
                 total_in += len(data)
-            rel_str = full.relative_to(ROOT).as_posix()
             if in_manifest(rel_str):
                 key = rel_str[len(APP_PREFIX):]
                 manifest[key] = {"size": len(payload),
@@ -248,27 +267,48 @@ def main() -> int:
             "files": dict(sorted(manifest.items())),
         }
         pkg_json = (json.dumps(package, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
-        zf.writestr("OKWW-GB/" + APP_PREFIX + "pyappify-package.json", pkg_json)
+        for target in (zf, zfu):
+            target.writestr("OKWW-GB/" + APP_PREFIX + "pyappify-package.json", pkg_json)
+
+    def sha256_file(path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
     size = out.stat().st_size
-    print(f"完成：原始 {total_in/1024/1024:.0f} MB -> 压缩 {size/1024/1024:.0f} MB")
+    update_size = update_out.stat().st_size
+    print(f"完成：原始 {total_in/1024/1024:.0f} MB -> share 压缩 {size/1024/1024:.0f} MB / "
+          f"update 压缩 {update_size/1024/1024:.0f} MB")
     print(f"更新清单: {len(manifest)} 个文件（用户数据已排除）")
-    # 更新索引：发 Release 时作为附件上传（GitHub 按 tag；CNB/AtomGit 放 stable）
+    # 更新索引：发 Release 时作为附件上传（GitHub 按 tag；CNB/AtomGit 放 stable）。
+    # full 指向 update 包：老版本 applier 做整包下载/兜底时才能过 plan_changes。
     index_path = out.parent / INDEX_NAME
     index_path.write_text(json.dumps({
         "version": version,
         "notes": changelog_notes(version),
         "deltas": [],
-        "full": {"file": out.name, "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
-                 "size": size},
+        "full": {"file": update_out.name, "sha256": sha256_file(update_out),
+                 "size": update_size},
     }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"更新索引: {index_path}")
-    with zipfile.ZipFile(out) as zf:
-        bad = zf.testzip()
-        print("完整性检查:", "OK" if bad is None else f"损坏 {bad}")
-        tops = {name.split("/")[1] for name in zf.namelist() if name.count("/") >= 1}
-        print("顶层目录:", ", ".join(sorted(tops)))
-        print("包含 stealth_shadow.txt:", any(n.endswith("stealth_shadow.txt") for n in zf.namelist()))
-        print("包含 logs/*.log:", any("/logs/" in n and n.endswith(".log") for n in zf.namelist()))
+    for label, path, is_update in (("share", out, False), ("update", update_out, True)):
+        with zipfile.ZipFile(path) as zf:
+            bad = zf.testzip()
+            print(f"{label} 完整性检查:", "OK" if bad is None else f"损坏 {bad}")
+            tops = {name.split("/")[1] for name in zf.namelist() if name.count("/") >= 1}
+            print(f"{label} 顶层目录:", ", ".join(sorted(tops)))
+            print(f"{label} 包含 stealth_shadow.txt:", any(n.endswith("stealth_shadow.txt") for n in zf.namelist()))
+            print(f"{label} 包含 logs/*.log:", any("/logs/" in n and n.endswith(".log") for n in zf.namelist()))
+            if is_update:
+                app_root = "OKWW-GB/" + APP_PREFIX
+                extra = [n[len(app_root):] for n in zf.namelist()
+                         if n.startswith(app_root) and n != app_root + "pyappify-package.json"
+                         and not n.endswith("/") and n[len(app_root):] not in manifest]
+                print("update 清单外 app 文件:", len(extra), extra[:6])
+                if extra or bad is not None:
+                    raise SystemExit("update 包内容不符（清单外文件或损坏），已中止")
     return 0
 
 

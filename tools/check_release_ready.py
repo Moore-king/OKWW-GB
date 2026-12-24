@@ -145,6 +145,37 @@ def main() -> int:
     check("sha256 文件存在且一致", actual == expected,
           f"zip={actual[:12]}… sha={expected[:12] or '无'}…")
 
+    # 软件内自动更新用的干净整包（不含默认配置等用户数据；旧版 applier 只认这种整包）
+    update_path = ROOT / "dist" / f"OKWW-GB_{version}_update.zip"
+    check("更新整包存在", update_path.is_file(), update_path.name)
+    update_actual = ""
+    if update_path.is_file():
+        digest = hashlib.sha256()
+        with update_path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        update_actual = digest.hexdigest()
+        app_root = PREFIX + "ok-ww/data/apps/ok-ww/"
+        with zipfile.ZipFile(update_path) as uz:
+            check("更新整包 zip 完整性", uz.testzip() is None)
+            unames = uz.namelist()
+            try:
+                umanifest = json.loads(uz.read(app_root + "pyappify-package.json"))
+            except Exception as error:
+                check("更新整包清单可读", False, str(error)[:60])
+                umanifest = {}
+            ufiles = set(umanifest.get("files") or {})
+            app_entries = {n[len(app_root):] for n in unames
+                           if n.startswith(app_root) and not n.endswith("/")}
+            undeclared = sorted(app_entries - ufiles - {"pyappify-package.json"})
+            missing = sorted(ufiles - app_entries)
+            check("更新整包只含清单声明 app 文件", not undeclared, ", ".join(undeclared[:6]))
+            check("更新整包清单文件齐全", not missing, ", ".join(missing[:6]))
+            missing_root = [k for k in (umanifest.get("root_files") or {}) if PREFIX + k not in unames]
+            check("更新整包含 root_files 条目", not missing_root, ", ".join(missing_root[:6]))
+            enc_left = [n for n in unames if n.endswith(("okww.enc", "_enc_boot.pyc"))]
+            check("更新整包无加密残留", not enc_left, ", ".join(enc_left[:4]))
+
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         check("zip 完整性", zf.testzip() is None)
@@ -231,10 +262,10 @@ def main() -> int:
         full = idx.get("full") or {}
         check("更新索引 version 一致", idx.get("version") == version,
               f"index={idx.get('version')}")
-        check("更新索引 zip 名一致", full.get("file") == zip_path.name, str(full.get("file")))
-        check("更新索引 sha256 一致", full.get("sha256") == actual,
-              f"index={str(full.get('sha256'))[:12]}… zip={actual[:12]}…")
-        check("更新索引 size 一致", full.get("size") == zip_path.stat().st_size,
+        check("更新索引指向更新整包", full.get("file") == update_path.name, str(full.get("file")))
+        check("更新索引 sha256 一致", full.get("sha256") == update_actual,
+              f"index={str(full.get('sha256'))[:12]}… update={update_actual[:12]}…")
+        check("更新索引 size 一致", full.get("size") == update_path.stat().st_size,
               f"index={full.get('size')}")
 
     # 7. dist 保留最近 4 版发行包（维护者 2026-12-17 要求：旧版资源事故恢复用，

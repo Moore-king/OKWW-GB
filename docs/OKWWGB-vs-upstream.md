@@ -118,10 +118,17 @@
 
 ## 六、当前发行形态（2026-12-24 起）
 
-- **明文正常打包**：`python tools\build_share_zip.py` 产物即正式 `dist/OKWW-GB_v<版本>_share.zip`
-  （不再跑 OKENC2 容器构建/验证）；`check_release_ready.py` 为明文口径（32 项，含反向禁
-  `okww.enc` / `_enc_boot.pyc` 残留）；更新清单 7536 条（纳入 `working/ok_import/`，排除插件
-  `settings.json` 与用户数据）；`dist` 只留最新包 + sha256 + 更新索引。
+- **明文正常打包**：`python tools\build_share_zip.py` 一次产出两份（同一份代码与更新清单）：
+  - `dist/OKWW-GB_v<版本>_share.zip`：手动新装/覆盖用（含默认配置、app.json、stealth.json）；
+  - `dist/OKWW-GB_v<版本>_update.zip`：软件内自动更新/全量兜底用（只含清单声明 app 文件 +
+    根级/stealth 文件，**不含** `app.json`、`working/configs/`、`working/stealth.json`、插件
+    `settings.json`；全量 applier 会检查清单外 app 文件，旧版 v3.8.37.03 的 applier 也认）。
+  - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
+    `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
+  - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7536 条（纳入
+    `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
+    sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。
 
 ## 七、同步后自检清单

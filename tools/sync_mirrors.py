@@ -236,6 +236,7 @@ def main() -> int:
     tokens = read_tokens()
     version = current_version()
     zip_path = ROOT / "dist" / f"OKWW-GB_{version}_share.zip"
+    update_zip = ROOT / "dist" / f"OKWW-GB_{version}_update.zip"
     assets = [ROOT / "dist" / INDEX_NAME]
     if zip_path.is_file():
         assets.append(zip_path)
@@ -244,6 +245,10 @@ def main() -> int:
             assets.append(sha)
     else:
         print(f"注意：{zip_path.name} 不存在，只同步索引文件")
+    if update_zip.is_file():
+        assets.append(update_zip)
+    else:
+        print(f"注意：{update_zip.name} 不存在，自动更新整包未同步")
 
     git_url_cnb = f"https://cnb:{tokens['CNB_TOKEN']}@cnb.cool/{CNB_REPO}.git"
     git_url_ag = (f"https://{ATOMGIT_NS}:{tokens['ATOMGIT_TOKEN']}"

@@ -27,6 +27,17 @@ v4.0.1 生产布局导入冒烟 15 模块+4 页签全过；同名自动战斗/�
   （float32 上游已修），仅留 DirectML 2 行（上游仍未修）；CombatCheck/FKeyStart 锁定等待上游
   仍未修 → 保留；globals 保留插件裁剪+onnx 缺失回退；BaseCombatTask/BaseWWTask/WastesTask
   已被上游 v2.0.10 重写 → 跟随上游；14 个搬回文件未被引用保留。
+2026-12-24 自动更新链路补强（v3.8.37.03 旧加密用户→最新版核对）：
+- 实测模拟（旧包解压→package_apply）：ranged 增量（543 加/26 改/4 删 + 22 根级）升级后代码/根级
+  与最新 share 包逐文件一致；但发现两处偏差/隐患并修复：① 旧清单收了已废弃的
+  ok_import/ok_team_workshop/settings.json，新清单不收→更新会删掉而新装有→目录不一致；改为
+  build_share_zip 不把插件 settings.json 装进任何包；② share 包内含清单外 app 文件（configs、
+  working/stealth.json、app.json 等），pyappify 全量 apply 必报 Archive includes undeclared app
+  files（旧版全量兜底/repair 都走不通）；新增干净更新整包 dist/*_update.zip，索引 full 指向它，
+  publish_release/sync_mirrors 一并上传；重新模拟全量+增量两种升级：与新装树逐文件一致（仅
+  app.json 用户状态字段不同，run_job 会把 current_version 推进到新版）。tools 改动见
+  build_share_zip.py/check_release_ready.py/publish_release.py/sync_mirrors.py。
+
 2026-12-22 v3.8.37.03（发布轮）：累计发布截至 .31.07 之后全部更新（含官方同步至 v3.8.37、.31.50~.37.03 的自有修复）。发布前检查脚本对齐现行口径（12-21 维护者已指示串流诊断入口不进包：ROOT_TOPS/ROOT_FILES/根级 cmd 白名单同步移除 串流诊断.cmd 与 streaming_diag.py；加密发行形态 §18：工作目录只允许 _enc_boot.pyc 这一个引导 .pyc 通过泄漏检查，并新增 okww.enc 容器/引导存在性检查）；补公开措辞发行说明 docs/release-notes/v3.8.37.03.md；清掉根目录误生成的 configs/_con_full_size.json（cwd 写配置残留，旧包因此多出 configs 目录）。改动提交后重建加密包并重跑 verify，通过后发 Release。
 2026-12-20 v3.8.36.00（上游同步 v3.8.31→v3.8.36 + 浏览器串流停用）：维护者提供官方
 v3.8.36 包。预览：新增 0/变更 40/删除 721(绝大多数 __pycache__)，宿主补丁冲突 4 条

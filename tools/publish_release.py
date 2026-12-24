@@ -56,10 +56,11 @@ API = "https://api.github.com"
 # 维护者要求全文无横线，发行说明同步改加粗）。
 RELEASE_TIPS = """**下载与使用**
 
-1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`。
+1. 在本页下载最新的压缩包 `OKWW-GB_{tag}_share.zip`（手动安装/覆盖安装用）。
 2. 解压后**请先仔细阅读 `首次使用.txt`**，再按里面的步骤启动（首次运行会自动提权、完成初始化并跑一遍预检）。
 3. **软件内更新**：zip 安装的用户在「关于」页直接检查并增量更新（一般只下载变化的几 MB），更新源依次尝试 GitHub → CNB → AtomGit，国内连不上会自动换下一个；「关于」页还可以手动指定优先源。
 4. 如果某个 release 只是文档修正（版本号最后两位变化，例如 `v3.8.28.06 → v3.8.28.07`），可以不用急着更新。
+5. 本页的 `OKWW-GB_{tag}_update.zip` 是**软件内自动更新专用**的整包（不含个人配置），正常使用不需要手动下载；手动新装请下载 `_share.zip`。
 
 **关于 `okww-gb-win32-update.json` 文件**
 
@@ -220,6 +221,10 @@ def main() -> int:
     if not zip_path.is_file():
         raise SystemExit(f"发行包不存在：{zip_path}（先跑 python tools\\build_share_zip.py）")
     assets = [zip_path]
+    update_zip = zip_path.parent / f"OKWW-GB_{tag}_update.zip"
+    if not update_zip.is_file():
+        raise SystemExit(f"更新整包不存在：{update_zip}（先跑 python tools\\build_share_zip.py）")
+    assets.append(update_zip)
     sha = zip_path.with_suffix(zip_path.suffix + ".sha256")
     if sha.is_file():
         assets.append(sha)

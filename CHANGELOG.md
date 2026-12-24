@@ -38,7 +38,15 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   反向检查；`.pyc` 泄漏检查恢复严格（无 _enc_boot 例外）；
 - `build_share_zip.py` 更新清单重新纳入 `working/ok_import/`（内置插件随整包更新，
   仅排除插件自己的 settings.json），`release_pipeline.py`（本地私有）改为明文构建+探针冒烟；
-- 工作流程 §18 标记废止（后续如需重启加密另议）；私有加密工具保留本地不参与构建。
+- 工作流程 §18 标记废止（后续如需重启加密另议）；私有加密工具保留本地不参与构建；
+- 发行物拆成两个（同一份代码/清单，自动更新不再受用户数据文件干扰）：
+  `OKWW-GB_v<版本>_share.zip` 手动新装/覆盖用（带默认配置，保持原样）；
+  `OKWW-GB_v<版本>_update.zip` 软件内自动更新/整包兜底用（只含清单声明文件+根级/stealth，
+  不含 app.json、configs、working/stealth.json、插件 settings.json）。更新索引 `full` 指向
+  update 包；`publish_release.py`/`sync_mirrors.py` 同步上传两个包。原因：pyappify 全量
+  applier 会拒绝清单外 app 文件（v3.8.37.03 用户走全量兜底曾必失败），增量（ranged）路径
+  实测可升级，但整包兜底必须也可靠；`settings.json` 也不再把旧版已废弃的工坊开关文件
+  带进新包（旧清单有→更新时删除，与新装一致）。
 
 **修复群友反馈：刷 4C 声骸「传送至首领」错位 / 失败（v3.8.37.03 实测）**：
 
