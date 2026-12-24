@@ -18,6 +18,9 @@
 - 宿主：内置插件 163 文件全量同步（diff -rq 零差异）；config.py 版本行 + files/ 副本 + manifest
   config patched_sha1 重算 + app.json current_version；E2E 默认包名/版本常量 4.0.1.10；README/CHANGELOG/
   OKWWGB-vs-upstream（v4.0.1.10 + §八记录）+ release-notes/v4.0.1.10.md（公开措辞）；
+- 构建自查发现：build_share_zip 更新索引 notes 直接截 CHANGELOG（含 host_patches/stealthfw 等内部词）随公开
+  index 下发；修复 changelog_notes 优先 docs/release-notes/<ver>.md + check_release_ready 增「更新索引说明
+  无内部词」（38→39 项）；重建后 39/39，索引 notes 为公开说明；
 - 测试与构建结果见当日 memory。
 
 2026-12-24 v4.0.1.09（插件 v2.6.1：宿主任务查找/重复启动按钮/keybar 开关可见/安娜头像/总账）：

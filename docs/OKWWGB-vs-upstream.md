@@ -127,14 +127,14 @@
   - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
     `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
   - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
-    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7559 条（纳入
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7567 条（纳入
     `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
     sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。
 
 ## 七、同步后自检清单
 
-1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 38/38（干净工作区），以脚本实际输出为准）；
+1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 39/39（干净工作区），以脚本实际输出为准；含更新索引说明无内部词检查）；
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；

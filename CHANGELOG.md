@@ -39,6 +39,9 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   - 新增 `local_catalog_stamp()`（工坊缓存戳 + custom_teams/custom_team_variants 两层目录摘要），
     `EndgameTab.showEvent` 发现变化静默重读目录并重算；
 - **内置插件**：同步 ok_coco_battle v2.7.0（内置 163 文件与插件仓逐文件一致）；
+- **更新索引说明改公开措辞**：`build_share_zip.changelog_notes` 优先取 `docs/release-notes/<版本>.md`
+  （缺失才回退 CHANGELOG），并在 `check_release_ready.py` 新增「更新索引说明无内部词」检查（38 → 39 项）——
+  此前更新索引 `notes` 直接截 CHANGELOG 开发向小节（含 `host_patches`/`stealthfw` 等词）随公开索引下发；
 - 测试：`test_stealthfw.py` 29 项、`test_keybar.py` 58 项、四套 E2E 全过（见 DEVLOG）。
 
 ## v4.0.1.09 — 2026-12-24
