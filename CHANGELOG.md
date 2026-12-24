@@ -12,7 +12,51 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v3.8.37.03**（上游基线 ok-ww v3.8.37，2026-12-21 同步）
+当前版本：**v4.0.1.00**（上游基线 ok-ww v4.0.1，2026-12-24 同步）
+
+## v4.0.1.00 — 2026-12-24
+
+**上游同步 ok-ww v3.8.37→v4.0.1**（3.8.38/3.8.39/4.0.0/4.0.1 累计）：
+
+- 官方变更：自动战斗支持安娜（Anna）；登录时等待游戏更新完成并在游戏重启后接续登录；
+  每日任务检查签到赠礼/领取邮件附件（新增「领取版本奖励」开关，默认开）；云游戏隐藏系统光标、
+  重置视角原地点击中键；WGC 重启崩溃修复；日常任务领取先约电台奖励确认弹窗；F2 副本刷无铭
+  探索者重开确认/首领出现校验；云游戏 CDP/截图等；识别模板与原生组件更新；
+- 官方 v3.8.39 移除了 3.8 GalGame 与拉海洛方块任务；**按维护者 2026-12-24 要求保留
+  `src/task/GalGameTask.py`**（转入 PROTECTED_SUBPATHS 保护，config 仍注册 GalGameTask；
+  拉海洛方块随官方移除），并沿用其排程兜底补丁；
+- 补丁冲突处理（tools/host_patches/manifest.json）：config.py/package_range.py/ok.po/ok.mo
+  三方合并并重编 mo（gettext 回读通过）；宿主补丁清单现 14 条（新增 FarmEchoTask 修复条目）；
+  移除加密发行专用的 OnnxYolo8Detect/OpenVinoYolo8Detect/EditTaskTab 三条补丁（恢复官方版），
+  task_manager.py 去加密容器 digest 回退；GalGameTask 转保护文件保留。
+
+**取消发行包加密，恢复正常明文打包（维护者 2026-12-24 定案）**：
+
+- 不再使用 OKENC2 容器/`_enc_boot.pyc`；`build_share_zip.py` 产物即正式 `*_share.zip`，
+  不再经过 `build_encrypted_candidate.py`；更新清单/索引同轮由明文包生成；
+- `check_release_ready.py` 改为明文口径：去掉容器/引导必需检查，新增「无加密容器/引导残留」
+  反向检查；`.pyc` 泄漏检查恢复严格（无 _enc_boot 例外）；
+- `build_share_zip.py` 更新清单重新纳入 `working/ok_import/`（内置插件随整包更新，
+  仅排除插件自己的 settings.json），`release_pipeline.py`（本地私有）改为明文构建+探针冒烟；
+- 工作流程 §18 标记废止（后续如需重启加密另议）；私有加密工具保留本地不参与构建。
+
+**修复群友反馈：刷 4C 声骸「传送至首领」错位 / 失败（v3.8.37.03 实测）**：
+
+- 现象：列表首个按钮序号与配置序号错位（选第 7 个点到第 8 个炉芯机骸）；选第 5/6 个报
+  「滚动后仍找不到前往挑战按钮」→「传送到首领失败」；
+- 根因：旧 `BaseWWTask.click_on_book_target` 按写死的 total_number=20 和固定 4 行间距
+  计算滚动位置/校验，4.0 列表新增「限时提前开放」分组与地区分组标题后整体偏移，
+  `_first_scroll_target` 校验失败抛错、fallback 点可见最后一个按钮；
+- 修复：新增 `src/task/BossBook.py` + `src/task/BookSelect.py`（按 OCR 实际行+按钮归属扫描，
+  分组标题/提示条自动跳过，翻页优先点滚动条，必要时滚到顶重扫；按配置序号选第 N 个
+  可点 Boss，梦魇聚落不计特异梦魇序号）；`src/task/FarmEchoTask.py` 改调
+  `click_book_target_by_serial`，信息栏序号显示不再 -1（host_patches 登记 + 文件保护）；
+- 验证：py_compile / 导入冒烟 / 模拟行扫描单元测试（见 DEVLOG）。
+
+**内置插件 ok_coco_battle 更新至 v2.4.0**（插件仓同步 coco-ww v2.0.6→v2.0.10，
+带宿主适配）：镜像更新 29 文件 + builtin_code_history.json；FarmEchoTask 上游改按名字选 Boss；
+新增安娜识别/灰头像防误认等（宿主同名自动战斗/刷 4C 任务由宿主提供，插件只注册深塔/矩阵/海墟）。
+
 
 ## v3.8.37.03 — 2026-12-21
 

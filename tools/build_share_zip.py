@@ -122,7 +122,11 @@ def in_manifest(rel_str: str) -> bool:
         return False
     if rel.startswith(("working/configs/", "working/logs/", "working/screenshots/",
                        "working/cache/", "working/ok_tasks/", "working/ok_templates/",
-                       "working/ok_import/", "working/.update/")):
+                       "working/.update/")):
+        return False
+    # 内置插件随整包更新（2026-12-24 明文发行恢复后沿用：插件不能单独更新，
+    # 也不再有加密构建器替 build_share_zip 补清单）；插件自己的 settings.json 视为用户数据。
+    if rel.startswith("working/ok_import/") and rel.endswith("/settings.json"):
         return False
     return True
 

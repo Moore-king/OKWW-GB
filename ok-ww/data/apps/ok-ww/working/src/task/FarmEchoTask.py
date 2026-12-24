@@ -6,6 +6,7 @@ import numpy as np
 
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
+from src.task.BookSelect import click_book_target_by_serial
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
@@ -341,12 +342,13 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         else:
             raise RuntimeError(self.tr('Unknown Teleport to Boss config: {teleport_to_boss}').format(teleport_to_boss=teleport_to_boss))
 
-        self.info_set('Teleport to Boss', f'{teleport_to_boss} {serial_number - 1}')
+        self.info_set('Teleport to Boss', f'{teleport_to_boss} {serial_number}')
         self.openF2Book('gray_book_boss')
         self.open_boss_book(feature)
-        # special nightmares are listed after the nightmare nests
-        book_serial = serial_number + sum(structure[:-1]) if structure else serial_number
-        is_team = self.click_on_book_target(book_serial, total_number, structure)
+        # 2026-12-24：按 OCR 行实际扫描选第 N 个（旧 click_on_book_target 固定总数 20
+        # 在 4.0 列表加「限时提前开放」/分组标题后整体错位：第 7 个点到第 8 个、
+        # 第 5/6 个直接报「滚动后仍找不到前往挑战按钮」）。梦魇聚落不计特异梦魇序号。
+        is_team = click_book_target_by_serial(self, feature, serial_number)
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':
                 self.click_configured_boss_level()

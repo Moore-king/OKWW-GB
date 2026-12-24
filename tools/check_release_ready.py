@@ -35,7 +35,6 @@ ROOT_TOPS = {"CHANGELOG.md", "LICENSE", "NOTICE.md", "OKWW-GB 启动.cmd",
 # root_files 登记（§3）：更新后必须落地的根级文件，发行包里必须齐全
 ROOT_FILES = ("OKWW-GB 启动.cmd", "OKWW-GB一键更新.cmd", "seed_rotator.py",
               "CHANGELOG.md", "NOTICE.md", "LICENSE", "首次使用.txt")
-BOOT_REL = WORK[len(PREFIX):] + "_enc_boot.pyc"  # 加密发行形态（§18）运行目录引导文件
 
 # 发行包里绝不能出现的开发文件/本机文件（按包根相对路径判断）
 ZIP_BAD_TOP = ("tests/", "tools/", ".github/", ".git/", ".workbuddy/", "docs/")
@@ -75,10 +74,6 @@ def package_leak(rel: str) -> bool:
         return True
     if rel in ZIP_BAD_EXACT:
         return True
-    # 加密发行形态（§18）：运行目录下的引导文件 _enc_boot.pyc 是预期明文产物，
-    # 只有这一个 .pyc 合法（其余 .pyc 仍按泄漏处理）
-    if rel == BOOT_REL:
-        return False
     if "__pycache__" in rel or rel.endswith(".pyc") or rel.endswith(".log"):
         return True
     if any(rel.startswith(WORK + d) for d in EMPTY_RUNTIME_DIRS):
@@ -153,9 +148,10 @@ def main() -> int:
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         check("zip 完整性", zf.testzip() is None)
-        # 加密发行形态必须存在容器与引导（§18.1）
-        check("含加密容器 okww.enc", WORK + "okww.enc" in names)
-        check("含容器引导 _enc_boot.pyc", WORK + "_enc_boot.pyc" in names)
+        # 2026-12-24 维护者定案：不再加密发行包，正常明文打包（§18 废止）。
+        # 反向硬检查：不能残留加密容器/引导/明文基线改名包。
+        enc_left = [n for n in names if n.endswith(("okww.enc", "_enc_boot.pyc"))]
+        check("无加密容器/引导残留（明文发行形态）", not enc_left, ", ".join(enc_left[:4]))
         # 包根一级白名单（红线 2）
         tops = {n.split("/")[1] for n in names if n.startswith(PREFIX) and n.count("/") >= 1}
         tops.discard("")
