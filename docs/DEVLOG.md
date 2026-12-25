@@ -1,3 +1,13 @@
+2026-12-25 v4.0.1.11（刷4C 设置页旧序号项加兼容说明；仅文案）：
+- 维护者：中文用户现在要么选指定 Boss、要么「否」手动进本，「传送到第几个…」用不上，加个注释。
+- `FarmEchoTask.py` 三个旧序号配置说明（config_description，三处同一英文串）改为
+  "Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above."
+  → zh_CN "旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改"；
+  working + host_patches/files 同步；ok.po 改 msgid/msgstr；ok.mo 自写 CPython msgfmt 算法重编
+  （先以旧 po 710 条子集验证与原 mo 字节一致；现 po 712 条，含此前 po 已加但未编入 mo 的
+  Ascension Materials 等 2 条）；manifest 三条 patched_sha1 重算；选 Boss 逻辑零改动。
+- 版本行/文档/E2E 默认包名 .10→.11；构建与测试结果见当日 memory。
+
 2026-12-25 v4.0.1.10（侧栏宽度 64 / 自动打本切页提速 / 工坊三源联动；插件 v2.7.0）：
 - 维护者截图反馈 4 项：
   1) 侧栏折叠偏宽：COMPACT_WIDTH 78->64->48（12-25 维护者复反馈 64 仍宽且左侧留白大）：折叠档

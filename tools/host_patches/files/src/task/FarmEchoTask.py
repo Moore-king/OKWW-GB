@@ -63,9 +63,9 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Weekly Boss Name': 'Found by name in the list, new bosses appear here after one run',
             'Boss Challenge Name': 'Found by name in the list, new bosses appear here after one run',
             'Special Nightmare Name': 'Found by name in the list, new bosses appear here after one run',
-            'Which Weekly Boss to Teleport': 'From Top to Bottom, Starting with 1',
-            'Which Boss Challenge to Teleport': 'From Top to Bottom, Starting with 1',
-            'Which Special Nightmare to Teleport': 'From Top to Bottom, Starting with 1',
+            'Which Weekly Boss to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
+            'Which Boss Challenge to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
+            'Which Special Nightmare to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
         })
         self.find_echo_method = ['Yolo', 'Run in Circle', 'Walk']
         self.config_type['Teleport to Boss'] = {'type': "drop_down",

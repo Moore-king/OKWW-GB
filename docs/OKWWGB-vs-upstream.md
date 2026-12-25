@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.10，2026-12-25）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.11，2026-12-25）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.10**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.11**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 13 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -46,7 +46,7 @@
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
 | 10 | `pyappify/package_range.py` | 增量更新把变更的 `root_files` 并入增量包（`root/root_deleted` 键）；版本校验用上游原生 `validate_identity` |
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
-| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条 |
+| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释（逻辑不变） |
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题） |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
@@ -101,7 +101,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.10`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.11`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -143,7 +143,7 @@
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.10）
+## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.11）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -168,3 +168,6 @@
   构建工具 `build_share_zip.changelog_notes` 更新索引 notes 改取 `docs/release-notes/<版本>.md`（防内部词公开），
   `check_release_ready` 新增「更新索引说明无内部词」检查（38 → 39 项）；内置工坊插件同步 v1.2.7
   （12-25 交互复查：旧下载服务器地址映射到主源 raw 完整路径 + `rawUrl`/`downloadUrl`/`codes/<文件名>` 兜底）。
+- **v4.0.1.11**：`src/task/FarmEchoTask.py` 三个旧序号配置项（传送到第几个周常 Boss/Boss 挑战/特异梦魇）
+  说明加注释「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移/外文客户端用）；中文客户端按上方 Boss 名选择即可」；
+  ok.po/ok.mo 同步重编（712 条）；逻辑零改动。

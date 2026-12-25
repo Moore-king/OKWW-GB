@@ -852,8 +852,8 @@ msgstr "传送到第几个周常Boss"
 msgid "Which Boss Challenge to Teleport"
 msgstr "传送到第几个Boss挑战"
 
-msgid "From Top to Bottom, Starting with 1"
-msgstr "从上到下，从1开始"
+msgid "Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above."
+msgstr "旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改"
 
 msgid "Save"
 msgstr "保存"
