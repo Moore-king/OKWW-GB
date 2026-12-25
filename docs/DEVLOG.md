@@ -8,7 +8,7 @@
   收紧各分区（`content_height+header+2`）且不设 stretch，空白由列尾 stretch 吸收；主任务页原布局不变；
 - 上游同步/适配制度化（插件 v3.0.1）：`tools/sync_upstream.py`（clean/upstream-new/adapted/mirror-only，
   `--apply` 只写新增、adapted 人工三方合并）、`tests/test_host_contract.py` 5 项（宿主 API 契约冒烟，
-  宿主升级 ok-ww 后先跑）、`tests/test_sync_upstream.py` 4 项、`docs/上游同步与宿主适配.md`；
+  宿主升级 ok-ww 后先跑）、`tests/test_sync_upstream.py` 5 项、`docs/上游同步与宿主适配.md`；
   `tests/test_combat_tasks.py` 19 项（+2）；E2E 增任务页筛选/旧序号隐藏断言。
 - 背景：群友用队伍工坊的 coco 队伍宏跑宿主「自动战斗/刷4C」报 `AttributeError: 'Anna' object has no attribute
   'ember_ready'`——宿主 ok-ww 的 Anna（pyre_ready/eclipse_ready/in_phantom）与 coco-ww 的 Anna

@@ -43,7 +43,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   但 coco 镜像 v2.0.10 没有该逻辑，换引擎会回归；本次在插件桥接层补回：剧情确认提示识别并点确认、
   讨伐强敌确认后直达副本不再点等级页/开启挑战、列表页还开着时不误判地图/队伍特征（不改 `src_mirror`）；
 - 测试：插件 `tests/test_combat_tasks.py` 19 项（+2 旧序号项隐藏/保留）+ `test_host_contract.py` 5 项 +
-  `test_sync_upstream.py` 4 项 + `test_keybar.py` 61 项 + 工坊 `tests/test_team_precheck.py` 10 项 +
+  `test_sync_upstream.py` 5 项 + `test_keybar.py` 61 项 + 工坊 `tests/test_team_precheck.py` 10 项 +
   `test_stealthfw.py` 29 项全过；隔离宿主 E2E 新增 provider 接管/旧配置迁移/名称别名/停用还原/启用再替换/
   任务页无重复分组页签/旧序号项隐藏断言。
 
