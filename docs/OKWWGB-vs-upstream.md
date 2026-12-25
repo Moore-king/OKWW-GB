@@ -201,5 +201,7 @@
   重复分组页签（登记 host_patches 第 15 条）；
   **刷 4C「限时提前开放」处理在桥接层补回**（剧情确认提示点确认、讨伐强敌直达副本、列表页不误判——
   宿主 v4.0.1.11 已修但 coco 镜像 v2.0.10 缺失，换引擎会回归；不改 `src_mirror`）。
-  测试：插件 `test_combat_tasks.py` 19 项 + `test_host_contract.py` 5 项 + `test_sync_upstream.py` 4 项 +
+  测试：插件 `test_combat_tasks.py` 19 项 + `test_host_contract.py` 5 项 + `test_sync_upstream.py` 5 项 +
   `test_keybar.py` 61 项 + 工坊 `test_team_precheck.py` 10 项 + `test_stealthfw.py` 29 项全过。
+  对照核对：工作区 `coco-ww`（上游 v2.0.10）与 `src_mirror/src` 实测 143/142 文件：109 clean、19 adapted
+  （与插件总账吻合）、15 已知不镜像、0 漂移。
