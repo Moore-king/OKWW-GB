@@ -1,3 +1,14 @@
+## 1.2.9 — 2026-12-26
+- **导入前用 COCO 引擎干跑校验（主动拦截，不等开打才报错）**：新增 `TeamCodePrecheck.py`，
+  工坊页导入队伍（工坊下载或本地 zip）在确认导入前，把 3 个角色代码按 coco 引擎真实加载路径
+  试加载一遍（`rewrite_team_code_imports` 把 `src` 改写为 `coco_src` + 类名与
+  `coco_src.char.BaseChar` 继承校验，不写 `custom_teams`、不进引擎缓存）；发现语法错、
+  import 不存在的 coco 模块/角色、类名不对、继承错、角色不在 COCO 引擎角色表等问题时，
+  列出 `角色.py: 错误` 并询问「仍然导入 / 取消」；`ok_coco_battle` 未加载时跳过预检不拦导入。
+  说明：预检覆盖导入期错误；只在实战运行期才触发的属性/方法调用错误拦不住（仍由引擎日志暴露）。
+- 单测 `tests/test_team_precheck.py` 10 项（通过/语法/类名/继承/缺模块/未知角色/空代码/
+  多条问题/跳过/默认成员列表）。
+
 ## 1.2.8 — 2026-12-26
 - **配合自动战斗 / 刷 4C 改由 COCO 引擎执行（OKWW-GB v4.0.1.13 + ok_coco_battle v3.0.0）**：
   `TeamCodeCompat.install()` 默认不再把导入的队伍代码注入宿主 ok-ww 的战斗任务

@@ -1,6 +1,6 @@
 # OKWW-GB 更新日志
 
-OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.8）+ 本项目的集成修复。
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.9）+ 本项目的集成修复。
 
 ## 版本号规则
 
@@ -26,14 +26,16 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 内置 `ok_coco_battle` **v3.0.0**：`coco_src/combat_tasks.py` 包装类（配置存独立的
   `CocoAutoCombatTask.json` / `CocoFarmEchoTask.json`，首次从宿主旧配置迁移类型兼容键，旧文件不动）；
   战斗层缺模块明确报错不再静默回退宿主 `src`；`HomeTab` 严格解析 coco 任务不再按类名回退宿主；
-- 内置 `ok-team-workshop-GB` **v1.2.8**：工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载
-  （不再向宿主 `BaseCombatTask.load_chars` 注入导入队伍代码）；
+- 内置 `ok-team-workshop-GB` **v1.2.9**：工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载
+  （不再向宿主 `BaseCombatTask.load_chars` 注入导入队伍代码）；**新增导入前 COCO 引擎预检**——
+  导入前用 coco 引擎加载器试加载 3 个角色代码（`src`→`coco_src` 改写 + 类名/`BaseChar` 继承校验），
+  缺角色/缺模块/语法/类名/继承错当场列出并确认，不等开打才发现宏没生效（`ok_coco_battle` 未加载时跳过）；
 - **修复：换引擎后刷 4C「限时提前开放」处理丢失**（群友实测：点讨伐强敌「海维夏」直接挑战后界面一直停在
   素材获取首领列表页，`team_start_challenge` 10 秒超时报「传送到首领失败」）。宿主 v4.0.1.11 已修过，
   但 coco 镜像 v2.0.10 没有该逻辑，换引擎会回归；本次在插件桥接层补回：剧情确认提示识别并点确认、
   讨伐强敌确认后直达副本不再点等级页/开启挑战、列表页还开着时不误判地图/队伍特征（不改 `src_mirror`）；
 - 测试：插件 `tests/test_combat_tasks.py` 17 项（新增 11 项提前开放处理）+ `test_keybar.py` 61 项 +
-  `test_stealthfw.py` 29 项全过；隔离宿主 E2E 新增 provider 接管/旧配置迁移/名称别名/停用还原/启用再替换断言。
+  工坊 `tests/test_team_precheck.py` 10 项 + `test_stealthfw.py` 29 项全过；隔离宿主 E2E 新增 provider 接管/旧配置迁移/名称别名/停用还原/启用再替换断言。
 
 ## v4.0.1.12 — 2026-12-25
 

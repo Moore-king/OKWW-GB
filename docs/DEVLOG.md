@@ -1,4 +1,4 @@
-2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.0、ok-team-workshop-GB v1.2.8）：
+2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.0、ok-team-workshop-GB v1.2.9）：
 - 背景：群友用队伍工坊的 coco 队伍宏跑宿主「自动战斗/刷4C」报 `AttributeError: 'Anna' object has no attribute
   'ember_ready'`——宿主 ok-ww 的 Anna（pyre_ready/eclipse_ready/in_phantom）与 coco-ww 的 Anna
   （ember_ready/in_form/moon_ready）是两套角色实现；且宿主任务没有 coco 的 `fight_over`/`stop_at_result`
@@ -15,6 +15,11 @@
   `HomeTab._task()` 严格解析 coco 任务不再按类名回退宿主；`manifest.json` 注册两个 coco 战斗任务。
 - 工坊 v1.2.8：`TeamCodeCompat.install(hooks=False)` 默认不再向宿主 `BaseCombatTask.load_chars` 注入导入
   队伍代码（工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载）。
+- 工坊 v1.2.9（主动防御，维护者 2026-12-26「非要出问题再改吗」）：新增 `TeamCodePrecheck.py`，导入队伍
+  （工坊下载/本地 zip）确认前，用 coco 引擎真实加载路径 `_load_class_from_file` 干跑 3 个角色代码
+  （`src`→`coco_src` 改写 + 类名 + `BaseChar` 继承校验，写临时目录用完即删，不碰 `custom_teams`/引擎缓存）；
+  语法/缺模块/缺角色/类名/继承/空代码问题列出 `角色.py: 错误` 并弹「仍然导入/取消」确认；
+  `coco_src` 未加载（插件停用）跳过不拦。从工坊 `_preview_and_import_archive` 进；单测 `tests/test_team_precheck.py` 10 项。
 - **本轮修复（群友实测）**：点讨伐强敌「海维夏」的「直接挑战」后界面一直停在素材获取首领列表页，
   `team_start_challenge` 10 秒超时报「传送到首领失败」。根因：「限时提前开放」首领点「直接挑战」会先弹
   「提前到达目标位置可能影响剧情体验，是否确认前往？」，宿主 v4.0.1.11 已在 `src/task/FarmEchoTask.py`

@@ -62,6 +62,11 @@ try:
 except Exception as net_error:  # 网络加速层不可用也不该让页面打不开
     WORKSHOP_NET = None
     Logger.get_logger(__name__).error('workshop network helper load failed', net_error)
+try:
+    TEAM_CODE_PRECHECK = _load_workshop_local_module('TeamCodePrecheck')
+except Exception as precheck_error:  # 预检辅助模块不可用也不能让工坊页打不开
+    TEAM_CODE_PRECHECK = None
+    Logger.get_logger(__name__).error('team code precheck helper load failed', precheck_error)
 
 from src.char.CharFactory import apply_team_char_classes, char_dict
 from src.char.CustomCharLoader import (
@@ -2076,6 +2081,37 @@ class CharacterCodeTab(CustomTab):
         except Exception as e:
             show_info_bar(parent, str(e), title=self.tr("Workshop Error"), error=True)
 
+    def _precheck_team_archive(self, info):
+        """导入前用 COCO 引擎加载器干跑队伍代码（v1.2.9）；返回 False=用户选择取消。
+
+        自动战斗 / 刷 4C 由 COCO 引擎执行后，队伍代码加载失败只会回退内置角色并写日志，
+        开打才发现宏没生效。预检缺角色/缺模块/语法/类名/继承等导入期错误，当场提示。
+        """
+        if TEAM_CODE_PRECHECK is None:
+            return True
+        try:
+            result = TEAM_CODE_PRECHECK.check_codes(info.get("codes") or {}, info.get("team") or [])
+        except Exception as error:  # noqa: BLE001 预检自身故障不能拦导入
+            logger.error(f"team code precheck failed: {error}")
+            return True
+        status = result.get("status")
+        if status == "skipped":
+            logger.info(f"team code precheck skipped: {result.get('reason')}")
+            return True
+        if status != "issues":
+            return True
+        lines = "\n".join(f"- {name}.py: {message}" for name, message in result.get("issues", []))
+        content = ("导入前已用 COCO 引擎试加载队伍代码，发现以下问题：\n" + lines +
+                   "\n\n导入后该队伍在自动战斗 / 刷 4C 时可能加载不了自定义代码"
+                   "（引擎会回退内置角色，只在日志里记错误）。仍要导入吗？")
+        box = Dialog(self.window(), "队伍代码预检", content, width=620)
+        box.ok_button.setText("仍然导入")
+        box.cancel_button.setText("取消")
+        try:
+            return bool(box.exec())
+        finally:
+            box.deleteLater()
+
     def _preview_and_import_archive(self, archive_path, expected_team=None):
         try:
             info = inspect_team_archive(archive_path)
@@ -2086,6 +2122,8 @@ class CharacterCodeTab(CustomTab):
             box.ok_button.setText(translate_ui("Close"))
             box.cancel_button.hide()
             box.exec()
+            return False
+        if not self._precheck_team_archive(info):
             return False
         translated_team = ", ".join(
             self.tr(name.strip()) for name in info["manifest"]["team"].split(",")

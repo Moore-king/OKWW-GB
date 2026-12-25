@@ -58,7 +58,7 @@ OKWW-GB\
 | 影子运行时 | 在对方自己的 `%LOCALAPPDATA%` 下新建 |
 | 日志 | 从零开始 |
 
-程序本身（ok-ww v4.0.1 + 已登记的上游文件补丁、stealthfw、工坊 v1.2.8、ok_coco_battle v3.0.0）与发布者逐字节相同。
+程序本身（ok-ww v4.0.1 + 已登记的上游文件补丁、stealthfw、工坊 v1.2.9、ok_coco_battle v3.0.0）与发布者逐字节相同。
 
 ## 文件名与校验
 

@@ -4,8 +4,8 @@
 > 本项目版本：**v4.0.1.13**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测：**上游改动文件 13 个；自有新增/替换文件 273 个（`git ls-files working/` 中官方 zip
-> 无同名路径者，2026-12-26 实测，含内置插件 175 个、stealthfw 23 个）+
+> 本次实测：**上游改动文件 13 个；自有新增/替换文件 274 个（`git ls-files working/` 中官方 zip
+> 无同名路径者，2026-12-26 实测，含内置插件 176 个、stealthfw 23 个）+
 > `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
@@ -24,7 +24,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.0，内置 164 文件与插件仓一致）；`ok_team_workshop`（v1.2.8，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.0，内置 164 文件与插件仓一致）；`ok_team_workshop`（v1.2.9，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 31 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -57,7 +57,7 @@
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
 `ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
-## 三、自有新增/替换文件（不在官方 zip 中，273 个 git 跟踪 + char_heads 74 张）
+## 三、自有新增/替换文件（不在官方 zip 中，274 个 git 跟踪 + char_heads 74 张）
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
@@ -81,7 +81,7 @@
 - `working/assets/home_background.jpg`：首页默认背景图。
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
-- `working/ok_import/ok_team_workshop/`：工坊 v1.2.8 内置副本（11 文件）。
+- `working/ok_import/ok_team_workshop/`：工坊 v1.2.9 内置副本（12 文件，含 `TeamCodePrecheck.py` 导入前 COCO 引擎预检）。
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.0 内置副本（164 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
@@ -193,7 +193,9 @@
   `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务，插件停用/卸载
   还原；`-t` 名称与任务页序号不变），两条均登记 host_patches（manifest sha 重算）；内置 `ok_coco_battle`
   升 v3.0.0（`coco_src/combat_tasks.py` 包装类 + 独立配置 + 旧配置迁移；战斗层缺模块不再静默回退宿主 src；
-  HomeTab 严格解析 coco 任务）、内置 `ok-team-workshop-GB` 升 v1.2.8（队伍代码只由 coco 引擎加载）；
+  HomeTab 严格解析 coco 任务）、内置 `ok-team-workshop-GB` 升 v1.2.9（队伍代码只由 coco 引擎加载 + 导入前
+  用 coco 引擎加载器干跑预检，问题当场列出确认）；
   **刷 4C「限时提前开放」处理在桥接层补回**（剧情确认提示点确认、讨伐强敌直达副本、列表页不误判——
   宿主 v4.0.1.11 已修但 coco 镜像 v2.0.10 缺失，换引擎会回归；不改 `src_mirror`）。
-  测试：插件 `test_combat_tasks.py` 17 项 + `test_keybar.py` 61 项 + `test_stealthfw.py` 29 项全过。
+  测试：插件 `test_combat_tasks.py` 17 项 + `test_keybar.py` 61 项 + 工坊 `test_team_precheck.py` 10 项 +
+  `test_stealthfw.py` 29 项全过。
