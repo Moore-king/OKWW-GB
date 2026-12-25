@@ -5,8 +5,8 @@
     {
       "path": "ok/core/plugins.py",
       "base_sha1": "354856b8042ef93e42c9be5cba908a6189adc3ed",
-      "patched_sha1": "31778837e557ed4fc610a4601c365f28f8bcf96a",
-      "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "patched_sha1": "9684a4b0bb04e72864b7817ebd914a4b8a90d9d3",
+      "note": "插件启停开关: 新增 plugin_enabled/set_plugin_enabled/read_plugin_switches/forget_plugin_modules, 开关持久化 configs/plugin_switches.json (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-26 战斗提供者注册表 register_combat_provider/get_combat_providers（通用契约，不 import 插件；ok_coco_battle v3.0.0 注册 coco 自动战斗/刷4C任务）"
     },
     {
       "path": "ok/ui/qt/kit/navigation.py",
@@ -59,8 +59,8 @@
     {
       "path": "config.py",
       "base_sha1": "3f9214c7fcd534da9de34b35322c4b39d696901c",
-      "patched_sha1": "1a362af686cbbf0ed1a8f1054d77715547379b4c",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算"
+      "patched_sha1": "f7b9e7cc5c4fecfb4fe176de713291cf9e1665e6",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.13 版本行 v4.0.1.12->v4.0.1.13（files/ 同步、sha 重算）"
     },
     {
       "path": "ok/ui/qt/shell/connection.py",
@@ -83,8 +83,8 @@
     {
       "path": "ok/core/task_manager.py",
       "base_sha1": "14704f9364754cd0a7fc80c4f13c0e1043e2eacd",
-      "patched_sha1": "b7c4169033049b174c413b3e391d583485e86cb6",
-      "note": "2026-12-24 插件停用开关重启生效：load_imported_tasks 跳过 plugin_enabled() 为 False 的插件（此前只在 PluginTab.toggle_plugin 运行时卸载，重启后又被加载）；base=官方 v4.0.1 task_manager.py（LF 归一）"
+      "patched_sha1": "4f004712701f7fe3b2db9c7592ca46be93292d3a",
+      "note": "2026-12-24 插件停用开关重启生效：load_imported_tasks 跳过 plugin_enabled() 为 False 的插件（此前只在 PluginTab.toggle_plugin 运行时卸载，重启后又被加载）；base=官方 v4.0.1 task_manager.py（LF 归一） | 2026-12-26 _sync_combat_provider：插件 provider 激活时把宿主原生 AutoCombatTask(trigger)/FarmEchoTask(onetime) 原地换成 coco 任务，插件停用/卸载恢复；-t 名称和任务页顺序保持"
     }
   ]
 }

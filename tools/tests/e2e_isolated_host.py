@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.12_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.13_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.12_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.13_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -83,6 +83,12 @@ def snapshot_probe(win, tm, QApplication):
         "recorder_installed": getattr(ExecutorOperation, "_axis_recorder", None) is not None,
         "basewwtask_in_team_patched": bool(cls is not None and hasattr(BaseWWTask.in_team, "_axis_rec_original")),
         "executor_operations_patched": hasattr(ExecutorOperation, "axis_mark"),
+        "executor_tasks": {
+            "onetime": [f"{type(t).__module__}.{type(t).__name__}" for t in (tm.task_executor.onetime_tasks or [])],
+            "trigger": [f"{type(t).__module__}.{type(t).__name__}" for t in (tm.task_executor.trigger_tasks or [])],
+        },
+        "workshop_hook_installed": bool(getattr(__import__('src.task.BaseCombatTask', fromlist=['BaseCombatTask']).BaseCombatTask,
+                                                '_ok_team_workshop_team_code_hook', False)),
     }
 
 def _find_home(win):
@@ -107,8 +113,42 @@ def run_probe(app):
                   "window_title": win.windowTitle()}
         STATE["report"] = report
         report.update(snapshot_probe(win, tm, QApplication))
-        # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换（v2.8.0 起设置存宿主 Basic Options） ----
         home = _find_home(win)
+
+        # ---- 战斗提供者（v3.0.0）：coco 自动战斗/刷4C 接管宿主同名任务 + 旧配置迁移 ----
+        auto_tasks = [t for t in (ex.trigger_tasks or []) if type(t).__name__ == 'AutoCombatTask']
+        farm_tasks = [t for t in (ex.onetime_tasks or []) if type(t).__name__ == 'FarmEchoTask']
+        home_auto = home._auto_task() if home is not None else None
+        home_farm = home._farm_task() if home is not None else None
+        def _cfg(name):
+            try:
+                return json.load(open(os.path.join(WORK, 'configs', name + '.json'), encoding='utf-8'))
+            except Exception:
+                return None
+        def _alias(tasks, name):
+            try:
+                from ok import OK as _OK
+                found = _OK.find_task_by_name(None, tasks, name)
+                return type(found).__module__ + '.' + type(found).__name__ if found is not None else None
+            except Exception as exc:
+                return 'ERR:' + type(exc).__name__
+        report["combat_provider"] = {
+            "auto_count": len(auto_tasks),
+            "auto_module": type(auto_tasks[0]).__module__ if auto_tasks else None,
+            "farm_count": len(farm_tasks),
+            "farm_module": type(farm_tasks[0]).__module__ if farm_tasks else None,
+            "farm_group": getattr(farm_tasks[0], "group_name", None) if farm_tasks else None,
+            "home_auto_module": type(home_auto).__module__ if home_auto is not None else None,
+            "home_farm_module": type(home_farm).__module__ if home_farm is not None else None,
+            "coco_auto_cfg": _cfg("CocoAutoCombatTask"),
+            "coco_farm_cfg": _cfg("CocoFarmEchoTask"),
+            "native_auto_cfg": _cfg("AutoCombatTask"),
+            "alias_auto_found": _alias(ex.trigger_tasks, "AutoCombatTask"),
+            "alias_farm_found": _alias(ex.onetime_tasks, "FarmEchoTask"),
+            "alias_farm_full_found": _alias(ex.onetime_tasks, "src.task.FarmEchoTask"),
+        }
+
+        # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换（v2.8.0 起设置存宿主 Basic Options） ----
         kb = {"home_found": home is not None}
         report["keybar"] = kb
         basic = og.global_config.get_config("Basic Options")
@@ -358,11 +398,17 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.12"}, ensure_ascii=False), encoding="utf-8")
-        for name in ("plugin_switches.json", "update-settings.json"):
+            json.dumps({"last_version": "v4.0.1.13"}, ensure_ascii=False), encoding="utf-8")
+        for name in ("plugin_switches.json", "update-settings.json",
+                     "CocoAutoCombatTask.json", "CocoFarmEchoTask.json"):
             p = work / "configs" / name
             if p.exists():
                 p.unlink()
+        # 旧宿主配置：验证 coco 任务首次加载迁移兼容键（旧文件不被改写）
+        (work / "configs" / "AutoCombatTask.json").write_text(
+            json.dumps({"Use Liberation": False, "_enabled": True}, ensure_ascii=False), encoding="utf-8")
+        (work / "configs" / "FarmEchoTask.json").write_text(
+            json.dumps({"Repeat Farm Count": 123, "Teleport to Boss": "No"}, ensure_ascii=False), encoding="utf-8")
         p2 = work / "update-settings.json"
         if p2.exists():
             p2.unlink()
@@ -417,8 +463,35 @@ def main() -> int:
               f"imported plugins: {report.get('imported_plugins')}")
         check(not report.get("plugin_errors"), f"plugin errors: {report.get('plugin_errors')}")
         check(not report.get("tab_errors"), f"tab errors: {report.get('tab_errors')}")
-        check(report.get("coco_tasks") == ["AxisRecorderTask", "MatrixTask", "TowerTask", "WastesTask"],
+        check(report.get("coco_tasks") == ["AutoCombatTask", "AxisRecorderTask", "FarmEchoTask",
+                                           "MatrixTask", "TowerTask", "WastesTask"],
               f"coco tasks: {report.get('coco_tasks')}")
+        cp = report.get("combat_provider") or {}
+        check(cp.get("auto_count") == 1 and cp.get("auto_module") == "coco_src.combat_tasks",
+              f"combat provider: auto task not coco engine: {cp}")
+        check(cp.get("farm_count") == 1 and cp.get("farm_module") == "coco_src.combat_tasks",
+              f"combat provider: farm task not coco engine: {cp}")
+        check(cp.get("home_auto_module") == "coco_src.combat_tasks"
+              and cp.get("home_farm_module") == "coco_src.combat_tasks",
+              f"HomeTab tasks not coco engine: {cp}")
+        check(cp.get("farm_group") == "COCO 战斗与打本", f"farm group wrong: {cp}")
+        check((cp.get("coco_auto_cfg") or {}).get("Use Liberation") is False
+              and (cp.get("coco_auto_cfg") or {}).get("_enabled") is True,
+              f"legacy auto config not migrated: {cp.get('coco_auto_cfg')}")
+        check((cp.get("coco_farm_cfg") or {}).get("Repeat Farm Count") == 123,
+              f"legacy farm config not migrated: {cp.get('coco_farm_cfg')}")
+        check((cp.get("native_auto_cfg") or {}).get("Use Liberation") is False,
+              f"legacy native config modified: {cp.get('native_auto_cfg')}")
+        check(cp.get("alias_auto_found") == "coco_src.combat_tasks.AutoCombatTask"
+              and cp.get("alias_farm_found") == "coco_src.combat_tasks.FarmEchoTask"
+              and cp.get("alias_farm_full_found") == "coco_src.combat_tasks.FarmEchoTask",
+              f"task name aliases wrong: {cp}")
+        tasks = report.get("executor_tasks") or {}
+        check("src.task.AutoCombatTask.AutoCombatTask" not in (tasks.get("trigger") or [])
+              and "src.task.FarmEchoTask.FarmEchoTask" not in (tasks.get("onetime") or []),
+              f"native combat tasks still active: {tasks}")
+        check(report.get("workshop_hook_installed") is False,
+              "workshop host team-code hook should be disabled")
         check(report.get("coco_tabs") == ["AxisRecorderTab", "DashboardTab", "EndgameTab", "HomeTab"],
               f"coco tabs: {report.get('coco_tabs')}")
         check(report.get("workshop_tabs") == ["CharacterCodeTab"], f"workshop tabs: {report.get('workshop_tabs')}")
@@ -427,12 +500,26 @@ def main() -> int:
         off = report.get("after_disable") or {}
         check("ok_coco_battle" not in (off.get("imported_plugins") or []), "disable: plugin still imported")
         check(off.get("coco_tabs") == [], f"disable: coco tabs remain: {off.get('coco_tabs')}")
+        off_tasks = off.get("executor_tasks") or {}
+        check("src.task.AutoCombatTask.AutoCombatTask" in (off_tasks.get("trigger") or [])
+              and "src.task.FarmEchoTask.FarmEchoTask" in (off_tasks.get("onetime") or [])
+              and "coco_src.combat_tasks.AutoCombatTask" not in (off_tasks.get("trigger") or [])
+              and "coco_src.combat_tasks.FarmEchoTask" not in (off_tasks.get("onetime") or []),
+              f"disable: native combat tasks not restored: {off_tasks}")
+        check(off.get("workshop_hook_installed") is False,
+              "disable: workshop host team-code hook should stay disabled")
         check(off.get("recorder_installed") is False and off.get("basewwtask_in_team_patched") is False,
               "disable: recorder hooks still installed")
         check((off.get("switch_content") or {}).get("ok_coco_battle") is False,
               f"disable: switch file wrong: {off.get('switch_content')}")
         on = report.get("after_enable") or {}
         check(on.get("coco_tasks") == report.get("coco_tasks"), f"enable: tasks not restored: {on.get('coco_tasks')}")
+        on_tasks = on.get("executor_tasks") or {}
+        check("coco_src.combat_tasks.AutoCombatTask" in (on_tasks.get("trigger") or [])
+              and "coco_src.combat_tasks.FarmEchoTask" in (on_tasks.get("onetime") or [])
+              and "src.task.AutoCombatTask.AutoCombatTask" not in (on_tasks.get("trigger") or [])
+              and "src.task.FarmEchoTask.FarmEchoTask" not in (on_tasks.get("onetime") or []),
+              f"enable: coco combat tasks not swapped back: {on_tasks}")
         check(on.get("coco_tabs") == report.get("coco_tabs"), f"enable: tabs not restored: {on.get('coco_tabs')}")
         check(on.get("recorder_installed") is True and on.get("basewwtask_in_team_patched") is True,
               "enable: recorder hooks not restored")

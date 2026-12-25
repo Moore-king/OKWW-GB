@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.12，2026-12-25）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.13，2026-12-26）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.12**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.13**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 13 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -102,7 +102,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.12`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.13`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -144,7 +144,7 @@
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.12）
+## 八、2026-12-24/25/26 后续版本记录（v4.0.1.04 → v4.0.1.13）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -186,3 +186,13 @@
   开关才显示位置、下拉 上方/下方；存 Basic Options.json）；HomeTab 卡片 toggle/按钮与设置页同源；
   旧 `HomeTab.json` 两键一次性迁移；不改宿主 config.py。宿主版本行/副本/manifest/config hash/app.json/E2E
   默认包名/README/NOTICE/PACKAGE/发行说明同步；单测 61、隔离宿主 E2E（含设置页控件断言）。
+- **v4.0.1.13**：自动战斗/刷 4C 声骸统一改用 COCO 战斗引擎——宿主 `ok/core/plugins.py` 新增战斗提供者
+  注册表（`register_combat_provider`/`get_combat_providers`，通用契约不 import 插件）、
+  `ok/core/task_manager.py` 新增 `_sync_combat_provider()`（provider 激活时把宿主原生
+  `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务，插件停用/卸载
+  还原；`-t` 名称与任务页序号不变），两条均登记 host_patches（manifest sha 重算）；内置 `ok_coco_battle`
+  升 v3.0.0（`coco_src/combat_tasks.py` 包装类 + 独立配置 + 旧配置迁移；战斗层缺模块不再静默回退宿主 src；
+  HomeTab 严格解析 coco 任务）、内置 `ok-team-workshop-GB` 升 v1.2.8（队伍代码只由 coco 引擎加载）；
+  **刷 4C「限时提前开放」处理在桥接层补回**（剧情确认提示点确认、讨伐强敌直达副本、列表页不误判——
+  宿主 v4.0.1.11 已修但 coco 镜像 v2.0.10 缺失，换引擎会回归；不改 `src_mirror`）。
+  测试：插件 `test_combat_tasks.py` 17 项 + `test_keybar.py` 61 项 + `test_stealthfw.py` 29 项全过。

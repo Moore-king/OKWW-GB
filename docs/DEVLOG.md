@@ -1,3 +1,30 @@
+2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.0、ok-team-workshop-GB v1.2.8）：
+- 背景：群友用队伍工坊的 coco 队伍宏跑宿主「自动战斗/刷4C」报 `AttributeError: 'Anna' object has no attribute
+  'ember_ready'`——宿主 ok-ww 的 Anna（pyre_ready/eclipse_ready/in_phantom）与 coco-ww 的 Anna
+  （ember_ready/in_form/moon_ready）是两套角色实现；且宿主任务没有 coco 的 `fight_over`/`stop_at_result`
+  结算页停手协议，宏会在结算页继续按键乱轴。逐方法补别名语义不等价，改为战斗统一由 coco 引擎执行。
+- 宿主改动（均登记 host_patches，manifest sha 重算）：`ok/core/plugins.py` 新增战斗提供者注册表
+  `register_combat_provider`/`unregister_combat_provider`/`get_combat_providers`（通用契约，不 import 插件）；
+  `ok/core/task_manager.py` 新增 `_sync_combat_provider()`/`_active_combat_provider()`/
+  `_restore_combat_provider_swaps()`/`_swap_combat_provider_tasks()`——provider 激活时把宿主原生
+  `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 在执行器列表里原地换成插件 coco 任务
+  （类名同名，`-t 任务名` 与任务页序号不变），插件停用/卸载自动还原；每次先还原再应用，幂等。
+- 插件 v3.0.0：`coco_src/combat_tasks.py`（包装类 + 独立配置 `CocoAutoCombatTask.json`/`CocoFarmEchoTask.json`
+  + 首次从宿主旧配置迁移类型兼容键，旧文件不动）；`coco_src/__init__.py` 战斗层缺模块明确报错不再静默回退
+  宿主 `src`（仅 Labels/scene/WWOneTimeTask/task_icons 白名单兜底）、新增本地桥接目录；
+  `HomeTab._task()` 严格解析 coco 任务不再按类名回退宿主；`manifest.json` 注册两个 coco 战斗任务。
+- 工坊 v1.2.8：`TeamCodeCompat.install(hooks=False)` 默认不再向宿主 `BaseCombatTask.load_chars` 注入导入
+  队伍代码（工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载）。
+- **本轮修复（群友实测）**：点讨伐强敌「海维夏」的「直接挑战」后界面一直停在素材获取首领列表页，
+  `team_start_challenge` 10 秒超时报「传送到首领失败」。根因：「限时提前开放」首领点「直接挑战」会先弹
+  「提前到达目标位置可能影响剧情体验，是否确认前往？」，宿主 v4.0.1.11 已在 `src/task/FarmEchoTask.py`
+  修过，但 coco 镜像 v2.0.10 没有该逻辑——本轮把刷4C 换成 coco 引擎会回归。已在插件桥接层
+  `coco_src/combat_tasks.py` 补回（不改 `src_mirror`）：剧情确认提示四项全中才点确认、讨伐强敌确认后
+  直达副本不再点等级页/开启挑战、素材获取列表还开着时不误判地图/队伍特征；其它传送模式走上游原逻辑。
+  群友补充「刚开始有，后面就没了」与机制一致：该分组在解锁传送点/卡池结束后消失，首领回到原地区。
+- 测试：插件 `tests/test_combat_tasks.py` 17 项（新增 11 项提前开放处理）+ `test_keybar.py` 61 项 +
+  `test_stealthfw.py` 29 项全过；隔离宿主 E2E 新增 provider 接管/旧配置迁移/名称别名/停用还原/启用再替换断言。
+
 2026-12-25 v4.0.1.12（悬浮按键框设置补进设置页「游戏」；内置 ok_coco_battle v2.8.0）：
 - 维护者反馈：ok_coco_battle 插件漏了原版 coco-ww 的设置页项（「悬浮按键框」开关 + 说明「战斗时在游戏画面上
   显示当前角色这一段按哪些键」+「按键框位置」下拉 上方/下方，位于设置页「游戏」分组）。核查：上游 coco-ww

@@ -45,8 +45,12 @@ class TaskManager:
             task.post_init()
         for task in self.task_executor.onetime_tasks:
             task.post_init()
+        self._combat_provider_swaps = []
         self.load_user_tasks()
         self.load_imported_tasks()
+        # 插件加载时可能注册了战斗提供者（coco 引擎接管自动战斗/刷4C）：把宿主原生
+        # 同名任务让位给插件任务；没有提供者时保持宿主任务原样。
+        self._sync_combat_provider()
 
     def init_tasks(self, task_classes):
         tasks = []
@@ -481,6 +485,8 @@ class TaskManager:
         # Reload features if available (FeatureSet.process_data scans ok_import)
         if entry.get('has_features', False):
             self._reload_features()
+        # 插件注册了战斗提供者（coco 引擎）时，让宿主原生同名战斗任务让位
+        self._sync_combat_provider()
 
     def _reload_features(self):
         """Trigger FeatureSet to reload data, which now includes ok_import scanning."""
@@ -496,6 +502,98 @@ class TaskManager:
         except Exception as e:
             logger.error(f'Failed to reload features: {e}')
 
+    def _active_combat_provider(self):
+        try:
+            from ok.core.plugins import get_combat_providers
+            providers = get_combat_providers()
+        except Exception:
+            return None
+        for provider in reversed(providers):
+            namespace = provider.get('namespace')
+            if namespace and namespace in self.imported_scripts:
+                return provider
+        return None
+
+    def _sync_combat_provider(self):
+        """Swap host native combat tasks with the loaded plugin's coco engine tasks.
+
+        OKWW-GB 的战斗由 ok_coco_battle 插件托管（coco 引擎）。插件注册 provider 后，
+        宿主原生 src.task.AutoCombatTask（trigger）/ src.task.FarmEchoTask（onetime）
+        从执行器列表里原地换成插件任务（类名同名，保持 -t 名称/索引顺序与宿主页一致）；
+        插件停用/卸载时恢复原生任务。每次调用先还原再按当前活动 provider 应用，幂等。
+        """
+        changed = self._restore_combat_provider_swaps()
+        provider = self._active_combat_provider()
+        if provider is None:
+            self._combat_provider_swaps = []
+        else:
+            changed = self._swap_combat_provider_tasks(provider) or changed
+        if changed:
+            self.task_executor.trigger_task_index = -1
+            communicate.task_list_updated.emit()
+
+    def _restore_combat_provider_swaps(self):
+        swaps = getattr(self, '_combat_provider_swaps', None) or []
+        if not swaps:
+            return False
+        for swap in reversed(swaps):
+            task_list = (self.task_executor.onetime_tasks if swap['kind'] == 'onetime'
+                         else self.task_executor.trigger_tasks)
+            replacement = swap.get('replacement')
+            native = swap.get('native')
+            if replacement is not None and replacement in task_list:
+                task_list.remove(replacement)
+            if native is not None and native not in task_list:
+                index = max(0, min(int(swap.get('index') or 0), len(task_list)))
+                task_list.insert(index, native)
+        self._combat_provider_swaps = []
+        logger.info('Combat provider inactive: native combat tasks restored')
+        return True
+
+    def _swap_combat_provider_tasks(self, provider):
+        namespace = provider.get('namespace')
+        replacements = provider.get('replaces') or {}
+        entry = self.imported_scripts.get(namespace) or {}
+        plugin_tasks = entry.get('tasks') or []
+        swaps = []
+        for kind, task_list in (('onetime', self.task_executor.onetime_tasks),
+                                ('trigger', self.task_executor.trigger_tasks)):
+            for native in list(task_list):
+                native_cls = type(native)
+                native_name = native_cls.__name__
+                if native_name not in replacements:
+                    continue
+                # only host-native ok-ww tasks are replaceable; never touch plugin tasks
+                module = getattr(native_cls, '__module__', '')
+                if not (module == 'src' or module.startswith('src.')):
+                    continue
+                target_module, target_name = replacements[native_name]
+                replacement = None
+                for task in plugin_tasks:
+                    cls = type(task)
+                    if (isinstance(task, TriggerTask) == (kind == 'trigger')
+                            and cls.__name__ == target_name
+                            and (cls.__module__ == target_module
+                                 or cls.__module__.endswith('.' + target_module))):
+                        replacement = task
+                        break
+                if replacement is None:
+                    logger.warning(f'Combat provider {namespace} has no loaded task for {target_name}')
+                    continue
+                if replacement in task_list:
+                    task_list.remove(replacement)
+                index = task_list.index(native)
+                task_list.remove(native)
+                task_list.insert(min(index, len(task_list)), replacement)
+                swaps.append({'kind': kind, 'native': native, 'replacement': replacement,
+                              'index': index})
+        self._combat_provider_swaps = swaps
+        if swaps:
+            logger.info(f"Combat provider active: {namespace} replaced "
+                        f"{[type(swap['native']).__name__ for swap in swaps]}")
+            return True
+        return False
+
     def unload_imported_script(self, file_name):
         """Detach GUI pages before closing their task-owned background services."""
         from ok.core.plugins import forget_plugin_modules
@@ -509,6 +607,7 @@ class TaskManager:
         if folder in sys.path:
             sys.path.remove(folder)
         forget_plugin_modules(folder)
+        self._sync_combat_provider()
         communicate.task_list_updated.emit()
         return imp
 

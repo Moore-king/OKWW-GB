@@ -1,22 +1,20 @@
-"""Keep imported team code working when ok-ww drops the built-in subsystem.
+"""Workshop-side team code plumbing for OKWW-GB.
 
 ok-ww v3.8.4 (commit 52e80b9d) removed the "character code" feature together with
-the Tacet Elimination task: it deleted ``src/char/CustomCharLoader.py``, the
-``apply_team_char_classes()`` helper in ``src.char.CharFactory`` and the
-``BaseCombatTask.load_chars()`` call that applied imported code. 队伍工坊 still
-stores imported team code, so the plugin restores those three pieces from inside
-the plugin, at import time, without editing anything in the ok-ww folder:
+the Tacet Elimination task. 队伍工坊 still edits the same files under
+``configs/custom_teams``, so the plugin restores the reader/loader pieces it needs
+without editing anything in the ok-ww folder:
 
 1. loader: keep the host module if present, otherwise execute the vendored copy
    (``vendor/CustomCharLoader.py``) as ``src.char.CustomCharLoader``;
-2. helper: keep the host function if present, otherwise attach an equivalent
-   ``apply_team_char_classes()`` to ``src.char.CharFactory``;
-3. hook: keep the host call if present, otherwise wrap
-   ``BaseCombatTask.load_chars`` so imported code is applied after the host read
-   the team from the screen.
-
-Teams without imported code, including teams switched back to 内置代码, keep the
-built-in character classes, so nothing changes for them.
+2. helper: attach ``apply_team_char_classes`` to ``src.char.CharFactory`` for the
+   workshop page's own code-state/read/write helpers;
+3. hook: disabled by default since v1.2.8.  OKWW-GB + ok_coco_battle v3.0.0 move
+   all combat to the coco engine, which applies imported team code through its own
+   loader (``coco_src.char.CustomCharLoader``).  The host ok-ww tasks keep their
+   built-in characters; injecting coco team code into them crashes/misbehaves
+   because the two character APIs differ.  ``ensure_load_hook`` is kept only for
+   explicit opt-in tests/diagnostics.
 """
 import functools
 import importlib
@@ -226,11 +224,13 @@ def ensure_load_hook():
     return 'wrapped'
 
 
-def install(hooks=True):
+def install(hooks=False):
     """Install compatibility pieces; safe to call more than once.
 
-    hooks=False (v1.2.3 工坊开关): 只装 loader/helper（工坊页面自身依赖），
-    跳过 ensure_load_hook() 的全局注入——页签可浏览但队伍代码不注入战斗。
+    hooks=False（v1.2.8 起默认）: 只装 loader/helper（工坊页面自身读写/校验/切换状态
+    依赖），跳过 ensure_load_hook() 的全局注入。OKWW-GB + ok_coco_battle v3.0.0 起战斗
+    统一由 coco 引擎执行并在 coco 任务里加载队伍代码；宿主的 ok-ww 任务只用内置角色，
+    不再接受 coco 队伍代码（接口不同，注入会 AttributeError / 乱轴）。
     """
     status = {
         'loader': ensure_loader(),

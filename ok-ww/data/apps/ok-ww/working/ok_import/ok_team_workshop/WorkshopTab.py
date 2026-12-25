@@ -48,7 +48,10 @@ def _load_workshop_local_module(name):
 
 try:
     TEAM_CODE_COMPAT = _load_workshop_local_module('TeamCodeCompat')
-    TEAM_CODE_COMPAT_STATUS = TEAM_CODE_COMPAT.install()
+    # OKWW-GB v4.0.1.13+ / ok_coco_battle v3.0.0：战斗统一由 coco 引擎执行，
+    # 不再把导入队伍代码注入宿主 ok-ww 任务（ok-ww 角色与 coco 队伍宏接口不兼容）。
+    # 工坊只保留 loader/helper（页面读写/校验/切换状态用），宿主任务只跑内置角色。
+    TEAM_CODE_COMPAT_STATUS = TEAM_CODE_COMPAT.install(hooks=False)
 except Exception as compat_error:  # a compatibility problem must never hide the page
     TEAM_CODE_COMPAT = None
     TEAM_CODE_COMPAT_STATUS = None

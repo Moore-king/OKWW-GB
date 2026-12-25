@@ -226,3 +226,50 @@ def download_plugin(asset, session=None):
     except Exception:
         temporary.cleanup()
         raise
+
+
+# 战斗提供者扩展点（OKWW-GB：ok_coco_battle 插件注册 coco 引擎战斗任务，宿主把原生
+# 同名战斗任务让位给它们）。宿主只认这里的通用契约，不 import 任何插件代码；插件停用
+# 或卸载后 namespace 不在 imported_scripts 中，TaskManager 自动还原宿主原生任务。
+_COMBAT_PROVIDERS = {}
+
+
+def register_combat_provider(provider):
+    """Register a plugin-owned combat task provider (idempotent per namespace).
+
+    provider = {
+        'namespace': plugin file_name (must match the loaded plugin),
+        'replaces': {'AutoCombatTask': ('coco_src.combat_tasks', 'AutoCombatTask'), ...},
+    }
+    """
+    if not isinstance(provider, dict):
+        raise TypeError('combat provider must be a dict')
+    namespace = provider.get('namespace')
+    replaces = provider.get('replaces')
+    if not isinstance(namespace, str) or not namespace:
+        raise ValueError('combat provider needs a plugin namespace')
+    if not isinstance(replaces, dict) or not replaces:
+        raise ValueError('combat provider needs non-empty replaces')
+    normalized = {}
+    for native_name, target in replaces.items():
+        if isinstance(target, str):
+            module_name, _, class_name = target.rpartition('.')
+        elif isinstance(target, (tuple, list)) and len(target) == 2:
+            module_name, class_name = target
+        else:
+            raise ValueError(f'invalid combat replacement for {native_name!r}')
+        if not (isinstance(native_name, str) and native_name and isinstance(module_name, str) and module_name
+                and isinstance(class_name, str) and class_name):
+            raise ValueError(f'invalid combat replacement for {native_name!r}')
+        normalized[native_name] = (module_name, class_name)
+    _COMBAT_PROVIDERS[namespace] = {'namespace': namespace, 'replaces': normalized}
+    return dict(_COMBAT_PROVIDERS[namespace])
+
+
+def unregister_combat_provider(namespace):
+    _COMBAT_PROVIDERS.pop(namespace, None)
+
+
+def get_combat_providers():
+    """Registered combat providers in registration order (newest last)."""
+    return [dict(provider) for provider in _COMBAT_PROVIDERS.values()]
