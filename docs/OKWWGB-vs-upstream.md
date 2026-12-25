@@ -129,7 +129,7 @@
   - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
     `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
   - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
-    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7568 条（纳入
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7569 条（纳入
     `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
     sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。
