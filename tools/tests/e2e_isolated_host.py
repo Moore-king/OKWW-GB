@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.11_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.12_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.11_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.12_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -107,10 +107,20 @@ def run_probe(app):
                   "window_title": win.windowTitle()}
         STATE["report"] = report
         report.update(snapshot_probe(win, tm, QApplication))
-        # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换 ----
+        # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换（v2.8.0 起设置存宿主 Basic Options） ----
         home = _find_home(win)
         kb = {"home_found": home is not None}
         report["keybar"] = kb
+        basic = og.global_config.get_config("Basic Options")
+        basic_option = (getattr(og.global_config, "config_options", {}) or {}).get("Basic Options")
+        kb["basic_has_keys"] = ("悬浮按键框" in basic and "按键框位置" in basic)
+        kb["basic_option_meta"] = {
+            "show_group": ((getattr(basic_option, "config_type", None) or {}).get("悬浮按键框") or {}).get("group"),
+            "show_desc": (getattr(basic_option, "config_description", None) or {}).get("悬浮按键框"),
+            "show_sub": ((getattr(basic_option, "config_type", None) or {}).get("悬浮按键框") or {}).get("sub_configs"),
+            "place_type": ((getattr(basic_option, "config_type", None) or {}).get("按键框位置") or {}).get("type"),
+            "place_options": ((getattr(basic_option, "config_type", None) or {}).get("按键框位置") or {}).get("options"),
+        }
         if home is not None:
             # 先切到首页页签，触发真实 showEvent（隐藏重复运行栏控件 + refresh + 建 keybar）
             try:
@@ -128,8 +138,8 @@ def run_probe(app):
                 "created": bar is not None,
                 "toggle_attr": hasattr(home, "keybar_toggle"),
                 "place_attr": hasattr(home, "keybar_place_button"),
-                "default_show": home.config.get("Keybar Show", None),
-                "default_place": home.config.get("Keybar Place", None),
+                "default_show": basic.get("悬浮按键框", None),
+                "default_place": basic.get("按键框位置", None),
                 "auto_task_found": auto_task is not None,
                 "auto_task_type": type(auto_task).__name__ if auto_task is not None else None,
                 "farm_task_found": home._farm_task() is not None,
@@ -139,27 +149,38 @@ def run_probe(app):
                 "host_status_chip_hidden": bool(home.status_chip.isHidden()),
             })
             if bar is not None:
-                home.config["Keybar Show"] = True
-                home.config["Keybar Place"] = "下方"
+                basic["悬浮按键框"] = True
+                basic["按键框位置"] = "下方"
                 home._refresh_keybar()
                 kb["cfg_read_show"] = bool(bar._config.get("悬浮按键框"))
                 kb["cfg_read_place"] = bar._config.get("按键框位置")
                 try:
-                    disk = json.load(open(os.path.join(WORK, "configs", "HomeTab.json"), encoding="utf-8"))
+                    disk = json.load(open(os.path.join(WORK, "configs", "Basic Options.json"), encoding="utf-8-sig"))
                 except Exception:
                     disk = {}
-                kb["disk_show"] = disk.get("Keybar Show")
-                kb["disk_place"] = disk.get("Keybar Place")
+                kb["disk_show"] = disk.get("悬浮按键框")
+                kb["disk_place"] = disk.get("按键框位置")
                 home.keybar_toggle._on = True
                 home._on_keybar_toggle()
-                kb["toggle_flipped"] = home.config.get("Keybar Show") is False
+                kb["toggle_flipped"] = basic.get("悬浮按键框") is False
                 home.keybar_toggle._on = False
                 home._on_keybar_toggle()
-                kb["toggle_flipped_back"] = home.config.get("Keybar Show") is True
+                kb["toggle_flipped_back"] = basic.get("悬浮按键框") is True
                 home._on_keybar_place()
-                kb["place_flipped"] = home.config.get("Keybar Place")
+                kb["place_flipped"] = basic.get("按键框位置")
                 home._on_keybar_place()
-                kb["place_flipped_back"] = home.config.get("Keybar Place")
+                kb["place_flipped_back"] = basic.get("按键框位置")
+            # 设置页真实构建：确认「悬浮按键框」「按键框位置」出现在界面控件表里
+            try:
+                sp = win.setting_tab.page()
+                for _ in range(4):
+                    QApplication.processEvents(); time.sleep(0.03)
+                keys = []
+                for section in getattr(sp, "sections", []):
+                    keys.extend(section.config_widget_by_key.keys())
+                kb["settings_page_keys"] = [k for k in keys if k in ("悬浮按键框", "按键框位置")]
+            except Exception as exc:
+                kb["settings_page_error"] = repr(exc)
             STATE["home"] = home
             STATE["bar"] = bar
         sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
@@ -337,7 +358,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.11"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.12"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json"):
             p = work / "configs" / name
             if p.exists():
@@ -434,6 +455,16 @@ def main() -> int:
         check(kb.get("host_run_button_hidden") is True and kb.get("host_status_chip_hidden") is True,
               f"duplicate start button/status chip still visible: {kb}")
         check(kb.get("toggle_attr") and kb.get("place_attr"), f"keybar controls missing: {kb}")
+        check(kb.get("basic_has_keys") is True, f"keybar settings missing in Basic Options: {kb}")
+        meta = kb.get("basic_option_meta") or {}
+        check(meta.get("show_group") == "Game"
+              and meta.get("show_desc") == "战斗时在游戏画面上显示当前角色这一段按哪些键"
+              and meta.get("show_sub") in ({True: ["按键框位置"]}, {"true": ["按键框位置"]})
+              and meta.get("place_type") == "drop_down"
+              and meta.get("place_options") == ["上方", "下方"],
+              f"keybar settings metadata wrong: {meta}")
+        check(kb.get("settings_page_keys") == ["悬浮按键框", "按键框位置"],
+              f"keybar settings not in settings page: {kb.get('settings_page_keys')} / {kb.get('settings_page_error')}")
         check(kb.get("default_show") is False and kb.get("default_place") == "上方",
               f"keybar defaults wrong: {kb}")
         check(kb.get("cfg_read_show") is True and kb.get("cfg_read_place") == "下方",

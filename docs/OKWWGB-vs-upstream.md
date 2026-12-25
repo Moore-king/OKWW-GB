@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.11，2026-12-25）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.12，2026-12-25）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.11**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.12**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测：**上游改动文件 13 个；自有新增/替换文件 163 个（git 跟踪）+
@@ -23,7 +23,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.7，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.8.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.7，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 31 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -81,7 +81,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：工坊 v1.2.7 内置副本（11 文件）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.7.0 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v2.8.0 内置副本（163 文件，含 `assets/templates/` 三张 Anna 特征模板；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -102,7 +102,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.11`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.12`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -144,7 +144,7 @@
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.11）
+## 八、2026-12-24/25 后续版本记录（v4.0.1.04 → v4.0.1.12）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -181,3 +181,8 @@
   更新源；NOTICE 重写为 v4.0.1 基线及 13 上游补丁/插件版次；`tools/stealth_selfcheck.py` `naming.rotation`
   按 12-24 命名语义改断言（stable 不变 / seed 字段全变）；`check_release_ready` 增「文档口径一致」检查
   （39 → 40 项）；重建 .11 包（未发布）。
+- **v4.0.1.12**：内置 `ok_coco_battle` 升 v2.8.0（163 文件同步）——插件加载时 `coco_src.register_keybar_basic_settings()`
+  把 `悬浮按键框`/`按键框位置` 经上游 `add_settings` 注册进宿主 `Basic Options`（分组 Game、说明、`sub_configs`
+  开关才显示位置、下拉 上方/下方；存 Basic Options.json）；HomeTab 卡片 toggle/按钮与设置页同源；
+  旧 `HomeTab.json` 两键一次性迁移；不改宿主 config.py。宿主版本行/副本/manifest/config hash/app.json/E2E
+  默认包名/README/NOTICE/PACKAGE/发行说明同步；单测 61、隔离宿主 E2E（含设置页控件断言）。

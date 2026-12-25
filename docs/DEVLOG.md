@@ -1,3 +1,24 @@
+2026-12-25 v4.0.1.12（悬浮按键框设置补进设置页「游戏」；内置 ok_coco_battle v2.8.0）：
+- 维护者反馈：ok_coco_battle 插件漏了原版 coco-ww 的设置页项（「悬浮按键框」开关 + 说明「战斗时在游戏画面上
+  显示当前角色这一段按哪些键」+「按键框位置」下拉 上方/下方，位于设置页「游戏」分组）。核查：上游 coco-ww
+  在 config.py 里 `from src.keybar import add_settings; add_key_bar_settings(basic_config_option)` 静态注册；
+  我们的插件 v2.6.0 移植时把开关/位置放到首页卡片 + 插件自己的 `configs/HomeTab.json`（`Keybar Show`/
+  `Keybar Place`），未注册进宿主 Basic Options，所以设置页里没有。
+- 修复（插件 v2.8.0，不改宿主 config.py 文件）：`coco_src/__init__.py` 新增
+  `register_keybar_basic_settings()`，插件加载时（TaskManager 初始化、主窗口/设置页构建前）在宿主已创建的
+  `Basic Options` ConfigOption/Config 上调用上游 `add_settings`（分组 Game、`sub_configs {True:[PLACE]}`、
+  PLACE drop_down 上方/下方）+ 补默认值（不覆盖用户值）；幂等（`_keybar_settings_added`），无宿主配置时
+  安全返回 `no-global-config`/`no-basic-options`。插件停用/未加载时不注册。
+- HomeTab：`_PluginKeyBarConfig` 改为直接读宿主 Basic Options（缺键兜底 默认 False/上方）；首页卡片 toggle /
+  位置按钮读写 Basic Options 两键（与设置页同源）；`_read_legacy_keybar_config()` + `_migrate_legacy_keybar()`
+  首次加载把旧 `HomeTab.json` 的 Keybar Show/Place 一次性迁移（Config.verify_config 按新默认自动丢弃旧键）。
+- 测试：`tests/test_keybar.py` 新增 KeybarBasicSettingsTest 3 项（注册元数据/幂等保留用户值/无宿主安全）
+  → 61 项全过；`tools/tests/e2e_isolated_host.py` keybar 断言迁移到 Basic Options（含真实
+  `setting_tab.page()` 构建后 `悬浮按键框`/`按键框位置` 出现在控件表 + 元数据 group/desc/sub_configs/dropdown）。
+- 版本 v4.0.1.12：config.py 版本行 + tools/host_patches/files 副本 + manifest config patched_sha1（1a362af6…）+
+  app.json + E2E 默认包名；插件 manifest 2.8.0、CHANGELOG/README/docs（keybar适配说明/适配改动总账）；
+  宿主 README/NOTICE/PACKAGE/总账/release-notes/v4.0.1.12.md 同步；内置 coco 163 文件 diff 零差异。
+
 2026-12-25 v4.0.1.11（刷4C：限时提前开放首领弹窗/直达副本修复 + 设置页旧序号项兼容说明）：
 - 维护者 16:18 反馈：选「限时提前开放」里的首领（战歌重奏 沙多里斯（划定时代之锚）/ 讨伐强敌 刻托）点
   「直接挑战」弹「提前到达目标位置可能影响剧情体验，是否确认前往？」后任务愣住/以为进了副本。

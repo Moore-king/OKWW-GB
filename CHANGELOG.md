@@ -12,7 +12,23 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.1.11**（上游基线 ok-ww v4.0.1，2026-12-25 更新）
+当前版本：**v4.0.1.12**（上游基线 ok-ww v4.0.1，2026-12-25 更新）
+
+## v4.0.1.12 — 2026-12-25
+
+**悬浮按键框设置补进设置页「游戏」+ 内置 ok_coco_battle v2.8.0**
+
+- `ok_coco_battle` v2.8.0（内置副本 163 文件同步）：对齐原版 coco-ww 的 keybar 设置入口——插件加载时由
+  `coco_src.register_keybar_basic_settings()` 在宿主已创建的 `Basic Options` 上调用上游 `add_settings`，
+  设置页「游戏」分组出现「悬浮按键框」开关（说明「战斗时在游戏画面上显示当前角色这一段按哪些键」）与
+  「按键框位置」下拉（上方/下方；`sub_configs` 开关打开才显示），值存宿主 `configs/Basic Options.json`；
+  **不改宿主 `config.py` 文件、不静态登记**（插件停用/未加载时不注册）；
+- 首页「自动战斗」卡片 toggle / 位置按钮与设置页同源读写 Basic Options；`_PluginKeyBarConfig` 读 Basic Options；
+  旧 `configs/HomeTab.json` 的 `Keybar Show`/`Keybar Place` 首次加载一次性迁移（旧键自动丢弃）；
+- 测试：`tests/test_keybar.py` 61 项全过（新增注册元数据/幂等保留用户值/无宿主配置安全 3 项）；
+  隔离宿主 E2E 改断言 Basic Options 落盘 + 设置项元数据 + 真实 SettingsPage 含两控件；
+- 版本 v4.0.1.12：config.py / files 副本 / app.json / E2E 默认包名 / README / NOTICE / PACKAGE / 总账 / release-notes；
+  manifest config `patched_sha1` 重算（`1a362af6…`）。
 
 ## v4.0.1.11 — 2026-12-25
 
