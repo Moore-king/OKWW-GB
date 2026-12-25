@@ -114,6 +114,23 @@ def main() -> int:
     devlog_head = (ROOT / "docs" / "DEVLOG.md").read_text(encoding="utf-8").splitlines()[0]
     check("DEVLOG 首行提及当前版本", version in devlog_head, devlog_head[:60])
 
+    # 2b. 文档口径：预检项数 / 基线版本（2026-12-25 加：README/NOTICE/首次使用等
+    #     长期没跟上，基线还写 v3.8.28/3.8.31、预检还写 12 项——改版必须同步）
+    selfcheck_src = (APP / "working" / "stealthfw" / "selfcheck.py").read_text(encoding="utf-8")
+    precheck_n = len(set(re.findall(r'add\("([a-z0-9_]+)"', selfcheck_src)))
+    doc_stale = []
+    for rel in ("README.md", "首次使用.txt", "docs/PACKAGE.md", "docs/MAINTENANCE.md"):
+        doc_text = (ROOT / rel).read_text(encoding="utf-8-sig")
+        if re.search(r"(?<!\d)12\s*项(?:预检|自检|全绿)", doc_text):
+            doc_stale.append(f"{rel}:还写12项")
+        if ("预检" in doc_text or "自检" in doc_text) and f"{precheck_n} 项" not in doc_text:
+            doc_stale.append(f"{rel}:缺{precheck_n}项")
+    base_version = "v" + ".".join(version.lstrip("v").split(".")[:3])
+    notice_text = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+    if f"基线版本 {base_version}" not in notice_text:
+        doc_stale.append(f"NOTICE.md:基线不是{base_version}")
+    check("文档口径一致（预检项数/基线版本）", not doc_stale, ", ".join(doc_stale[:6]))
+
     # 3. 仓库不该跟踪的东西
     tracked = git("ls-files").splitlines()
     bad_patterns = ("ok-ww/data/apps/ok-ww/python/", "logs/", "dist/", "__pycache__",

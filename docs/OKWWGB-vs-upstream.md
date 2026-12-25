@@ -25,7 +25,7 @@
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v2.7.0，内置 163 文件与插件仓一致）；`ok_team_workshop`（v1.2.7，11 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 30 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 31 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（13 个，全部已登记 host_patches）
 
@@ -135,7 +135,7 @@
 
 ## 七、同步后自检清单
 
-1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 39/39（干净工作区），以脚本实际输出为准；含更新索引说明无内部词检查）；
+1. `python tools\check_release_ready.py`（内置运行时；调试可 `--allow-dirty`）→ 全部通过（当前 40/40（干净工作区），以脚本实际输出为准；含更新索引说明无内部词、文档口径一致（预检项数/基线版本）检查）；
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
@@ -176,3 +176,8 @@
   讨伐强敌直达副本返回 `DIRECT_REALM`（`in_team+in_realm`，等 120s），列表页用 `boss_proceed` 0.9 挡住
   误匹配、目标特征阈值 0.88；三个旧序号配置项说明加注释「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移/
   外文客户端用）；中文客户端按上方 Boss 名选择即可」；ok.po/ok.mo 同步重编（713 条，含新日志译文）。
+  2026-12-25 晚文档口径校正：README / 首次使用 / NOTICE / CONTRIBUTING / PACKAGE / MAINTENANCE / GIT-LOG
+  对齐当前基线 v4.0.1、19 项预检、体积（python 约 712 MB）、影子路径/seed 说明（安装稳定 + seed 轮换）、
+  更新源；NOTICE 重写为 v4.0.1 基线及 13 上游补丁/插件版次；`tools/stealth_selfcheck.py` `naming.rotation`
+  按 12-24 命名语义改断言（stable 不变 / seed 字段全变）；`check_release_ready` 增「文档口径一致」检查
+  （39 → 40 项）；重建 .11 包（未发布）。

@@ -7,67 +7,50 @@
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v3.8.28 |
-| stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理 |
-| 队伍工坊插件 | https://github.com/Ryshcyn/ok-team-workshop | AGPL-3.0 | 版本 1.1.4 |
-| 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 仅集成接线、运行时补丁、配置与文档 |
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.1 |
+| stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
+| 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.2.7 |
+| ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 2.7.0（coco_src 命名空间） |
+| 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 集成、已登记的上游文件补丁、运行时补丁、配置与文档 |
 
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
 按 PSF 许可证分发，不属于本项目的 AGPL 范围。
 
-本项目未对本包内 ok-ww 的游戏逻辑、识别模型、任务流程做任何改动；所有行为差异都来自
-运行时补丁，进程退出即失效。
+相对官方 ok-ww v4.0.1 的改动分三层：①已登记的上游文件补丁（13 个文件，逐条列于仓库
+`docs/OKWWGB-vs-upstream.md` 与 `tools/host_patches/manifest.json`，升级脚本自动重打；
+含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
+「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
+②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
+隐蔽层、启动器与文档）；③内置插件（工坊 1.2.7、ok_coco_battle 2.7.0）。
+识别模型与其余游戏逻辑保持上游原样。
 
-## 二、修改记录（相对官方 ok-ww v3.8.28）
+## 二、修改记录（相对官方 ok-ww v4.0.1）
 
-改动时间：2026-12-09 至 2026-12-12。
+改动时间：2026-12-09 至 2026-12-25。完整逐文件清单与哈希见仓库
+`docs/OKWWGB-vs-upstream.md`、`tools/host_patches/manifest.json`；版本历史见 `CHANGELOG.md`。
 
-0. 应用代码同步到官方 v3.8.28：新增 4 个文件、变更 42 个文件（含 ok-script 3.0.27b1、
-   「4.0 前瞻兑换码」任务、云游戏 DevTools 控制）。官方新增的 `ok-ww-updater.cmd` 不带入
-   （包根只保留唯一启动器）；自 v3.8.28.10 起打包时**重新生成** `pyappify-package.json`
-   （清单由 build_share_zip.py 计算，`update.sources` 指向本仓库与 CNB/AtomGit 镜像），
-   用于软件内增量更新；官方清单里的 mirrorchyan 源不带入。
-1. `ok-ww/data/apps/ok-ww/working/config.py`
-   - `'plugin': False` 改为 `True`（加载队伍工坊插件）
-   - 删除 `'mirrorchyan_rid'` 一行（不接入 MirrorChyan 在线更新）
-   - `version` 改为 `v3.8.28.NN`（两位修订位，当前值见 config.py）
-2. `ok-ww/data/apps/ok-ww/app.json`
-   - `update_method` 改为 `MANUAL_UPDATE`，`current_version` 与版本号同步
-3. `ok-ww/data/apps/ok-ww/working/configs/ui_config.json`（新增）
-   - 界面语言固定为 `zh_CN`
-4. `ok-ww/data/apps/ok-ww/working/configs/Basic Options.json`（修改）
-   - 关闭“自动创建桌面/开始菜单快捷方式”
-5. `ok-ww/data/apps/ok-ww/working/stealthfw/adapters.py`（新增运行时补丁）
-   - 进程探测改挂 `ok.util.win32_window`（3.8.23 起原位置失效）
-   - 更新入口按安装形态分流（v3.8.28.10 起）：zip 安装（带清单）保留「关于」页更新卡片，
-     只关启动自动检查；git 源码运行则三处全断（启动检查 / UpdateCard.check_for_updates /
-     pyappify.get_version_list），防止开发机工作树被切到别的 tag
-   - `pyappify/package_apply.py`（v3.8.28.10 起）：全量包改为按清单写入——zip 里没进
-     清单的文件（stealth.json/seed、configs 个人设置）更新时一律不碰；兼容本项目
-     zip 的多层外壳目录（OKWW-GB/ok-ww/data/apps/ok-ww）
-   - 打包剔除 `pip/_vendor/distlib/t32.exe`、`w32.exe`（v3.8.28.10 起）：Windows Defender
-     对这两个 pip 自带启动器有长期误报并实时隔离，留着会导致首装缺文件、更新后校验
-     回滚；运行时不使用（distlib 仅在 pip 生成 exe 启动器时用到）
-   - 日志页指向改名后的日志文件
-   - 停用 OpenVINO 遥测上报
-   - 禁止自动创建快捷方式
-6. `ok-ww/data/apps/ok-ww/working/stealthfw/watchdog.py`（现为工坊护栏）
-   - 运行时替换工坊的"删除队伍"与"任务中重载角色"两个函数，不修改插件文件
-   - 早年的卡死看门狗（IsHungAppWindow + faulthandler 抓栈）已在 v3.8.25.1 移除，
-     本文件现在只做上面两项工坊护栏，不再是"看门狗"
-7. `ok-ww/data/apps/ok-ww/working/stealth.json`
-   - 新增开关：`disable_shortcuts`、`guard_workshop_reload`、`safe_team_delete`
-8. 包根目录新增：`LICENSE`、`NOTICE.md`、`CHANGELOG.md`、`README.md`、`首次使用.txt`
-   等文档；开发记录自 v3.8.25.8 起放在 `docs/DEVLOG.md`（原名 `README.txt`，不随包分发）
-9. `python/Lib/site-packages/websockets`（新增 17.4）
-   - 从官方 v3.8.28 包补入，云游戏 DevTools 任务需要；`python312.dll` 与官方一致，
-     python 目录其余部分未动
+1. 已登记的上游文件补丁（13 个文件，`tools/host_patches/` 升级自动重打）：
+   - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.1.NN`、设置页/配置组适配；
+   - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
+   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化；
+   - `ok/core/task_manager.py`：已停用插件重启后不再加载；
+   - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；
+   - `ok/core/start_controller.py`、`ok/util/GlobalConfig.py`：自动启动游戏门禁与默认值；
+   - `pyappify/package_apply.py`、`pyappify/package_range.py`：更新器适配多层外壳/根级文件；
+   - `ok/ui/qt/shell/connection.py`：浏览器串流设备选项中文标签；
+   - `src/task/FarmEchoTask.py`、`src/task/GalGameTask.py`：按 Boss 名选择与「限时提前开放」
+     提示确认/直达副本修复、游戏后任务保留。
+2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
+   `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
+   包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
+3. 内置插件：`ok_import/ok_team_workshop/`（v1.2.7，11 文件）、
+   `ok_import/ok_coco_battle/`（v2.7.0，163 文件），与各自独立仓库逐文件一致。
+4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
+5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.1 补齐所需库）；不含 pip 的
+   `distlib/t32.exe`、`w32.exe`（Defender 长期误报，运行时不使用）。
 
-stealth 层的机制实现（identity / input / window / artifacts / capture / proc）未被修改，
-本项目只在其上新增补丁文件与开关。
-
-应用文件由官方 v3.8.28 包整体替换；除 `config.py` 的本地开关与版本号、`app.json` 的更新
-方式、`stealth*` 相关文件与本文档外，其余均为官方原件。
+除上述文件外，其余 ok-ww 文件为官方 v4.0.1 原件。隐蔽层机制（identity / input / window /
+artifacts / capture / proc）在本项目内继续维护，最新改动见 CHANGELOG。
 
 ## 三、对应源码
 

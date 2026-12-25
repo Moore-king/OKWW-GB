@@ -18,11 +18,11 @@ OKWW-GB\
    ├─ data\apps\ok-ww\
    │  ├─ app.json           版本、更新方式（MANUAL_UPDATE）
    │  ├─ working\           ok-ww 程序本体（ok/、src/、i18n、assets、工坊插件…）
-   │  └─ python\            724 MB python 3.12 运行时 + 全部依赖库
+   │  └─ python\            约 712 MB python 3.12 运行时 + 全部依赖库
    └─ data\config\          运行时配置骨架
 ```
 
-体积构成：`ok-ww` 约 736 MB（其中 `python\` 724 MB），其余合计不到 1 MB。压缩后约 300 MB。
+体积构成：`ok-ww` 约 830 MB（其中 `python\` 约 712 MB、`working\` 约 120 MB），其余合计不到 1 MB。压缩后约 318 MB。
 
 > v3.8.25.8 起，包根目录不再有 `README.txt`（改名 `docs\DEVLOG.md`，属于开发记录）、
 > `apply_fix.ps1` / `安装补丁.cmd`（临时补丁安装器）和 `shadow_copybuild.py`
@@ -46,7 +46,7 @@ OKWW-GB\
 1. 解压到**纯英文路径**（如 `D:\OKWW-GB`），不要放桌面/中文/OneDrive；
 2. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”；
 3. 首次启动约 10–20 秒：把 `stealth\` 部署进 `ok-ww`，在 `%LOCALAPPDATA%` 下建影子运行时；
-4. 预检 12 项全绿 → ok-ww 主窗口出现即可使用（未提权手跑时 `elevated` 一项为红属正常）；
+4. 预检 19 项全绿 → ok-ww 主窗口出现即可使用（未提权手跑时 `elevated` 一项为红属正常）；
 5. 以后每次启动都双击同一个 `OKWW-GB 启动.cmd`（约 5–8 秒），启动器每次都会先核对影子链接。
 
 ## 会和打包者不一样的地方
@@ -58,9 +58,9 @@ OKWW-GB\
 | 影子运行时 | 在对方自己的 `%LOCALAPPDATA%` 下新建 |
 | 日志 | 从零开始 |
 
-程序本身（ok-ww v3.8.28、stealthfw 2.0.0、工坊 1.1.4）与发布者逐字节相同。
+程序本身（ok-ww v4.0.1 + 已登记的上游文件补丁、stealthfw、工坊 v1.2.7、ok_coco_battle v2.7.0）与发布者逐字节相同。
 
 ## 文件名与校验
 
-- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v3.8.28.07_share.zip`
+- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v4.0.1.11_share.zip`
 - 同目录会生成 `.sha256`，接收方可用 `certutil -hashfile <文件> SHA256` 比对

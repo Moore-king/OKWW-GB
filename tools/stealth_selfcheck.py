@@ -94,10 +94,14 @@ def check_naming() -> None:
           "同 seed 两次 install 名字表逐键一致")
 
     table_b = naming.install(seed_b)
-    differ = [k for k in ("shadow_dir", "exe_name", "mutex", "gui_title")
-              if table_a1.get(k) != table_b.get(k)]
-    check("naming.rotation", len(differ) == 4,
-          f"换 seed 后 shadow_dir/exe_name/mutex/gui_title 全部改变（{differ}）")
+    # 2026-12-24 P0-2 起命名分两类：影子路径/宿主名/日志基名由安装路径派生（同一安装
+    # 不随 seed 变）；窗口标题/互斥体/临时前缀才随 seed 轮换。旧断言"四项全变"已过时。
+    stable_changed = [k for k in ("shadow_dir", "exe_name", "log_basename")
+                      if table_a1.get(k) != table_b.get(k)]
+    rotated_same = [k for k in ("gui_title", "mutex", "temp_prefix")
+                    if table_a1.get(k) == table_b.get(k)]
+    check("naming.rotation", not stable_changed and not rotated_same,
+          f"换 seed：稳定字段不变（变了 {stable_changed}）/ 轮换字段全变（没变 {rotated_same}）")
 
     leaks = [(k, v) for k, v in table_b.items()
              if isinstance(v, str) and any(p in v.lower() for p in PRODUCT_STRINGS)]

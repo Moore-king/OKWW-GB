@@ -20,8 +20,8 @@
   "Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above."
   → zh_CN "旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改"；
   working + host_patches/files 同步；ok.po 改 msgid/msgstr；ok.mo 自写 CPython msgfmt 算法重编
-  （先以旧 po 710 条子集验证与原 mo 字节一致；现 po 712 条，含此前 po 已加但未编入 mo 的
-  Ascension Materials 等 2 条）；manifest 三条 patched_sha1 重算；选 Boss 逻辑零改动。
+  （先以旧 po 710 条子集验证与原 mo 字节一致；现 po 713 条，含此前 po 已加但未编入 mo 的
+  Ascension Materials 等 2 条 + 本轮新日志译文 1 条）；manifest 三条 patched_sha1 重算；选 Boss 逻辑零改动。
 - 版本行/文档/E2E 默认包名 .10→.11；构建与测试结果见当日 memory。
 - 复查发现并修补同步工具缺口（2026-12-25 晚）：`upgrade_from_zip.py` 的 `PROTECTED_SUBPATHS` 只在
   「官方没有就删」的清理循环里生效，重铺阶段 `shutil.copytree/copy2` 仍会用官方同名文件覆盖我们的
@@ -33,6 +33,22 @@
   其它文件更新、新文件落地、stealthfw 保留、告警与保留清单均打印）；仓库工作树未参与，临时目录已删。
   遗留观察（未改）：脚本末尾写 `working/configs/ui_config.json` 时不建父目录，configs 缺失的新树会
   在收尾阶段抛 FileNotFoundError（真实仓库 configs 恒存在，暂不影响）。
+- 2026-12-25 晚（维护者指出"相关文档表述都是过时的"）全面校正并重建 .11：
+  - README/首次使用：基线 v3.8.31→v4.0.1、删除"一行未改"（改为三层差异说明）、预检 12→19 项、
+    运行时 724→712 MB、压缩包 300→318 MB、更新源下拉框实际选项（GitHub / Download server）、
+    Defender 不再自动加排除/需自行加白、影子路径/宿主名按安装路径固定 + seed 只轮换标题/互斥体/
+    临时前缀（12-24 P0-2 后文档还停留在"每次换新影子目录/删 seed 重建影子"）、父目录位置池
+    5→12 组合（LOCALAPPDATA 7 + APPDATA 5）、更新/覆盖后影子说明；
+  - NOTICE 重写为 v4.0.1 基线与真实修改记录（13 上游登记补丁 / 3 自带文件 / 工坊 1.2.7 /
+    ok_coco_battle 2.7.0 / 713 条 i18n）；CONTRIBUTING 改官方文件边界（登记 host_patches）；
+    PACKAGE 体积/预检项/组件版本；MAINTENANCE 预检 19 项；GIT-LOG 加历史存档范围说明；
+    DEVLOG "现 po 712 条"→713 条；
+  - 自检过时断言修复：`stealth_selfcheck.py naming.rotation` 仍按旧语义要求 4 项全变（现应
+    shadow_dir/exe_name/log_basename 稳定、gui_title/mutex/temp_prefix 全变）→ 改断言后 --skip-host
+    23 项全 PASS（此前 FAIL 1）；
+  - `check_release_ready.py` 新增「文档口径一致（预检项数/基线版本）」检查（39→40 项），
+    解析 selfcheck.py 的 add() 唯一名得 19 项，核对 README/首次使用/PACKAGE/MAINTENANCE 无"12 项"
+    且含 19 项、NOTICE 基线为当前主基线 v4.0.1；防止文档再次长期漂移。
 
 2026-12-25 v4.0.1.10（侧栏宽度 64 / 自动打本切页提速 / 工坊三源联动；插件 v2.7.0）：
 - 维护者截图反馈 4 项：

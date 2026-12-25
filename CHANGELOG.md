@@ -40,6 +40,14 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   原有 `PROTECTED_SUBPATHS` 只挡「官方没有就删」，重铺（copytree/copy2）仍会被官方同名文件**静默覆盖**；
   自带文件 `src/task/BossBook.py`、`src/task/BookSelect.py` 现在预览阶段告警、apply 阶段保留本项目版本
   并打印保留清单，待人工比对后再决定是否合并（假根目录 apply 全链路实测 7 项 PASS）。
+- 文档口径校正（2026-12-25 晚，重建本地 .11 包时同步进包）：README / 首次使用 / NOTICE / CONTRIBUTING /
+  PACKAGE / MAINTENANCE / GIT-LOG 对齐现状——基线 ok-ww v4.0.1、预检 **19 项**（自检 19 项）、
+  python 运行时约 712 MB / 压缩包约 318 MB、命名语义（影子路径/宿主名按安装路径固定，seed 只轮换
+  窗口标题/互斥体/临时前缀）、不再自动加 Defender 排除项、更新源下拉框实际选项；NOTICE 重写为
+  v4.0.1 基线的修改记录（13 上游补丁 + 3 自带文件 + 两插件 v1.2.7 / v2.7.0）；
+- 工具侧：`tools/stealth_selfcheck.py` 的 `naming.rotation` 断言按 2026-12-24 命名语义修正
+  （安装稳定字段不随 seed 变、seed 字段全变；`--skip-host` 23 项全 PASS）；`tools/check_release_ready.py`
+  增「文档口径一致（预检项数/基线版本）」检查（39 → 40 项）。
 
 ## v4.0.1.10 — 2026-12-25
 

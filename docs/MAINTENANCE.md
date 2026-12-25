@@ -16,7 +16,7 @@ python tools\check_runtime_deps.py         :: 新增功能依赖是否齐（缺�
 python tools\stealth_selfcheck.py --skip-host  :: 隐蔽层 23 项自检（须全 PASS）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
 git push                                   :: 源码先推 master；Release 要等维护者当轮确认
-python tools\publish_release.py --tag v3.8.31.04  :: 发布正文取 docs\release-notes\<tag>.md，自动传资产
+python tools\publish_release.py --tag v4.0.1.11  :: 发布正文取 docs\release-notes\<tag>.md，自动传资产
 ```
 
 > 以上构建/自检命令**必须用仓库内置运行时**跑：
@@ -81,5 +81,5 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 **源码可以随时推 master；发 Release / 打 tag 必须先在本地验证并得到维护者同意。**
 开发期间难免有错，把没验证的东西挂到 Releases 上，下载的人拿到的就是坏的。
-流程固定为：改代码 → 本地验证（预检 12 项 + 实启动）→ 提交推送源码 → 维护者确认
+流程固定为：改代码 → 本地验证（预检 19 项 + 实启动）→ 提交推送源码 → 维护者确认
 → 才执行 `build_share_zip.py` + `publish_release.py`。
