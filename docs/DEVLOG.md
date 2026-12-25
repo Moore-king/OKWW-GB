@@ -1,4 +1,13 @@
-2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.0、ok-team-workshop-GB v1.2.9）：
+2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.1、ok-team-workshop-GB v1.2.9）：
+- 群友反馈整理（同日）：①插件任务页排版冗余——`ImportedTaskTab` 列 `group_name` 分组页签而导入任务
+  `group_name == 插件 script_name`，在「全部/手动/触发任务」后重复出现「COCO 战斗与打本 3」；修在宿主
+  `tasks_page.py` `_build_filters`（`imported_file_name` 页面 `groups={}`，host_patches 第 15 条）；
+  ②刷4C 设置页仍有三个旧序号项「传送到第几个周常Boss/Boss挑战/特异梦魇」——coco-ww 已按 Boss 名字选，
+  桥接层 `hide_legacy_serial_settings` 标 `config_type[key]={'hidden': True}` 隐藏，键保留给旧配置换算/外文兜底；
+- 上游同步/适配制度化（插件 v3.0.1）：`tools/sync_upstream.py`（clean/upstream-new/adapted/mirror-only，
+  `--apply` 只写新增、adapted 人工三方合并）、`tests/test_host_contract.py` 5 项（宿主 API 契约冒烟，
+  宿主升级 ok-ww 后先跑）、`tests/test_sync_upstream.py` 4 项、`docs/上游同步与宿主适配.md`；
+  `tests/test_combat_tasks.py` 19 项（+2）；E2E 增任务页筛选/旧序号隐藏断言。
 - 背景：群友用队伍工坊的 coco 队伍宏跑宿主「自动战斗/刷4C」报 `AttributeError: 'Anna' object has no attribute
   'ember_ready'`——宿主 ok-ww 的 Anna（pyre_ready/eclipse_ready/in_phantom）与 coco-ww 的 Anna
   （ember_ready/in_form/moon_ready）是两套角色实现；且宿主任务没有 coco 的 `fight_over`/`stop_at_result`

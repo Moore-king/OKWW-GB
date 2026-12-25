@@ -147,6 +147,16 @@ def run_probe(app):
             "alias_farm_found": _alias(ex.onetime_tasks, "FarmEchoTask"),
             "alias_farm_full_found": _alias(ex.onetime_tasks, "src.task.FarmEchoTask"),
         }
+        task_tab = (getattr(win, "imported_tabs", {}) or {}).get("ok_coco_battle")
+        farm_cfg_type = getattr(farm_tasks[0], "config_type", {}) if farm_tasks else {}
+        farm_defaults = getattr(farm_tasks[0], "default_config", {}) if farm_tasks else {}
+        serial_keys = ("Which Weekly Boss to Teleport", "Which Boss Challenge to Teleport",
+                       "Which Special Nightmare to Teleport")
+        report["plugin_task_page"] = {
+            "filters": list(task_tab.filter_tabs.keys()) if task_tab is not None else None,
+            "hidden_serial_keys": {k: bool((farm_cfg_type.get(k) or {}).get("hidden")) for k in serial_keys},
+            "serial_keys_retained": all(k in farm_defaults for k in serial_keys),
+        }
 
         # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换（v2.8.0 起设置存宿主 Basic Options） ----
         kb = {"home_found": home is not None}
@@ -486,6 +496,12 @@ def main() -> int:
               and cp.get("alias_farm_found") == "coco_src.combat_tasks.FarmEchoTask"
               and cp.get("alias_farm_full_found") == "coco_src.combat_tasks.FarmEchoTask",
               f"task name aliases wrong: {cp}")
+        ptp = report.get("plugin_task_page") or {}
+        check(ptp.get("filters") == ["all", "onetime", "trigger"],
+              f"plugin task page filters should not repeat plugin name: {ptp.get('filters')}")
+        hidden = ptp.get("hidden_serial_keys") or {}
+        check(len(hidden) == 3 and all(hidden.values()) and ptp.get("serial_keys_retained") is True,
+              f"legacy serial settings should be hidden from UI but kept in defaults: {ptp}")
         tasks = report.get("executor_tasks") or {}
         check("src.task.AutoCombatTask.AutoCombatTask" not in (tasks.get("trigger") or [])
               and "src.task.FarmEchoTask.FarmEchoTask" not in (tasks.get("onetime") or []),

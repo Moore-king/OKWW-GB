@@ -878,6 +878,11 @@ class TasksPage(QWidget):
 
         both_kinds = bool(self.onetime_tasks) and bool(self.trigger_tasks)
         groups = task_groups(self.onetime_tasks + self.trigger_tasks)
+        # OKWW-GB: 插件任务页（ImportedTaskTab）只列一个插件的任务、页签标题就是插件名，
+        # 而导入任务都带 group_name == 插件 script_name —— 分组页签只会在「全部/手动/
+        # 触发任务」后面把页签标题再重复一遍（v4.0.1.13 反馈排版冗余），这里不列。
+        if getattr(self, 'imported_file_name', None):
+            groups = {}
         self.groups = groups
         self.filter_tabs.add_tab(KIND_ALL, _t("TasksPage", "All"), len(self.onetime_tasks) + len(self.trigger_tasks),
                                  task_category_icon(KIND_ALL))

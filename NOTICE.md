@@ -10,30 +10,31 @@
 | ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.1 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
 | 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.2.9 |
-| ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.0（coco_src 命名空间） |
+| ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.1（coco_src 命名空间） |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 集成、已登记的上游文件补丁、运行时补丁、配置与文档 |
 
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
 按 PSF 许可证分发，不属于本项目的 AGPL 范围。
 
-相对官方 ok-ww v4.0.1 的改动分三层：①已登记的上游文件补丁（13 个文件，逐条列于仓库
+相对官方 ok-ww v4.0.1 的改动分三层：①已登记的上游文件补丁（14 个文件，逐条列于仓库
 `docs/OKWWGB-vs-upstream.md` 与 `tools/host_patches/manifest.json`，升级脚本自动重打；
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
 ②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
-隐蔽层、启动器与文档）；③内置插件（工坊 1.2.9、ok_coco_battle 3.0.0）。
+隐蔽层、启动器与文档）；③内置插件（工坊 1.2.9、ok_coco_battle 3.0.1）。
 识别模型与其余游戏逻辑保持上游原样。
 
 ## 二、修改记录（相对官方 ok-ww v4.0.1）
 
-改动时间：2026-12-09 至 2026-12-25。完整逐文件清单与哈希见仓库
+改动时间：2026-12-09 至 2026-12-26。完整逐文件清单与哈希见仓库
 `docs/OKWWGB-vs-upstream.md`、`tools/host_patches/manifest.json`；版本历史见 `CHANGELOG.md`。
 
-1. 已登记的上游文件补丁（13 个文件，`tools/host_patches/` 升级自动重打）：
+1. 已登记的上游文件补丁（14 个文件，`tools/host_patches/` 升级自动重打）：
    - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.1.NN`、设置页/配置组适配；
    - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
-   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化；
-   - `ok/core/task_manager.py`：已停用插件重启后不再加载；
+   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；
+   - `ok/core/task_manager.py`：已停用插件重启后不再加载、战斗提供者任务替换/还原；
+   - `ok/ui/qt/tasks/tasks_page.py`：插件任务页不列重复的插件名分组页签；
    - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；
    - `ok/core/start_controller.py`、`ok/util/GlobalConfig.py`：自动启动游戏门禁与默认值；
    - `pyappify/package_apply.py`、`pyappify/package_range.py`：更新器适配多层外壳/根级文件；
@@ -44,7 +45,7 @@
    `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.2.9，12 文件）、
-   `ok_import/ok_coco_battle/`（v3.0.0，163 文件），与各自独立仓库逐文件一致。
+   `ok_import/ok_coco_battle/`（v3.0.1，165 文件），与各自独立仓库逐文件一致。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
 5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.1 补齐所需库）；不含 pip 的
    `distlib/t32.exe`、`w32.exe`（Defender 长期误报，运行时不使用）。
