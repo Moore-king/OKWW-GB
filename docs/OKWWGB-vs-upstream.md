@@ -18,7 +18,7 @@
 | 类别 | 数量 | 位置 | 同步保护 |
 |---|---|---|---|
 | 上游原文件改动（已登记） | 13 | `tools/host_patches/manifest.json`（14 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
-| 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护 |
+| 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护（防「官方没有就删」）；`BossBook`/`BookSelect` 另列 `OURS_ONLY_SUBPATHS`（防官方同名文件重铺覆盖，2026-12-25 补）；`GalGameTask` 另有 host_patches 登记 |
 | stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |

@@ -23,6 +23,16 @@
   （先以旧 po 710 条子集验证与原 mo 字节一致；现 po 712 条，含此前 po 已加但未编入 mo 的
   Ascension Materials 等 2 条）；manifest 三条 patched_sha1 重算；选 Boss 逻辑零改动。
 - 版本行/文档/E2E 默认包名 .10→.11；构建与测试结果见当日 memory。
+- 复查发现并修补同步工具缺口（2026-12-25 晚）：`upgrade_from_zip.py` 的 `PROTECTED_SUBPATHS` 只在
+  「官方没有就删」的清理循环里生效，重铺阶段 `shutil.copytree/copy2` 仍会用官方同名文件覆盖我们的
+  自带文件——`src/task/BookSelect.py`、`src/task/BossBook.py` 属自带（上游 zip 无此文件），一旦上游
+  出同名文件就会静默丢失刷 4C 选 Boss 的修复。新增 `OURS_ONLY_SUBPATHS`：预览打印「自带文件警告」，
+  apply 用 copytree `ignore` 回调 + 单文件分支跳过覆盖并打印「已保留自带文件」清单。
+  验证：py_compile 通过；临时目录 copytree 模拟（自带文件保留、其它文件正常重铺、ignore 记录正确）；
+  假根目录跑真实脚本 `--apply --no-backup --no-git` 全链路 7 项断言 PASS（BookSelect/BossBook 保留、
+  其它文件更新、新文件落地、stealthfw 保留、告警与保留清单均打印）；仓库工作树未参与，临时目录已删。
+  遗留观察（未改）：脚本末尾写 `working/configs/ui_config.json` 时不建父目录，configs 缺失的新树会
+  在收尾阶段抛 FileNotFoundError（真实仓库 configs 恒存在，暂不影响）。
 
 2026-12-25 v4.0.1.10（侧栏宽度 64 / 自动打本切页提速 / 工坊三源联动；插件 v2.7.0）：
 - 维护者截图反馈 4 项：

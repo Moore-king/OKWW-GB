@@ -60,6 +60,14 @@ PROTECTED_SUBPATHS = (
     "src/task/BossBook.py",     # 2026-12-24 自带：F2 书列表名字工具（Boss 传送修复依赖）
     "src/task/BookSelect.py",   # 2026-12-24 自带：按实际行扫描选择目标 Boss（修复传送错位）
 )
+# 本项目自带、上游 zip 里没有的文件。PROTECTED_SUBPATHS 只在“官方没有就删”的清理里
+# 生效，重铺（copytree/copy2）仍会把官方将来出的同名文件盖上来——2026-12-25 复查发现
+# 的静默覆盖缺口。列在这里的路径：预览阶段告警，apply 阶段保留本项目版本不覆盖，
+# 由人工比对后决定是否合并（确认要跟官方版再从这里移除）。
+OURS_ONLY_SUBPATHS = (
+    "src/task/BossBook.py",
+    "src/task/BookSelect.py",
+)
 ZIP_PREFIX = "ok-ww/data/apps/ok-ww/"
 ROOT_PREFIX = "ok-ww/"
 # 官方包根下的启动脚本也要跟着换。以前只换 working/，导致 ok-ww.cmd 一直停在
@@ -105,6 +113,39 @@ def preview_host_patch_conflicts(zf: zipfile.ZipFile) -> None:
         member = ZIP_PREFIX + "working/" + entry["path"]
         if member in names and norm_sha(zf.read(member)) != entry["base_sha1"]:
             print(f"  [补丁警告] 官方新版改动了 {entry['path']}（apply 后需人工移植补丁，脚本不会静默覆盖）")
+
+
+def ours_only_conflicts(zf: zipfile.ZipFile) -> list:
+    """官方 zip 里出现了本项目自带文件的同名路径（重铺会覆盖，必须人工比对）。"""
+    names = set(zf.namelist())
+    return [rel for rel in OURS_ONLY_SUBPATHS if ZIP_PREFIX + "working/" + rel in names]
+
+
+def report_ours_only_conflicts(zf: zipfile.ZipFile) -> list:
+    hits = ours_only_conflicts(zf)
+    for rel in hits:
+        print(f"  [自带文件警告] 官方新版带同名文件 {rel}：apply 会保留本项目版本、不覆盖；"
+              f"请人工比对后决定是否合并（确认要跟官方版再从 OURS_ONLY_SUBPATHS 移除）。")
+    return hits
+
+
+def make_ours_only_ignore(src_root: Path, kept: list):
+    """copytree 的 ignore 回调：跳过自带文件，防止被官方同名文件静默覆盖。"""
+
+    def _ignore(dirpath, names):
+        base = Path(dirpath)
+        skip = []
+        for name in names:
+            try:
+                rel = (base / name).relative_to(src_root).as_posix()
+            except ValueError:
+                continue
+            if rel in OURS_ONLY_SUBPATHS:
+                skip.append(name)
+                kept.append(rel)
+        return skip
+
+    return _ignore
 
 
 def reapply_host_patches(working: Path) -> None:
@@ -305,6 +346,7 @@ def main() -> int:
             if len(items) > 12:
                 print(f"  {label}: ... 共 {len(items)} 个")
         preview_host_patch_conflicts(zf)
+        report_ours_only_conflicts(zf)
 
         if not args.apply:
             print("\n预览模式，没有改动。确认无误后加 --apply 执行。")
@@ -363,6 +405,8 @@ def main() -> int:
                             raise SystemExit(f"无法删除 {sub}: {error}（文件被占用？关掉软件后重跑）")
                 else:
                     shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+            kept_ours_only: list = []
+            ignore_ours_only = make_ours_only_ignore(fresh_working, kept_ours_only)
             for entry in fresh.joinpath("working").iterdir():
                 if entry.name in PRESERVE:
                     continue
@@ -370,9 +414,16 @@ def main() -> int:
                 # dirs_exist_ok：PROTECTED_SUBPATHS 残壳目录（assets）已存在，
                 # 保护功能引入后 copytree 必须允许落进现有目录（2026-12-20 崩溃修复）
                 if entry.is_dir():
-                    shutil.copytree(entry, target, dirs_exist_ok=True)
+                    shutil.copytree(entry, target, dirs_exist_ok=True, ignore=ignore_ours_only)
                 else:
+                    rel = entry.relative_to(fresh_working).as_posix()
+                    if rel in OURS_ONLY_SUBPATHS:
+                        kept_ours_only.append(rel)
+                        continue
                     shutil.copy2(entry, target)
+            if kept_ours_only:
+                print("  已保留自带文件（官方同名文件未覆盖）："
+                      + ", ".join(sorted(set(kept_ours_only))))
             print("应用代码已替换（stealth / 工坊 / configs / logs 未动）")
             reapply_host_patches(working)
         finally:

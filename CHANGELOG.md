@@ -36,6 +36,10 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改」；
 - 同步 `i18n/zh_CN/LC_MESSAGES/ok.po` 并重编 `ok.mo`（713 条，含此前 po 已有但未编入 mo 的 2 条）；
 - `host_patches/manifest.json` 的 FarmEchoTask/ok.po/ok.mo 三条 patched_sha1 重算（config.py 版本行同前）。
+- 同步工具加固（仅仓库侧，`tools/` 不进发行包）：`tools/upgrade_from_zip.py` 新增 `OURS_ONLY_SUBPATHS`——
+  原有 `PROTECTED_SUBPATHS` 只挡「官方没有就删」，重铺（copytree/copy2）仍会被官方同名文件**静默覆盖**；
+  自带文件 `src/task/BossBook.py`、`src/task/BookSelect.py` 现在预览阶段告警、apply 阶段保留本项目版本
+  并打印保留清单，待人工比对后再决定是否合并（假根目录 apply 全链路实测 7 项 PASS）。
 
 ## v4.0.1.10 — 2026-12-25
 
