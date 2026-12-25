@@ -2082,10 +2082,12 @@ class CharacterCodeTab(CustomTab):
             show_info_bar(parent, str(e), title=self.tr("Workshop Error"), error=True)
 
     def _precheck_team_archive(self, info):
-        """导入前用 COCO 引擎加载器干跑队伍代码（v1.2.9）；返回 False=用户选择取消。
+        """导入前用 COCO 引擎加载器干跑 + 静态属性检查队伍代码（v1.3.0）；返回 False=用户选择取消。
 
         自动战斗 / 刷 4C 由 COCO 引擎执行后，队伍代码加载失败只会回退内置角色并写日志，
-        开打才发现宏没生效。预检缺角色/缺模块/语法/类名/继承等导入期错误，当场提示。
+        开打才发现宏没生效。预检缺角色/缺模块/语法/类名/继承等导入期错误，并用 AST 静态检查
+        宏里 `self.<属性/方法>` 是否在基类/类内存在（旧宏调用已改名成员这类 AttributeError），
+        当场提示并让用户确认是否仍然导入。
         """
         if TEAM_CODE_PRECHECK is None:
             return True
@@ -2101,8 +2103,8 @@ class CharacterCodeTab(CustomTab):
         if status != "issues":
             return True
         lines = "\n".join(f"- {name}.py: {message}" for name, message in result.get("issues", []))
-        content = ("导入前已用 COCO 引擎试加载队伍代码，发现以下问题：\n" + lines +
-                   "\n\n导入后该队伍在自动战斗 / 刷 4C 时可能加载不了自定义代码"
+        content = ("导入前已用 COCO 引擎试加载并静态检查队伍代码，发现以下问题：\n" + lines +
+                   "\n\n导入后该队伍在自动战斗 / 刷 4C 时可能加载不了自定义代码或运行时报错"
                    "（引擎会回退内置角色，只在日志里记错误）。仍要导入吗？")
         box = Dialog(self.window(), "队伍代码预检", content, width=620)
         box.ok_button.setText("仍然导入")

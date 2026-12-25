@@ -1,3 +1,15 @@
+## 1.3.0 — 2026-12-26
+- **预检补静态属性检查（`TeamCodePrecheck.static_self_attribute_issues`）**：不执行代码，用 AST 检查
+  宏里读取的 `self.<属性/方法>` 是否在类内或任一基类（`BaseChar` / 原生角色 / `MacroKit` 等）里
+  存在——旧宏调用已改名或删除的基类成员（`AttributeError: ... has no attribute ...`）只在实战
+  perform 走到那行才触发，加载器干跑拦不住。类体常量/方法/属性、`self.x = ...` 赋值、基类源码里
+  的实例属性与类成员均算已定义；`setattr(self, ...)` / `self.__dict__` / `__getattr__` 等动态属性
+  按已定义处理（宁可漏报不误报）；问题按 `角色.py: 静态检查：第 N 行读取了未定义的 self.x ...`
+  列出，每角色最多 8 条，只让用户确认「仍然导入 / 取消」不阻断；静态检查自身异常记 `static_error`
+  不拦导入。用 `coco-ww-GB/configs/custom_teams` 31 支真实队伍（186 py）实测零误报。
+- 单测 `tests/test_team_precheck.py` 10 → **18 项**（新增未定义属性/已定义属性与基类辅助方法/
+  动态属性/`__getattr__` 跳过/类内缺方法/属性与基类实例属性/去重/静态检查异常不拦导入）。
+
 ## 1.2.9 — 2026-12-26
 - **导入前用 COCO 引擎干跑校验（主动拦截，不等开打才报错）**：新增 `TeamCodePrecheck.py`，
   工坊页导入队伍（工坊下载或本地 zip）在确认导入前，把 3 个角色代码按 coco 引擎真实加载路径

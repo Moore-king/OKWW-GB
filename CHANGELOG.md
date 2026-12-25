@@ -1,6 +1,6 @@
 # OKWW-GB 更新日志
 
-OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.2.9）+ 本项目的集成修复。
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.3.0）+ 本项目的集成修复。
 
 ## 版本号规则
 
@@ -26,10 +26,12 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 内置 `ok_coco_battle` **v3.0.1**：`coco_src/combat_tasks.py` 包装类（配置存独立的
   `CocoAutoCombatTask.json` / `CocoFarmEchoTask.json`，首次从宿主旧配置迁移类型兼容键，旧文件不动）；
   战斗层缺模块明确报错不再静默回退宿主 `src`；`HomeTab` 严格解析 coco 任务不再按类名回退宿主；
-- 内置 `ok-team-workshop-GB` **v1.2.9**：工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载
-  （不再向宿主 `BaseCombatTask.load_chars` 注入导入队伍代码）；**新增导入前 COCO 引擎预检**——
-  导入前用 coco 引擎加载器试加载 3 个角色代码（`src`→`coco_src` 改写 + 类名/`BaseChar` 继承校验），
-  缺角色/缺模块/语法/类名/继承错当场列出并确认，不等开打才发现宏没生效（`ok_coco_battle` 未加载时跳过）；
+- 内置 `ok-team-workshop-GB` **v1.3.0**：工坊保留浏览/导入/编辑/校验/状态切换，队伍代码只由 coco 引擎加载
+  （不再向宿主 `BaseCombatTask.load_chars` 注入导入队伍代码）；**导入前 COCO 引擎预检**——
+  用 coco 引擎加载器试加载 3 个角色代码（`src`→`coco_src` 改写 + 类名/`BaseChar` 继承校验），
+  缺角色/缺模块/语法/类名/继承错当场列出并确认，另用 AST **静态检查宏里 `self.<属性/方法>` 是否在类内或基类存在**
+  （旧宏调用已改名/删除基类成员这类 `AttributeError` 不用等实战才暴露；动态属性按已定义、只确认不阻断；
+  `ok_coco_battle` 未加载时跳过）；
 - **任务页排版整理**：`TasksPage`（host_patches 第 15 条）对插件任务页（`ImportedTaskTab`）不再列 `group_name`
   分组页签——导入任务都带 `group_name == 插件名`，原来在「全部/手动/触发任务」后还会多出一个与页签标题
   重复的「COCO 战斗与打本 3」；且 `_layout_sections` 对插件任务页按内容高度收紧分区（原来手动/触发区都
@@ -43,7 +45,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   但 coco 镜像 v2.0.10 没有该逻辑，换引擎会回归；本次在插件桥接层补回：剧情确认提示识别并点确认、
   讨伐强敌确认后直达副本不再点等级页/开启挑战、列表页还开着时不误判地图/队伍特征（不改 `src_mirror`）；
 - 测试：插件 `tests/test_combat_tasks.py` 19 项（+2 旧序号项隐藏/保留）+ `test_host_contract.py` 5 项 +
-  `test_sync_upstream.py` 5 项 + `test_keybar.py` 61 项 + 工坊 `tests/test_team_precheck.py` 10 项 +
+  `test_sync_upstream.py` 5 项 + `test_keybar.py` 61 项 + 工坊 `tests/test_team_precheck.py` 18 项 +
   `test_stealthfw.py` 29 项全过；隔离宿主 E2E 新增 provider 接管/旧配置迁移/名称别名/停用还原/启用再替换/
   任务页无重复分组页签/旧序号项隐藏断言。
 

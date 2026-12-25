@@ -24,7 +24,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.1，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.2.9，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.1，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.3.0，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 31 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -82,7 +82,7 @@
 - `working/assets/home_background.jpg`：首页默认背景图。
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
-- `working/ok_import/ok_team_workshop/`：工坊 v1.2.9 内置副本（12 文件，含 `TeamCodePrecheck.py` 导入前 COCO 引擎预检）。
+- `working/ok_import/ok_team_workshop/`：工坊 v1.3.0 内置副本（12 文件，含 `TeamCodePrecheck.py` 导入前 COCO 引擎干跑 + 静态属性预检）。
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.1 内置副本（165 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
@@ -196,12 +196,12 @@
   升 v3.0.1（`coco_src/combat_tasks.py` 包装类 + 独立配置 + 旧配置迁移 + 刷4C 旧序号项在设置页隐藏
   `config_type[key]={'hidden': True}`，键保留给换算/外文兜底；战斗层缺模块不再静默回退宿主 src；
   HomeTab 严格解析 coco 任务；`tools/sync_upstream.py` 上游镜像同步预检 + `tests/test_host_contract.py` 5 项
-  + `docs/上游同步与宿主适配.md`）、内置 `ok-team-workshop-GB` 升 v1.2.9（队伍代码只由 coco 引擎加载 + 导入前
-  用 coco 引擎加载器干跑预检，问题当场列出确认）；宿主 `ok/ui/qt/tasks/tasks_page.py` 插件任务页不列
+  + `docs/上游同步与宿主适配.md`）、内置 `ok-team-workshop-GB` 升 v1.3.0（队伍代码只由 coco 引擎加载 + 导入前
+  干跑预检 + AST 静态属性检查 `self.<属性/方法>` 是否在基类/类内存在，问题当场列出确认）；宿主 `ok/ui/qt/tasks/tasks_page.py` 插件任务页不列
   重复分组页签（登记 host_patches 第 15 条）；
   **刷 4C「限时提前开放」处理在桥接层补回**（剧情确认提示点确认、讨伐强敌直达副本、列表页不误判——
   宿主 v4.0.1.11 已修但 coco 镜像 v2.0.10 缺失，换引擎会回归；不改 `src_mirror`）。
   测试：插件 `test_combat_tasks.py` 19 项 + `test_host_contract.py` 5 项 + `test_sync_upstream.py` 5 项 +
-  `test_keybar.py` 61 项 + 工坊 `test_team_precheck.py` 10 项 + `test_stealthfw.py` 29 项全过。
+  `test_keybar.py` 61 项 + 工坊 `test_team_precheck.py` 18 项 + `test_stealthfw.py` 29 项全过。
   对照核对：工作区 `coco-ww`（上游 v2.0.10）与 `src_mirror/src` 实测 143/142 文件：109 clean、19 adapted
   （与插件总账吻合）、15 已知不镜像、0 漂移。

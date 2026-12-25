@@ -1,4 +1,4 @@
-2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.1、ok-team-workshop-GB v1.2.9）：
+2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.1、ok-team-workshop-GB v1.3.0）：
 - 群友反馈整理（同日）：①插件任务页排版冗余——`ImportedTaskTab` 列 `group_name` 分组页签而导入任务
   `group_name == 插件 script_name`，在「全部/手动/触发任务」后重复出现「COCO 战斗与打本 3」；修在宿主
   `tasks_page.py` `_build_filters`（`imported_file_name` 页面 `groups={}`，host_patches 第 15 条）；
@@ -30,7 +30,12 @@
   （工坊下载/本地 zip）确认前，用 coco 引擎真实加载路径 `_load_class_from_file` 干跑 3 个角色代码
   （`src`→`coco_src` 改写 + 类名 + `BaseChar` 继承校验，写临时目录用完即删，不碰 `custom_teams`/引擎缓存）；
   语法/缺模块/缺角色/类名/继承/空代码问题列出 `角色.py: 错误` 并弹「仍然导入/取消」确认；
-  `coco_src` 未加载（插件停用）跳过不拦。从工坊 `_preview_and_import_archive` 进；单测 `tests/test_team_precheck.py` 10 项。
+  `coco_src` 未加载（插件停用）跳过不拦。从工坊 `_preview_and_import_archive` 进。
+- 工坊 v1.3.0（静态属性预检）：`TeamCodePrecheck.static_self_attribute_issues` 用 AST 检查宏里读取的
+  `self.<属性/方法>` 是否在类内或基类（BaseChar/原生角色/MacroKit）存在——类体成员、`self.x =` 赋值、
+  基类源码实例属性与类成员算已定义；`setattr`/`__dict__`/`__getattr__` 动态属性按已定义（宁可漏报不误报）；
+  每角色最多列 8 条 `静态检查：第 N 行读取了未定义的 self.x`，只让用户确认「仍然导入/取消」不阻断；静态检查
+  自身异常记 `static_error` 不拦导入；用 `coco-ww-GB` 31 支真实队伍（186 py）实测零误报；单测 10→18 项。
 - **本轮修复（群友实测）**：点讨伐强敌「海维夏」的「直接挑战」后界面一直停在素材获取首领列表页，
   `team_start_challenge` 10 秒超时报「传送到首领失败」。根因：「限时提前开放」首领点「直接挑战」会先弹
   「提前到达目标位置可能影响剧情体验，是否确认前往？」，宿主 v4.0.1.11 已在 `src/task/FarmEchoTask.py`
