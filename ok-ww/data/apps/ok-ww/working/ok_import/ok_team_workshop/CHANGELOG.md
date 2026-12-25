@@ -1,3 +1,13 @@
+## 1.2.8 — 2026-12-26
+- **配合自动战斗 / 刷 4C 改由 COCO 引擎执行（OKWW-GB v4.0.1.13 + ok_coco_battle v3.0.0）**：
+  `TeamCodeCompat.install()` 默认不再把导入的队伍代码注入宿主 ok-ww 的战斗任务
+  （`hooks=False`）。ok-ww 原生角色与 coco 队伍宏接口不同，注入后宿主任务会报
+  `AttributeError`（如 Anna 的 `ember_ready`）或跑乱轴；现在战斗统一由 ok_coco_battle
+  的 coco 引擎任务加载队伍代码，宿主任务只用内置角色。工坊页自身的读写/校验/切换
+  状态所需的 loader 与 helper 保持不变。
+- 自动打本（coco 引擎的自动战斗 / 刷 4C / 深塔 / 矩阵 / 海墟）读取 `configs/custom_teams`
+  下的队伍代码不受影响：工坊继续负责浏览 / 导入导出 / 编辑 / 切换内置与导入代码。
+
 ## 1.2.7 — 2026-12-25
 - **下载地址兜底与 ok_coco_battle 对齐**：工坊页导入工坊队伍时，对索引里残留的旧服务器地址
   `okwwcharcode.ok-script.com` 正确映射到主源 raw 仓库完整路径（原实现只换域名、保留
