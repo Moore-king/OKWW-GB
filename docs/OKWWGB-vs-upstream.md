@@ -49,7 +49,7 @@
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
 | 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释；另修「限时提前开放」首领传送——点「直接挑战」先弹剧情提示，核对左取消模板+OCR 完整文案+左取消右确认后点确认（点前重读一帧）；讨伐强敌（如刻托）确认后直达副本（`in_team+in_realm` → `DIRECT_REALM`，等 120s）；列表页用 `boss_proceed`（0.9）挡住会误匹配的界面特征（`BookSelect.wait_book_destination`） |
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题）；v4.0.1.13 新增 `_sync_combat_provider()`：活动插件注册战斗提供者时把宿主原生 `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务（类名/顺序不变，`-t` 与任务页索引照旧），插件停用/卸载/加载失败自动还原原生任务 |
-| 14 | `ok/ui/qt/tasks/tasks_page.py` | v4.0.1.13：`_build_filters` 对带 `imported_file_name` 的插件任务页（`ImportedTaskTab`）清空分组页签——导入任务 `group_name == 插件 script_name`，否则「全部/手动/触发任务」后会重复出现与页签标题同名的分组筛选 |
+| 14 | `ok/ui/qt/tasks/tasks_page.py` | v4.0.1.13：`_build_filters` 对带 `imported_file_name` 的插件任务页（`ImportedTaskTab`）清空分组页签——导入任务 `group_name == 插件 script_name`，否则「全部/手动/触发任务」后会重复出现与页签标题同名的分组筛选；`_layout_sections` 对插件任务页按内容高度收紧分区（不再拉伸整列留大片空白；主任务页维持原布局） |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条

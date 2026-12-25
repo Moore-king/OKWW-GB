@@ -30,9 +30,10 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   （不再向宿主 `BaseCombatTask.load_chars` 注入导入队伍代码）；**新增导入前 COCO 引擎预检**——
   导入前用 coco 引擎加载器试加载 3 个角色代码（`src`→`coco_src` 改写 + 类名/`BaseChar` 继承校验），
   缺角色/缺模块/语法/类名/继承错当场列出并确认，不等开打才发现宏没生效（`ok_coco_battle` 未加载时跳过）；
-- **任务页排版整理**：`TasksPage._build_filters`（host_patches 第 15 条）对插件任务页（`ImportedTaskTab`）
-  不再列 `group_name` 分组页签——导入任务都带 `group_name == 插件名`，原来在「全部/手动/触发任务」后还会
-  多出一个与页签标题重复的「COCO 战斗与打本 3」；刷 4C 设置页**隐藏三个旧序号项**
+- **任务页排版整理**：`TasksPage`（host_patches 第 15 条）对插件任务页（`ImportedTaskTab`）不再列 `group_name`
+  分组页签——导入任务都带 `group_name == 插件名`，原来在「全部/手动/触发任务」后还会多出一个与页签标题
+  重复的「COCO 战斗与打本 3」；且 `_layout_sections` 对插件任务页按内容高度收紧分区（原来手动/触发区都
+  拉伸填满整列，只剩 1~2 条任务时下面空一大片；主任务页维持原布局）；刷 4C 设置页**隐藏三个旧序号项**
   （`Which Weekly Boss/Boss Challenge/Special Nightmare to Teleport`，`config_type[key]={'hidden': True}`），
   选 Boss 走名字下拉，键仍保留给旧配置换算/外文客户端兜底；
 - **上游同步与宿主契约**：插件新增 `tools/sync_upstream.py`（coco-ww `src`→镜像同步预检：clean/new/adapted/mirror-only）、

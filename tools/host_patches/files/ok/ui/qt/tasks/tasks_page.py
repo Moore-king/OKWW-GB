@@ -987,24 +987,31 @@ class TasksPage(QWidget):
         # unless they are the only section or the one-time section is collapsed.
         onetime, trigger = self.onetime_section, self.trigger_section
         trigger_alone = not onetime.shown or not onetime.is_expanded()
+        # OKWW-GB: 插件任务页任务少，分区按内容高度收紧（不拉伸填满整列留大片空白）；
+        # 主任务页维持原布局（日常任务多，由一次性任务区占满高度）。
+        compact = bool(getattr(self, 'imported_file_name', None))
 
         target_trigger_max = 16777215
         if not trigger.is_expanded():
             target_trigger_max = trigger.header.height() + 2
+        elif compact:
+            target_trigger_max = trigger.content_height() + trigger.header.height() + 2
         elif not trigger_alone:
             target_trigger_max = min(TRIGGER_LIST_MAX_HEIGHT, trigger.content_height()) + trigger.header.height() + 2
 
         target_onetime_max = 16777215
         if not onetime.is_expanded():
             target_onetime_max = onetime.header.height() + 2
+        elif compact:
+            target_onetime_max = onetime.content_height() + onetime.header.height() + 2
 
         if trigger.maximumHeight() != target_trigger_max:
             trigger.setMaximumHeight(target_trigger_max)
         if onetime.maximumHeight() != target_onetime_max:
             onetime.setMaximumHeight(target_onetime_max)
 
-        onetime_grows = bool(onetime.shown) and onetime.is_expanded()
-        trigger_grows = bool(trigger.shown) and trigger_alone and trigger.is_expanded()
+        onetime_grows = bool(onetime.shown) and onetime.is_expanded() and not compact
+        trigger_grows = bool(trigger.shown) and trigger_alone and trigger.is_expanded() and not compact
         self.list_column.setStretchFactor(onetime, 1 if onetime_grows else 0)
         self.list_column.setStretchFactor(trigger, 1 if trigger_grows else 0)
         self.list_column.setStretch(2, 0 if onetime_grows or trigger_grows else 1)

@@ -156,6 +156,8 @@ def run_probe(app):
             "filters": list(task_tab.filter_tabs.keys()) if task_tab is not None else None,
             "hidden_serial_keys": {k: bool((farm_cfg_type.get(k) or {}).get("hidden")) for k in serial_keys},
             "serial_keys_retained": all(k in farm_defaults for k in serial_keys),
+            "section_max_heights": [task_tab.onetime_section.maximumHeight(),
+                                    task_tab.trigger_section.maximumHeight()] if task_tab is not None else None,
         }
 
         # ---- 悬浮按键框（keybar）：创建 / 配置读写 / 位置切换（v2.8.0 起设置存宿主 Basic Options） ----
@@ -502,6 +504,9 @@ def main() -> int:
         hidden = ptp.get("hidden_serial_keys") or {}
         check(len(hidden) == 3 and all(hidden.values()) and ptp.get("serial_keys_retained") is True,
               f"legacy serial settings should be hidden from UI but kept in defaults: {ptp}")
+        heights = ptp.get("section_max_heights") or []
+        check(len(heights) == 2 and all(0 < h <= 400 for h in heights),
+              f"plugin task page sections should hug content instead of filling height: {heights}")
         tasks = report.get("executor_tasks") or {}
         check("src.task.AutoCombatTask.AutoCombatTask" not in (tasks.get("trigger") or [])
               and "src.task.FarmEchoTask.FarmEchoTask" not in (tasks.get("onetime") or []),

@@ -89,8 +89,8 @@
     {
       "path": "ok/ui/qt/tasks/tasks_page.py",
       "base_sha1": "001ae3922ed27b080d62eb508257aa156ad599e3",
-      "patched_sha1": "e93be0aa8c3a0eac749444c96181697bd6effcb1",
-      "note": "2026-12-26 v4.0.1.13: 插件任务页（ImportedTaskTab）不列 group_name 分组页签——导入任务都带 group_name==插件 script_name，分组页签会与页签标题重复（TasksPage._build_filters 对带 imported_file_name 的页面清空 groups）；base=官方 v4.0.1 同名文件 LF 归一口径，吻合"
+      "patched_sha1": "50847c35e04d4c03723fdd0a06536e6a13ac8208",
+      "note": "2026-12-26 v4.0.1.13: 插件任务页（ImportedTaskTab）不列 group_name 分组页签（TasksPage._build_filters 对带 imported_file_name 的页面清空 groups——导入任务 group_name==插件 script_name，会与页签标题重复）；_layout_sections 对插件任务页按内容高度收紧分区（不再拉伸填满整列留大片空白，主任务页维持原布局）；base=官方 v4.0.1 同名文件 LF 归一口径，吻合"
     }
   ]
 }
