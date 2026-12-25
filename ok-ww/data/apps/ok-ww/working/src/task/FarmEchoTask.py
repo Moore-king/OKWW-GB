@@ -14,6 +14,10 @@ from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
+# 点完 Boss 行按钮后：讨伐强敌「限时提前开放」首领（如刻托）确认提示后直接加载进副本，
+# 跳过地图和编队界面——用它把「已直达副本」与普通 True/False 区分开。
+DIRECT_REALM = object()
+EARLY_TRAVEL_TEXT = '提前到达目标位置可能影响剧情体验是否确认前往'
 
 
 class RealmRestartError(WaitFailedException):
@@ -364,6 +368,70 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         target = BossBook.realm_of(label) if by_name else ''
         return category, label, target, serial
 
+    def _early_travel_confirm(self):
+        """识别「限时提前开放」首领的剧情提示，返回「确认」按钮框；不像/读不全返回 None。
+
+        必须同时满足：列表左「取消」按钮模板在、OCR 完整读到提示文案、左侧只有一个「取消」、
+        右侧只有一个「确认」。避免把结晶波片不足等其它双按钮弹窗当成它点掉。
+        """
+        if not self.find_one('claim_cancel_button_hcenter_vcenter'):
+            return None
+        message = ''.join(b.name for b in self.ocr(0.286, 0.438, 0.714, 0.527) or [])
+        if re.sub(r'[\s,，.。?？]', '', message) != EARLY_TRAVEL_TEXT:
+            return None
+        left = self.ocr(0.23, 0.59, 0.45, 0.67) or []
+        right = self.ocr(0.55, 0.59, 0.77, 0.67) or []
+        if len(left) == len(right) == 1 and left[0].name.strip() == '取消' and right[0].name.strip() == '确认':
+            return right[0]
+        return None
+
+    def _book_page_open(self):
+        # 素材获取列表还开着（弹窗/页面切换前）：boss_proceed 在列表页匹配度 ~0.99，而
+        # default_threshold=0.8 下 fast_travel_custom/remove_custom/team_close 会在列表页/弹窗误匹配。
+        return self.find_one('boss_proceed', threshold=0.9) is not None
+
+    def wait_book_destination(self, hit):
+        """点完 Boss 行按钮后等目标界面；True/False 同 BookSelect，直达副本返回 DIRECT_REALM。
+
+        「限时提前开放」首领点「直接挑战」会先弹「提前到达目标位置可能影响剧情体验，是否确认前往？」；
+        确认后周本仍走选级/单人挑战/编队流程，讨伐强敌（如刻托）可能直接加载进副本、跳过地图和编队。
+        返回 None 表示不归这里管（交给 BookSelect 通用逻辑）。
+        """
+        mode = self.config.get('Teleport to Boss')
+        if mode not in ('Weekly Challenge', 'Boss Challenge'):
+            return None
+        direct = mode == 'Boss Challenge'
+        features = (['team_start_challenge', 'team_close'] if hit.kind == 'challenge' else
+                    ['fast_travel_custom', 'gray_teleport', 'remove_custom', 'team_start_challenge', 'team_close'])
+
+        def destination(check_story):
+            if check_story and self._early_travel_confirm():
+                return 'story'
+            if direct and self.in_team()[0] and self.in_realm():
+                return DIRECT_REALM
+            if self._book_page_open():
+                return None
+            feature = self.find_one(features, threshold=0.88)
+            if feature:
+                return feature.name
+
+        def wait(check_story):
+            return self.wait_until(lambda: destination(check_story), time_out=120 if direct else 20,
+                                   settle_time=0.5, raise_if_not_found=True)
+
+        state = wait(check_story=True)
+        if state == 'story':
+            self.next_frame()
+            button = self._early_travel_confirm()
+            if button:
+                self.log_info(self.tr('early access prompt: confirmed, heading to the boss'))
+                self.click(button, after_sleep=0.6)
+            state = wait(check_story=False)
+        if state is DIRECT_REALM:
+            logger.info('boss book: loaded directly into the boss arena')
+            return DIRECT_REALM
+        return state in ('team_start_challenge', 'team_close')
+
     def teleport_to_configured_boss(self):
         teleport_to_boss = self.config.get('Teleport to Boss', 'No')
         if teleport_to_boss not in self.TELEPORT_KEYS:
@@ -377,6 +445,9 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         # 新/复刻材料首领放到最上面（按钮直接挑战），玩家解锁传送点后该分组消失、首领回到
         # 默认顺序——按名字找才不受这种动态置顶/移回原地区影响；名字为空或外文客户端按实际行数。
         is_team = click_book_target_by_name(self, category, target, serial_number)
+        if is_team is DIRECT_REALM:
+            # 讨伐强敌「限时提前开放」首领（如刻托）确认剧情提示后直接加载进副本，跳过地图/编队界面
+            return True
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':
                 self.click_configured_boss_level()

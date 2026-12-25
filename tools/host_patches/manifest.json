@@ -29,14 +29,14 @@
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
       "base_sha1": "a6db8ae8367f9991d310be44e4bd7f013c7cf631",
-      "patched_sha1": "b6403346b2ce03ac535251a48ae512ad8f427853",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释"
+      "patched_sha1": "31bcec50688ce669ed1c9c21cfea5f6a797586b8",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释 | 2026-12-25 v4.0.1.11: 新增提前开放提示已确认译文（713 条）"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
       "base_sha1": "8e88c56d390a9d90f3dcc0e7f42fdd3d2b3b4ba1",
-      "patched_sha1": "d16192b741f1407e0951346e787e75d0bb4e37b3",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条)"
+      "patched_sha1": "f78238654c3bc6df966d9587c4c0c450415e6859",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条) | 2026-12-25 v4.0.1.11: 从 ok.po 重编(713 条)"
     },
     {
       "path": "ok/util/GlobalConfig.py",
@@ -77,8 +77,8 @@
     {
       "path": "src/task/FarmEchoTask.py",
       "base_sha1": "6b0747f207776332eb682b41673f43ec7103232f",
-      "patched_sha1": "5ca3b1fd90dcd95e37167dc8ce08a62f85321082",
-      "note": "2026-12-24 刷4C 传送选 Boss 修复（群友反馈 v3.8.37.03）：改为按 Boss 名字选择（BossBook/BookSelect，兼容「限时提前开放」置顶与解锁传送点/卡池结束后移回原地区默认顺序）；旧序号配置按默认顺序自动换算为名字；外文客户端仍按实际行数兜底；信息栏显示 Boss 名；保留 click_solo_challenge；base=官方 v4.0.1 | 2026-12-25 v4.0.1.11: 三个旧序号配置项说明改为「旧版兼容项，仅未选 Boss 名时生效（旧配置迁移/外文客户端用）」注释；逻辑不变"
+      "patched_sha1": "0fee45d3b2276c703d0e1616931e50afa4be9ef2",
+      "note": "2026-12-24 刷4C 传送选 Boss 修复（群友反馈 v3.8.37.03）：改为按 Boss 名字选择（BossBook/BookSelect，兼容「限时提前开放」置顶与解锁传送点/卡池结束后移回原地区默认顺序）；旧序号配置按默认顺序自动换算为名字；外文客户端仍按实际行数兜底；信息栏显示 Boss 名；保留 click_solo_challenge；base=官方 v4.0.1 | 2026-12-25 v4.0.1.11: 三个旧序号配置项说明改为「旧版兼容项，仅未选 Boss 名时生效（旧配置迁移/外文客户端用）」注释；逻辑不变 | 2026-12-25 v4.0.1.11: 补「限时提前开放」首领传送——识别剧情提示（文案+左取消右确认，点前重读一帧）后点确认；讨伐强敌直达副本（如刻托）识别 in_team+in_realm 返回 DIRECT_REALM 跳过地图/编队；列表还开着时用 boss_proceed 挡住会误匹配的界面特征（BookSelect.wait_book_destination）"
     },
     {
       "path": "ok/core/task_manager.py",

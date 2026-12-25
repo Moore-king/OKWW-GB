@@ -2344,3 +2344,6 @@ msgstr "清宵"
 
 msgid "Suoming"
 msgstr "锁暝"
+
+msgid "early access prompt: confirmed, heading to the boss"
+msgstr "提前开放提示：已确认前往，正在前往首领"

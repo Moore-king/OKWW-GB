@@ -16,13 +16,26 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 ## v4.0.1.11 — 2026-12-25
 
-**刷 4C 声骸设置页：旧序号项加兼容说明（仅文案）**
+**刷 4C 声骸：修复「限时提前开放」首领传送卡住 + 设置页旧序号项加兼容说明**
 
-- `src/task/FarmEchoTask.py`（host_patches 第 12 条）三个旧版序号配置项
-  （`传送到第几个周常 Boss / Boss 挑战 / 特异梦魇`）下方说明改为：
+- **「限时提前开放」首领（如战歌重奏「沙多里斯（划定时代之锚）」、讨伐强敌「刻托」）点「直接挑战」后卡住**
+  （`src/task/FarmEchoTask.py` + `src/task/BookSelect.py`）：
+  - 点「直接挑战」会先弹「提前到达目标位置可能影响剧情体验，是否确认前往？」；原逻辑在默认阈值 0.8 下
+    把弹窗/列表页误认成地图或队伍界面（`fast_travel_custom` 0.874、`remove_custom` 0.875、
+    `gray_teleport` 0.836、`team_start_challenge` 0.843 均 ≥0.8），随后空等 `wait_in_team_and_world`
+    120 秒，异常后 `handle_claim_button` 又把弹窗左「取消」当领奖弹窗按 ESC 重试；
+  - 新增 `_early_travel_confirm`：核对左「取消」按钮模板 + OCR 完整提示文案（去空白/标点后比对）
+    + 左「取消」右「确认」各一个，点确认前重读一帧再核对，不盲点其它弹窗；
+  - 新增 `wait_book_destination`：先判剧情提示→点确认→继续等目标界面；讨伐强敌确认后可能直接加载进副本
+    （跳过地图/编队，如刻托），允许等 120 秒并识别 `in_team + in_realm` 返回 `DIRECT_REALM`，直接进入
+    战斗/拾取/重开流程；周本确认后仍走原有选级 / 单人挑战 / 编队流程；
+  - 列表还开着时用 `boss_proceed` 模板（阈值 0.9）挡住列表页/弹窗误匹配，目标界面特征阈值提到 0.88；
+  - `BookSelect._click_hit` 优先调用 `task.wait_book_destination`，`teleport_to_configured_boss`
+    识别 `DIRECT_REALM` 直接返回 True；新增日志文案「提前开放提示：已确认前往，正在前往首领」；
+- 三个旧版序号配置项（`传送到第几个周常 Boss / Boss 挑战 / 特异梦魇`）下方说明改为：
   「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改」；
-- 同步 `i18n/zh_CN/LC_MESSAGES/ok.po` 并重编 `ok.mo`（顺带补齐此前 po 已有但未编入 mo 的 2 条文案，共 712 条）；
-- 选 Boss 与刷取逻辑零改动；`host_patches/manifest.json` 三条 patched_sha1 重算。
+- 同步 `i18n/zh_CN/LC_MESSAGES/ok.po` 并重编 `ok.mo`（713 条，含此前 po 已有但未编入 mo 的 2 条）；
+- `host_patches/manifest.json` 的 FarmEchoTask/ok.po/ok.mo 三条 patched_sha1 重算（config.py 版本行同前）。
 
 ## v4.0.1.10 — 2026-12-25
 

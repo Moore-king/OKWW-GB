@@ -37,7 +37,7 @@
 |---|---|---|
 | 1 | `config.py` | 版本行跟踪 + Moonlight 串流组（默认停用）+ 浏览器串流（云玩加）配置页（已停用）+ 浏览器/云游戏组 + `global_configs` 注册 + `windows` 三分支；保留 `GalGameTask` 在 onetime_tasks 列表；`plugin=True`、`version` 由 `upgrade_from_zip.patch_config` 写 |
 | 2 | `i18n/zh_CN/LC_MESSAGES/ok.po` | gettext 文案：Auto Start Game → 自动启动游戏；新增「游戏未运行，请先手动启动游戏」；并入上游新增条目 |
-| 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，710 条，gettext 回读通过） |
+| 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，713 条，gettext 回读通过） |
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json` |
 | 5 | `ok/ui/qt/plugins/PluginTab.py` | 插件管理页每卡片加「启用/停用插件」按钮（即时生效，`toggle_plugin`） |
 | 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）→ `48`（12-25 反馈 64 仍宽：图标 18px + 左右各 15px 居中）；折叠档 `NavItem` 左右边距对称 `ICON_LEFT=5`、图文间距 `0`，隐藏折叠档滚动条（仍可滚轮）避免占宽裁切/挤偏；角标改叠加图标右上角；展开档图标 `x=15` |
@@ -46,7 +46,7 @@
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
 | 10 | `pyappify/package_range.py` | 增量更新把变更的 `root_files` 并入增量包（`root/root_deleted` 键）；版本校验用上游原生 `validate_identity` |
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
-| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释（逻辑不变） |
+| 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释；另修「限时提前开放」首领传送——点「直接挑战」先弹剧情提示，核对左取消模板+OCR 完整文案+左取消右确认后点确认（点前重读一帧）；讨伐强敌（如刻托）确认后直达副本（`in_team+in_realm` → `DIRECT_REALM`，等 120s）；列表页用 `boss_proceed`（0.9）挡住会误匹配的界面特征（`BookSelect.wait_book_destination`） |
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题） |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
@@ -63,7 +63,8 @@
 - `working/src/task/BookSelect.py`：按 OCR 行 + 右侧按钮归属扫描列表，`click_book_target_by_name`
   按名字模糊匹配（重复行取可点/最像/靠上的一行）、名字为空或外文客户端按实际可点行数
   （跳过分组标题/梦魇聚落；滚动条翻页/回顶重扫/自动学习新名字）；`click_book_target_by_serial`
-  为兼容包装。**受保护**。
+  为兼容包装；`_click_hit` 优先调用 `task.wait_book_destination`（2026-12-25：限时提前开放剧情提示
+  确认 + 讨伐强敌直达副本 `DIRECT_REALM`）。**受保护**。
 - `working/src/task/GalGameTask.py`：上游 v3.8.39 删除，按维护者要求保留；含自有排程兜底补丁
   （主候选落空按休息优先扫三标签页、全落空保存空日程继续推进）；**受保护**。
 - `working/stealthfw/` 23 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
@@ -168,6 +169,10 @@
   构建工具 `build_share_zip.changelog_notes` 更新索引 notes 改取 `docs/release-notes/<版本>.md`（防内部词公开），
   `check_release_ready` 新增「更新索引说明无内部词」检查（38 → 39 项）；内置工坊插件同步 v1.2.7
   （12-25 交互复查：旧下载服务器地址映射到主源 raw 完整路径 + `rawUrl`/`downloadUrl`/`codes/<文件名>` 兜底）。
-- **v4.0.1.11**：`src/task/FarmEchoTask.py` 三个旧序号配置项（传送到第几个周常 Boss/Boss 挑战/特异梦魇）
-  说明加注释「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移/外文客户端用）；中文客户端按上方 Boss 名选择即可」；
-  ok.po/ok.mo 同步重编（712 条）；逻辑零改动。
+- **v4.0.1.11**：`src/task/FarmEchoTask.py` + `src/task/BookSelect.py` 修「限时提前开放」首领传送——
+  点「直接挑战」弹「提前到达目标位置可能影响剧情体验，是否确认前往？」后原逻辑把弹窗/列表页误认成
+  地图/队伍界面（默认阈值 0.8 下 fast_travel_custom 0.874 / remove_custom 0.875 / gray_teleport 0.836 /
+  team_start_challenge 0.843 误匹配）空等 120s 并重试；现核对文案+左取消右确认后点确认（点前重读一帧），
+  讨伐强敌直达副本返回 `DIRECT_REALM`（`in_team+in_realm`，等 120s），列表页用 `boss_proceed` 0.9 挡住
+  误匹配、目标特征阈值 0.88；三个旧序号配置项说明加注释「旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移/
+  外文客户端用）；中文客户端按上方 Boss 名选择即可」；ok.po/ok.mo 同步重编（713 条，含新日志译文）。

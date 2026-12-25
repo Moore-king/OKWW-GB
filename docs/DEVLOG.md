@@ -1,5 +1,21 @@
-2026-12-25 v4.0.1.11（刷4C 设置页旧序号项加兼容说明；仅文案）：
-- 维护者：中文用户现在要么选指定 Boss、要么「否」手动进本，「传送到第几个…」用不上，加个注释。
+2026-12-25 v4.0.1.11（刷4C：限时提前开放首领弹窗/直达副本修复 + 设置页旧序号项兼容说明）：
+- 维护者 16:18 反馈：选「限时提前开放」里的首领（战歌重奏 沙多里斯（划定时代之锚）/ 讨伐强敌 刻托）点
+  「直接挑战」弹「提前到达目标位置可能影响剧情体验，是否确认前往？」后任务愣住/以为进了副本。
+- 根因（用维护者 4 张 1920x1080 截图做模板匹配核对）：弹窗遮住列表页时 default_threshold=0.8 下
+  fast_travel_custom 0.874 / remove_custom 0.875 / gray_teleport 0.836 / team_start_challenge 0.843
+  全部误匹配（干净列表页 team_close 0.989、fast_travel 0.819、remove_custom 0.841 也会误匹配），
+  BookSelect._click_hit 把弹窗页当成地图/队伍界面；进错分支后空等 wait_in_team_and_world 120s，
+  异常后 handle_claim_button 又把弹窗左「取消」当领奖弹窗按 ESC 重试。
+- 修复（对齐上游 PR #1962 思路，适配本仓按名字选 Boss）：
+  FarmEchoTask._early_travel_confirm（claim_cancel 模板 + OCR 文案归一化 + 左取消右确认唯一 + 点前
+  next_frame 重读）；_book_page_open（boss_proceed 0.9 挡住列表页误匹配）；wait_book_destination
+  （story 先判→确认→继续等；讨伐强敌 in_team+in_realm 返回 DIRECT_REALM 等 120s；目标特征阈值 0.88）；
+  BookSelect._click_hit 优先调用 task.wait_book_destination；teleport_to_configured_boss 识别
+  DIRECT_REALM 直接返回 True；ok.po 加译文重编 mo 713 条；manifest FarmEcho/po/mo 3 条 sha 重算。
+- 模拟探针 9 项通过（story→team、story→direct realm、无 story 直达、go→map、二次读不到不点、无关弹窗不点、
+  取消/确认不唯一不点、其他模式回退、确认后无目标超时）；真实截图核对 OCR 框覆盖（文案 x0.314-0.672
+  y0.469-0.494；按钮 x0.245-0.424 / 0.567-0.745 y0.604-0.667 均在 PR 框内）。
+- 设置页文案：中文用户现在要么选指定 Boss、要么「否」手动进本，「传送到第几个…」用不上，加个注释。
 - `FarmEchoTask.py` 三个旧序号配置说明（config_description，三处同一英文串）改为
   "Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above."
   → zh_CN "旧版兼容项：仅在未选 Boss 名时生效（旧配置迁移 / 外文客户端用）；中文客户端按上方 Boss 名选择即可，无需修改"；

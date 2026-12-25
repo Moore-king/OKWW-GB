@@ -14,6 +14,12 @@
 做法来自 coco-ww v2.0.10（id 2026-12-24 同步）：OCR 读每行 Boss 名、模板认右侧
 按钮，每个按钮归给它上方最近的名字；分组标题/提示条没有按钮自动不算；翻页优先
 点列表滚动条，滚不动再换位置滚轮。
+
+2026-12-25 补「限时提前开放」两条路径（对齐上游 PR #1962 思路）：
+- 点「直接挑战」后游戏可能先弹「提前到达目标位置可能影响剧情体验，是否确认前往？」
+  （中文客户端，OCR 文案 + 左取消右确认核对后才点确认，点前重读一帧）；
+- 确认后讨伐强敌可能直接加载进副本、跳过地图和编队界面（FarmEchoTask.wait_book_destination
+  检测到已进副本返回 DIRECT_REALM）；列表还开着时用 boss_proceed 挡住会误匹配的界面特征。
 """
 
 from __future__ import annotations
@@ -292,6 +298,11 @@ def _click_hit(task, category, hit):
         except Exception:
             pass
     task.click(hit.btn, after_sleep=1)
+    waiter = getattr(task, 'wait_book_destination', None)
+    if callable(waiter):
+        result = waiter(hit)
+        if result is not None:
+            return result
     feature = task.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREENS],
                                 time_out=10, settle_time=0.5, raise_if_not_found=False)
     if not feature:
@@ -306,7 +317,8 @@ def click_book_target_by_name(task, category, target='', serial=0, max_pages=30)
     target 非空：按名字模糊匹配（不受「限时提前开放」置顶/移回原地区影响）；
     target 为空：按从上到下第 serial 个可点 Boss 数（首页数起，跳过分组标题；
     梦魇聚落不计入特异梦魇序号；外文客户端走这条）。
-    点完等地图/队伍界面；返回 True=进了队伍/等级界面（挑战入口），False=地图传送入口。
+    点完等地图/队伍界面；返回 True=进了队伍/等级界面（挑战入口），False=地图传送入口；
+    讨伐强敌「限时提前开放」确认提示后直达副本时返回 FarmEchoTask.DIRECT_REALM（视为已进副本）。
     """
     serial = serial if isinstance(serial, int) and serial >= 1 else 1
     task.sleep(0.5)
