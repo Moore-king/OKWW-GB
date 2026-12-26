@@ -41,8 +41,8 @@
     {
       "path": "ok/util/GlobalConfig.py",
       "base_sha1": "1b2d8f1358c5ceec701d9927fdec72e2a5e9b5bb",
-      "patched_sha1": "55230fb8412663d3b9ba29770b308e7069344d4b",
-      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-26 v4.0.1.14(增补): register_basic_options 建 Config 前 _keep_saved_plugin_basic_options——把已保存但不在宿主默认里的插件键（悬浮按键框/按键框位置 等）按保存值并进默认并先标 hidden，修复启动时 Config.verify_config 丢弃插件键并覆盖文件 → 插件设置每次重启被重置回默认"
+      "patched_sha1": "dd76721348803cc5da8665a90357c8f477332860",
+      "note": "Auto Start Game When App Starts 默认 False->True(维护者 2026-12-16 要求): 发行包新用户默认自动启动游戏; 上游已有游戏路径自动发现(_find_most_recently_run_pc_exe/注册表), 无需额外路径逻辑。v3.8.31 同步: 已移植到上游 ntfy/resize/shortcut_supported 重构版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-26 v4.0.1.14(增补): GlobalConfig.__init__(global_configs 路径) 与 register_basic_options 两处建 Config 前都调 _keep_saved_plugin_basic_options——把已保存但不在宿主默认里的插件键（悬浮按键框/按键框位置 等）按保存值并进默认并先标 hidden，修复启动时 Config.verify_config 丢弃插件键并覆盖文件 → 插件设置每次重启被重置回默认"
     },
     {
       "path": "pyappify/package_apply.py",

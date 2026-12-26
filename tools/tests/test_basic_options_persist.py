@@ -86,6 +86,16 @@ class BasicOptionsPluginKeysPersistTest(unittest.TestCase):
         self.assertEqual(opt.config_type.get(PLACE), {"type": "drop_down", "options": ["上方", "下方"]})
         self.assertIs(opt.default_config.get(SHOW), False)
 
+    def test_global_configs_path_preserves_plugin_keys(self):
+        # 宿主真实启动路径：config.py 的 global_configs 里就带 create_basic_options(enable_blur=True)，
+        # Config 在 GlobalConfig.__init__ 时创建（比 register_basic_options 更早）——同样要保住插件键。
+        from ok.util.GlobalConfig import GlobalConfig, create_basic_options
+        self._write_saved({"悬浮按键框": True, "按键框位置": "下方"})
+        gc = GlobalConfig([create_basic_options(enable_blur=True)])
+        cfg = gc.get_config("Basic Options")
+        self.assertIs(cfg.get("悬浮按键框"), True)
+        self.assertEqual(cfg.get("按键框位置"), "下方")
+
     def test_fresh_install_registers_plugin_defaults(self):
         from coco_src.keybar import PLACE, SHOW, add_settings
         cfg, opt = self._register()

@@ -420,6 +420,9 @@ class GlobalConfig:
         self.lock = threading.Lock()
         if config_options:
             for config_option in config_options:
+                # 宿主 config.py 的 global_configs 里就带了 Basic Options：Config 在这里创建，
+                # 比 register_basic_options 更早，插件键的保留必须在建 Config 前做（见函数说明）。
+                _keep_saved_plugin_basic_options(config_option)
                 self.get_config(config_option)
 
     def get_config(self, option):
