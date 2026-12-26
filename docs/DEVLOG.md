@@ -11,7 +11,11 @@
   点卡片能写盘；真因是重启时宿主 OK 初始化先建 Basic Options Config（default 无插件键）→ verify_config 丢掉
   「悬浮按键框/按键框位置」并覆盖文件 → 插件加载后按默认（关/上方）注册回去。修：`ok/util/GlobalConfig.py`
   `register_basic_options` 建 Config 前 `_keep_saved_plugin_basic_options()` 把已保存但不在宿主默认里的键按保存值
-  并进默认（先 hidden 占位，插件 add_settings 覆盖为正式元数据）；新测 `tools/tests/test_basic_options_persist.py` 4 项。
+  并进默认（先 hidden 占位，插件 add_settings 覆盖为正式元数据）；新测 `tools/tests/test_basic_options_persist.py` 5 项。
+  补记：GlobalConfig.__init__（config.py global_configs 路径，Basic Options Config 实际在这里建）同样先调保留逻辑，
+  否则真实启动仍丢（首版只放 register_basic_options 未覆盖真实路径，隔离探针抓到 raw_disk=False）；
+  ③`build_share_zip.py`：share 包 `configs/Basic Options.json` 改写为 `{}`（开发机个人设置不随包带出——本次开发机测试后
+  `按键框位置=下方` 被带进包，e2e_isolated_host 默认值断言失败抓到）。
 
 - 群友反馈（12-26 13:27 日志包，app v4.0.1.10）：刷 4C 挂机 4 小时 12 分 / 477 场 / 258 声骸后任务面板
   报「重新挑战加载超时，已停止。」，画面停在「提示 / 确认离开（重新挑战｜确认）」弹窗。日志：440 次

@@ -104,6 +104,12 @@ def collect() -> list[Path]:
 
 def override(full: Path) -> bytes | None:
     rel = full.relative_to(ROOT).as_posix()
+    if rel == "ok-ww/data/apps/ok-ww/working/configs/Basic Options.json":
+        # 发行包只带干净默认：这台开发机跑过的个人设置（快捷键、悬浮按键框/位置、插件键等）不能进
+        # share 包（2026-12-26 实证：开发机测试后 按键框位置=下方 被随包带出，隔离宿主 E2E 断言失败）。
+        # 空对象即可——宿主读入 Basic Options 时由 Config/GlobalConfig 的默认值补齐并存活；
+        # 插件键（悬浮按键框等）由插件加载时注册。
+        return b"{}\n"
     if rel.endswith("working/stealth.json"):
         data = json.loads(full.read_text(encoding="utf-8-sig"))
         data.pop("seed", None)

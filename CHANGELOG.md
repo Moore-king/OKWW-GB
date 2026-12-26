@@ -67,6 +67,9 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   并进默认（先标 hidden 占位，插件 `add_settings` 加载后覆盖成正式分组/说明/下拉）；隔离宿主探针实测首页卡片与
   设置页读同一个 Basic Options 对象、互相同步（改值 2 秒内卡片刷新、点卡片写盘）；新增
   `tools/tests/test_basic_options_persist.py` 4 项；
+- **打包口径**：`build_share_zip.py` 对 share 包里默认配置 `configs/Basic Options.json` 只写干净空对象 `{}`（宿主读入时按
+  GlobalConfig/插件默认值补齐）——开发机跑过的个人设置（快捷键、悬浮按键框/位置、插件键）不再被随 share 包带出
+  （实证：开发机测试后 `按键框位置=下方` 进了包，隔离宿主 E2E 默认值断言失败并抓到）；
 - 其余无改动。
 
 ## v4.0.1.13 — 2026-12-26
