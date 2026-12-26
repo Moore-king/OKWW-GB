@@ -1,3 +1,17 @@
+2026-12-27 02:26 v4.0.1.16 / ok_coco_battle v3.0.4 上游同步补丁（待维护者审核，包已重建）：
+- 维护者 02:19 告知工作区 `D:/automated software/coco-ww` 已自动更新：`logs/update.log` `v2.0.10 -> v4.0.11: replace 26`，`config.py` v4.0.11。
+- 插件仓 `f898832`：`src/` 143→152 py：新增 9 文件（`gacha/*` 5 + `gui/GachaForecast/GachaManual/GachaPanel/OtherTab` 4，上游「其他 → 抽卡记录」页）
+  不镜像 → `tools/sync_upstream.py` `NOT_MIRRORED` 15→24；上游改动 3 文件采纳：`keybar/bar.py`（后台显示/层级 `on_screen`/`layer`/`_place` 用 `hwnd`）、
+  `keybar/watch.py`（移除 `_start` 提前读 `_in_team`，保留「重启」文案适配）、`recorder/RecorderTab.py`（`addSpacing(12)`）；
+  `tests/test_keybar.py` 跟进上游 +`LayerTest` 3 项 → keybar 61→64；插件单测 132→**135**；
+  文档 CHANGELOG 3.0.4 / README / 总账 §2.5·§2.14·§3 / 上游同步与宿主适配 / manifest 3.0.4；上游复测 152/142：clean 107 / adapted 21 / skipped 24 / new 0 / mirror-only 0。
+  查上游 issues：#16（open/Backlog，Gemini 审计）仍列 `MacroKit.release_attack()` 漏抬键、`Rebecca`/`Lucy` 裸 except 吞脱战、`click_liberation` 缺 break 等；
+  上游无「工坊整圈 skip_combat_check 无收手检测」兜底，v3.0.3 框架兜底保留。
+- OKWW-GB `e76352d`：内置副本同步 3 源文件 + 插件文档/manifest（`diff -rq` 零差异）；CHANGELOG/README/NOTICE/PACKAGE/vs-upstream/v3.0.16 release-notes 更新为 v3.0.4 与上游同步说明。
+- 验证：宿主 54 + 插件 135 + 工坊 21 = **210 全过**；四套 E2E 用重建包全 PASS（isolated_host keybar 创建/配置/停用 + AxisRecorder 默认关；switch；updater；
+  upgrade .15→.16 ranged+full `hard_diffs=0 soft_diffs=5`）；`compileall` / `check_version` / `sync_framework --check` 通过。
+- 重建：share `OKWW-GB_v4.0.1.16_share.zip` 319,115,186 B sha256 `82172295…` + sidecar 95 B；update 319,112,455 B sha256 `aebde4e7…`；index 1,884 B；dist .15+.16。
+
 2026-12-27 01:56 v4.0.1.16 / ok_coco_battle v3.0.3（发行包默认关「跑轴记录」+ 工坊宏无怪兜底，待维护者审核）：
 - 维护者 12-26 指示：① 截图三开关（跑轴记录 / 命运博弈自动对局 / 云鸣潮视角锁）「发行包里都要是关的」；
   ② 群友反馈工坊轴打完还在攻击 / 打一半停手再打（怀疑 okcocobattle）。
