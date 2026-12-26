@@ -1,12 +1,12 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.14，2026-12-26）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.15，2026-12-26）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.14**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.15**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测（2026-12-26，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 208 个（`git ls-files working/`
-> 中官方 zip 无同名路径者：内置插件 179 个 = coco 167 + 工坊 12、stealthfw 23 个、其它 6 个）+
-> `assets/char_heads/` 74 张（随包且受保护；含 2026-12-24 补的 Anna.png；合计 282 个跟踪文件）；上游缺失 0 个**
+> 本次实测（2026-12-26，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 254 个（`git ls-files working/`
+> 中官方 zip 无同名路径者：内置插件 225 个 = coco 167 + 工坊 12 + ok_cube_duel 42 + ok_cloud_pointer_lock 4、stealthfw 23 个、其它 6 个）+
+> `assets/char_heads/` 74 张（随包且受保护；含 2026-12-24 补的 Anna.png；合计 328 个跟踪文件）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
@@ -24,7 +24,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 4 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.1 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后两个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -50,7 +50,7 @@
 | 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释；另修「限时提前开放」首领传送——点「直接挑战」先弹剧情提示，核对左取消模板+OCR 完整文案+左取消右确认后点确认（点前重读一帧）；讨伐强敌（如刻托）确认后直达副本（`in_team+in_realm` → `DIRECT_REALM`，等 120s）；列表页用 `boss_proceed`（0.9）挡住会误匹配的界面特征（`BookSelect.wait_book_destination`）；v4.0.1.14：`restart_in_realm` 点击「重新挑战」被游戏吞掉后不再盲等 120s 停整夜——ESC 后 `settle_time=0.5` 等弹窗按钮框稳定再点，点后 `rechallenge_click_result`（loaded/dialog/加载中）宽限 3s 复核，弹窗仍在则重新 OCR 取框再点（≤3 次、总 120s 封顶）；弹窗一直在报 `Could not verify the Rechallenge button. Stopped.`，加载超时才报 `Rechallenge did not finish loading. Stopped.` |
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题）；v4.0.1.13 新增 `_sync_combat_provider()`：活动插件注册战斗提供者时把宿主原生 `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务（类名/顺序不变，`-t` 与任务页索引照旧），插件停用/卸载/加载失败自动还原原生任务 |
 | 14 | `ok/ui/qt/tasks/tasks_page.py` | v4.0.1.13：`_build_filters` 对带 `imported_file_name` 的插件任务页（`ImportedTaskTab`）清空分组页签——导入任务 `group_name == 插件 script_name`，否则「全部/手动/触发任务」后会重复出现与页签标题同名的分组筛选；`_layout_sections` 对插件任务页按内容高度收紧分区（不再拉伸整列留大片空白；主任务页维持原布局） |
-| 15 | `ok/ui/qt/about/AboutTab.py` | v4.0.1.14：About 页「相关项目」只保留 `ok-script` / `ok-script 应用模板` + 鸣潮相关项目（`ok-ww（原版）`→ok-oldking/ok-wuthering-waves、`ok_coco_battle`、`ok-team-workshop-GB`、`okwwgb-plugin-guide`），移除其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）；`_other_projects` 列表改写，其余逻辑（与本项目 github 同 URL 过滤/卡片布局）不变 |
+| 15 | `ok/ui/qt/about/AboutTab.py` | v4.0.1.14：About 页「相关项目」只保留 `ok-script` / `ok-script 应用模板` + 鸣潮相关项目（`ok-ww（原版）`→ok-oldking/ok-wuthering-waves、`ok_coco_battle`、`ok-team-workshop-GB`、`okwwgb-plugin-guide`），移除其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）；`_other_projects` 列表改写，其余逻辑（与本项目 github 同 URL 过滤/卡片布局）不变；v4.0.1.15：列表新增 `ok-cube-duel（上游）`、`ok-cloud-pointer-lock（上游）` 两条上游地址（files/ 副本同步、patched_sha1 重算） |
 | 16 | `src/task/AutoPickTask.py` | v4.0.1.14：`combat_task()` 按类找不到自动战斗任务时退回 `executor.get_task_by_class_name('AutoCombatTask')`（战斗提供者把宿主 AutoCombatTask 换成 coco_src 任务，类对象不同）；新增 `_check_abyss_start(combat, has_f)` 在 combat 为 None 时返回 False——修「自动拾取开启后被自动关掉」（`'NoneType' object has no attribute 'check_abyss_start'`，触发器异常被 TaskExecutor disable） |
 | 17 | `src/task/BaseCombatTask.py` | v4.0.1.14：`switch_healer_enabled` 在 `owns_switch_healer_config=False` 时按类查 `AutoCombatTask` 失败（同上被 coco 任务替换）→ 加 `get_task_by_class_name('AutoCombatTask')` 兜底，否则宿主任务读不到「Switch to Healer before and after Combat」 |
 | 18 | `src/task/DailyTask.py` | v4.0.1.14：每日任务附加「Teleport and Farm 4C Echo」在 coco 接管（宿主 FarmEchoTask 被换成 `coco_src.combat_tasks.FarmEchoTask`）后 `get_task_by_class(FarmEchoTask)` 返回 None → `.config` / `run_task_by_class` 抛 AttributeError；新增 `farm_echo_task()`（按类找不到时 `executor.get_task_by_class_name('FarmEchoTask')` 兜底）与 `run_farm_echo_task()`（用解析到的实例跑、`info` 共享/还原同 `run_task_by_class`），`validate_additional_tasks` 对 None 容错；`run_additional_tasks` 改走 `run_farm_echo_task` |
@@ -88,6 +88,8 @@
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/` 桥接层（`combat_tasks.py` / `run_cleanup.py` / `keybar_settings.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
+- `working/ok_import/ok_cube_duel/`：上游 Ryshcyn/ok-cube-duel v1.2.1（MIT）适配版内置副本（42 文件：`CubeDuelBattleTask.py` + `engine/` + `vision/` + `assets/templates/` + `data/*.npz` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线，不自行更新，随整包更新）。
+- `working/ok_import/ok_cloud_pointer_lock/`：上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0（MIT）适配版内置副本（4 文件：`CloudPointerLockTask.py` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线；`_enabled` 默认 `False`、可逆桥接脚本初始 `fake` 模式，保持原版假指针锁定行为）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -108,7 +110,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.14`；现约 550 行）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 写为 `v4.0.1.15`；现约 550 行）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -146,11 +148,11 @@
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
 5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 23 stealthfw +
-   char_heads 74 张 + home_background + ok_import 两插件逐文件一致 + config/root_files；
+   char_heads 74 张 + home_background + ok_import 四插件逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24/25/26 后续版本记录（v4.0.1.04 → v4.0.1.14）
+## 八、2026-12-24/25/26 后续版本记录（v4.0.1.04 → v4.0.1.15）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -238,3 +240,4 @@
   两处同读 Basic Options，但宿主设置页控件只在建页时读一次 config；插件 `coco_src/keybar_settings.py` 在首页写入后
   定位已建设置页控件 `update_value()` 并补发 `value_changed`（位置子项显隐同步），未建页则跳过；HomeTab 两处调用；
   新测插件 `tests/test_keybar_settings_sync.py` 5 项；内置插件 166→167 文件。
+- **v4.0.1.15**：新增两个内置第三方插件——`working/ok_import/ok_cube_duel/`（Ryshcyn/ok-cube-duel v1.2.1，MIT，42 文件，命运博弈自动对局，默认关）与 `working/ok_import/ok_cloud_pointer_lock/`（Ryshcyn/ok-cloud-pointer-lock v1.0.0，MIT，4 文件，云鸣潮真实鼠标锁/假指针切换，**默认关**）。适配内容：删 `plugin_updater.py` 及两个任务里的 import 与 `install_updater_ui()` 调用（插件不再自行从 GitHub 下载覆盖内置目录，随整包更新）；云插件 `default_config['_enabled']` 由 `True` 改 `False`、可逆桥接脚本初始 `mode` 由 `real` 改 `fake`（关闭时与原版假指针锁定一致）；上游发行 zip 未附许可证，按上游仓库补入 MIT `LICENSE`；两插件在工作区本地仓 `ok-cube-duel` / `ok-cloud-pointer-lock` 维护（git init、无远端、不推本项目 GitHub）。关于页「相关项目」新增两条上游地址（`AboutTab.py` files/ 副本同步 + patched_sha1 重算 `dda405ca…`；`config.py` 版本行 .14→.15 patched_sha1 重算 `673411f7…`）；`tools/tests/e2e_isolated_host.py` 断言改四插件并新增「新插件默认关闭 / 无自更新按钮 / 无 plugin_updater 模块」检查；`test_about_links.py` 期望 URL 加两条；版本行/app.json/CHANGELOG/README/NOTICE/PACKAGE/DEVLOG/release-notes/v4.0.1.15.md 同步；内置插件 179→225 文件、自有新增/替换 208→254、跟踪文件 282→328。

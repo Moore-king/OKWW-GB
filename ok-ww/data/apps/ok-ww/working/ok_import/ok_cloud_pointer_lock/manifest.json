@@ -1,0 +1,13 @@
+{
+  "file_name": "ok_cloud_pointer_lock",
+  "script_name": "云鸣潮视角锁",
+  "version": "1.0.0",
+  "author": "Ryshcyn",
+  "description": "一键切换云鸣潮「真实鼠标锁定（大世界手动转视角）」与「假指针锁定（后台挂机）」，无需重启、不改原版文件。",
+  "tasks": [
+    [
+      "CloudPointerLockTask",
+      "CloudPointerLockTask"
+    ]
+  ]
+}

@@ -1,3 +1,9 @@
+2026-12-26 18:40 v4.0.1.15（新增两个内置第三方插件，待维护者审核）：
+- 工作区新建本地仓 `ok-cube-duel`（上游 v1.2.1 基线提交 0e25981 + 适配提交 cbae699）、`ok-cloud-pointer-lock`（基线 67dd4ec + 适配 8299a05）；均无远端、不推 GitHub。
+- 适配：删 `plugin_updater.py` 与 `install_updater_ui()` 接线；云插件默认关（`_enabled=False` + 桥接初始 `fake`）；按上游仓库补 MIT `LICENSE`；README 顶部加「OKWW-GB 适配版说明」。
+- 同步内置副本 `working/ok_import/ok_cube_duel`（42 文件）/`ok_cloud_pointer_lock`（4 文件）并 `git add -f`；与本地仓逐文件零差异。
+- 关于页「相关项目」加两条上游地址；host_patches files 副本同步 + patched_sha1 重算（config.py `673411f7…`、AboutTab `dda405ca…`）；`e2e_isolated_host.py` 四插件断言 + 新插件默认关闭/无自更新检查；`test_about_links.py` 加两条 URL。
+- 版本行 .14→.15：config.py / app.json / CHANGELOG / README / NOTICE / PACKAGE / 总账 / release-notes。
 2026-12-26 17:30 v4.0.1.14 / ok_coco_battle v3.0.2 / ok-team-workshop-GB v1.3.1 发版轮（维护者 17:20「审核通过」）：
 - 三仓 tag + GitHub Release：OKWW-GB tag v4.0.1.14→d44533d（文档/master 1f14e8f）四资产 share 318,495,569 B
   `1dee2642…` / update 318,492,839 B `7af3a596…` / sidecar 95 B / index 3,777 B；ok_coco_battle v3.0.2→ec5e89c

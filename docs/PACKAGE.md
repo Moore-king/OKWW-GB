@@ -62,5 +62,5 @@ OKWW-GB\
 
 ## 文件名与校验
 
-- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v4.0.1.14_share.zip`
+- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v4.0.1.15_share.zip`
 - 同目录会生成 `.sha256`，接收方可用 `certutil -hashfile <文件> SHA256` 比对
