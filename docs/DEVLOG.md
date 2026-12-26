@@ -1,3 +1,18 @@
+2026-12-27 02:40 v4.0.1.16 / ok_coco_battle v3.0.4 发版轮（维护者 02:34「破例审核通过」）：
+- 推送：ok_coco_battle main f898832（发版后文档 `4122063` 总账标已发布）；OKWW-GB master `a948649`（构建提交 `e76352d`）。
+- 插件 Release：tag `v3.0.4`→`f898832`；REST 建 Release「ok_coco_battle v3.0.4」https://github.com/Moore-king/ok_coco_battle/releases/tag/v3.0.4
+  资产 `ok_coco_battle-3.0.4.zip` 977,414 B sha256 `ed7805dc…` + sidecar 90 B；API latest 复核 tag/size/digest 全等本地。
+- OKWW-GB Release：tag `v4.0.1.16`→`e76352d`；`publish_release.py --tag v4.0.1.16 --yes` 成功
+  https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.1.16 四资产 share 319,115,186 B `82172295…` / update 319,112,455 B `aebde4e7…` /
+  sidecar 95 B / index 1,884 B；API latest 四资产 size+sha256 digest 与本地逐个相等。
+- 镜像 `sync_mirrors.py`：master+tag 推 CNB/AtomGit、四资产传两镜像 stable 全 `[OK]`；三源独立复核 PASS（不复用 sync 输出）：
+  GitHub API latest 两仓 tag/资产 size+digest 本地相等；CNB/AtomGit stable `.16` 四资产 size 相等；两镜像下载 index/sidecar 逐字节等于本地；
+  两镜像 share/update 全量流式 sha256 与本地相等（319,115,186 / 319,112,455 B）；ls-remote 三源 master `a948649`、tag `e76352d` 一致。
+- 归档：`.15` 三文件移入 `归档/OKWW-GB_v4.0.1.15_本地旧构建/`；`dist/` 只留 `.16` 四文件。待确认清理候选（未动）：
+  `归档/OKWW-GB_v4.0.1.13_本地旧构建/`（归档现 `.13`/`.14`/`.15`）、`ok_coco_battle/dist/ok_coco_battle-3.0.0.zip(+sha)`（dist 现 3.0.0/3.0.1/3.0.2/3.0.4）。
+- 文档：`OKWWGB-vs-upstream.md` 补 v4.0.1.16 发布状态/哈希；`开发者工作流程.md` 状态块改已发布、§13b 补「随上游 coco-ww 更新（每轮照做）」流程、
+  索引增 §35.1/§36；历史复盘 §36；插件总账标 v3.0.4 已发布并同步内置副本；`check_release_ready` 40/40、四仓干净。
+
 2026-12-27 02:26 v4.0.1.16 / ok_coco_battle v3.0.4 上游同步补丁（待维护者审核，包已重建）：
 - 维护者 02:19 告知工作区 `D:/automated software/coco-ww` 已自动更新：`logs/update.log` `v2.0.10 -> v4.0.11: replace 26`，`config.py` v4.0.11。
 - 插件仓 `f898832`：`src/` 143→152 py：新增 9 文件（`gacha/*` 5 + `gui/GachaForecast/GachaManual/GachaPanel/OtherTab` 4，上游「其他 → 抽卡记录」页）
