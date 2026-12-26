@@ -1,3 +1,17 @@
+2026-12-26 19:50 v4.0.1.15 发版轮（维护者 19:40「审核通过」）：
+- 维护者确认：归档 `.14` + 归档 `.12` 送回收站 + `.workbuddy/tmp/rplugins/` 打包回收；`编辑` 按钮语义为上游原生
+  任务源码编辑入口（按 `task.is_custom` 显示，插件任务均为 True），维护者「不管了」不改。
+- tag `v4.0.1.15` → `e18e518`（已推 origin）；`publish_release.py --tag v4.0.1.15 --yes` 成功：
+  https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.1.15 四资产 share 319,107,894 B `00b6cd30…` /
+  update 319,105,163 B `5fdcfe3a…` / sidecar 95 B / index 1,629 B；GitHub API latest 四资产 size+sha256 digest 与本地相等。
+- 镜像 `sync_mirrors.py`：master+tag 推 CNB/AtomGit、四资产传两镜像 stable 全 [OK]；三源独立复核 PASS：CNB/AtomGit
+  四资产 API size 相等、index/sidecar 下载逐字节一致、share/update zip 全量流式 sha256 与本地相等、ls-remote master/tag 一致。
+- 归档/清理：`.14`（share/sha/update）移入 `归档/OKWW-GB_v4.0.1.14_本地旧构建/`；`归档/OKWW-GB_v4.0.1.12_本地旧构建/`
+  与 `.workbuddy/tmp/okww_temp_residue_2026-12-26.zip`（rplugins 121 文件 2.7 MB 集合包）经 `SHFileOperationW`
+  送回收站（rc=0 aborted=False），原件 rplugins 已删；`dist/` 只留 `.15`（share/sha/update）+ index。
+- 文档：`docs/OKWWGB-vs-upstream.md` 补发布状态、更新清单 7615 条、§三 254 计数、§七核对清单口径；工作流程手册整理
+  （状态块/§2 表/§5 旧口径）；历史复盘 §34。`check_release_ready` 40/40、四仓干净。
+
 2026-12-26 19:21 v4.0.1.15 接手复核补记（待维护者审核，包已重建）：
 - 独立复跑：单测 183（宿主 54 + 插件 108 + 工坊 21）、四套 E2E、`check_release_ready` 40/40 全过；share 包 7668 文件与工作树逐字节一致（仅 app.json/stealth.json/Basic Options 属用户态净化、pyappify-package.json 构建时生成）；14→15 zip 对比仅新增两插件目录；上游基线 18 改 / 0 缺 / 328 自有跟踪复核一致。
 - 补漏（仅文档，不改代码）：NOTICE 第二节内置插件清单补记两个第三方插件（MIT/默认关）；总账 release-notes 计数 34→35；manifest 两条 note 补 v15 记录；重建 .15 双包 + sidecar + index（旧 .15 zip 作废）；文档提交后重新跑四套 E2E。

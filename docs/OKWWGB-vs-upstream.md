@@ -1,7 +1,7 @@
 # OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.15，2026-12-26）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.15**（版本规则：`<官方三段>.<两位修订位>`）。
+> 本项目版本：**v4.0.1.15**（版本规则：`<官方三段>.<两位修订位>`；2026-12-26 已发布：GitHub Release `v4.0.1.15` + CNB/AtomGit `stable` 镜像）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测（2026-12-26，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 254 个（`git ls-files working/`
@@ -26,7 +26,7 @@
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 内置插件 | 4 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.1 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后两个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 35 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 35 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（18 个，全部已登记 host_patches）
 
@@ -62,7 +62,7 @@
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
 `ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
-## 三、自有新增/替换文件（不在官方 zip 中：208 个 git 跟踪 + char_heads 74 张）
+## 三、自有新增/替换文件（不在官方 zip 中：254 个 git 跟踪 + char_heads 74 张）
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
@@ -136,7 +136,7 @@
   - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
     `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
   - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
-    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7569 条（纳入
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7615 条（v4.0.1.15 包实测；纳入
     `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
     sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。
@@ -147,8 +147,8 @@
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
-5. 按 §二–§五 逐类核对：13 条上游修改 + GalGame 保护 + 3 个自有 task 文件 + 23 stealthfw +
-   char_heads 74 张 + home_background + ok_import 四插件逐文件一致 + config/root_files；
+5. 按 §二–§五 逐类核对：18 个上游文件改动（manifest 19 条含 GalGame 保护）+ 3 个自有 task 文件 + 23 stealthfw +
+   char_heads 74 张 + home_background + ok_import 四插件（225 文件）逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
