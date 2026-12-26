@@ -51,7 +51,10 @@
    `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.3.1，12 文件）、
-   `ok_import/ok_coco_battle/`（v3.0.2，167 文件），与各自独立仓库逐文件一致。
+   `ok_import/ok_coco_battle/`（v3.0.2，167 文件），与各自独立仓库逐文件一致；
+   第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
+   `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.1，42 文件，命运博弈自动对局，默认关）、
+   `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
 5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.1 补齐所需库）；不含 pip 的
    `distlib/t32.exe`、`w32.exe`（Defender 长期误报，运行时不使用）。

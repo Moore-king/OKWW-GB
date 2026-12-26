@@ -1,3 +1,6 @@
+2026-12-26 19:21 v4.0.1.15 接手复核补记（待维护者审核，包已重建）：
+- 独立复跑：单测 183（宿主 54 + 插件 108 + 工坊 21）、四套 E2E、`check_release_ready` 40/40 全过；share 包 7668 文件与工作树逐字节一致（仅 app.json/stealth.json/Basic Options 属用户态净化、pyappify-package.json 构建时生成）；14→15 zip 对比仅新增两插件目录；上游基线 18 改 / 0 缺 / 328 自有跟踪复核一致。
+- 补漏（仅文档，不改代码）：NOTICE 第二节内置插件清单补记两个第三方插件（MIT/默认关）；总账 release-notes 计数 34→35；manifest 两条 note 补 v15 记录；重建 .15 双包 + sidecar + index（旧 .15 zip 作废）；文档提交后重新跑四套 E2E。
 2026-12-26 18:40 v4.0.1.15（新增两个内置第三方插件，待维护者审核）：
 - 工作区新建本地仓 `ok-cube-duel`（上游 v1.2.1 基线提交 0e25981 + 适配提交 cbae699）、`ok-cloud-pointer-lock`（基线 67dd4ec + 适配 8299a05）；均无远端、不推 GitHub。
 - 适配：删 `plugin_updater.py` 与 `install_updater_ui()` 接线；云插件默认关（`_enabled=False` + 桥接初始 `fake`）；按上游仓库补 MIT `LICENSE`；README 顶部加「OKWW-GB 适配版说明」。
