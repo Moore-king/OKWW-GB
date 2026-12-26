@@ -219,26 +219,18 @@ class AboutTab(QWidget):
 
     @staticmethod
     def _other_projects(config):
+        # 2026-12-26: 只保留框架类（ok-script / 应用模板）与鸣潮相关项目
+        # （原版 ok-ww、本项目的 ok_coco_battle / ok-team-workshop-GB / okwwgb-plugin-guide）；
+        # 其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）已移除。
         projects = [
             {"name": "ok-script", "url": "https://github.com/ok-oldking/ok-script", "website": "https://ok-script.com/"},
             {"name": AboutTab.tr_static("ok-script App Template"), "url": "https://github.com/ok-oldking/ok-script-app",
              "website": "https://app.ok-script.com/"},
-            {"name": AboutTab.tr_static("Wuthering Waves"), "url": "https://github.com/ok-oldking/ok-wuthering-waves",
+            {"name": "ok-ww（原版）", "url": "https://github.com/ok-oldking/ok-wuthering-waves",
              "website": "https://ok-ww.ok-script.com/"},
-            {"name": AboutTab.tr_static("Girls' Frontline 2"), "url": "https://github.com/ok-oldking/ok-gf2"},
-            {"name": AboutTab.tr_static("Star Resonance"), "url": "https://github.com/Sanheiii/ok-star-resonance",
-             "website": "https://ok-script.com/ok-star-resonance/"},
-            {"name": AboutTab.tr_static("Duet Night Abyss"), "url": "https://github.com/BnanZ0/ok-duet-night-abyss"},
-            {"name": AboutTab.tr_static("Chaos Zero Nightmare"), "url": "https://github.com/baoxin1100/ok-kes",
-             "website": "https://ok-script.com/ok-kes/"},
-            {"name": AboutTab.tr_static("Onmyoji"), "url": "https://github.com/YunLiuZ/ok-Onmyoji",
-             "website": "https://ok-script.com/ok-onmyoji/"},
-            {"name": AboutTab.tr_static("Arknights: Endfield"), "url": "https://github.com/AliceJump/ok-end-field",
-             "website": "https://ok-script.com/ok-end-field/"},
-            {"name": AboutTab.tr_static("Neverness to Everness"),
-             "url": "https://github.com/BnanZ0/ok-neverness-to-everness", "website": "https://ok-script.com/ok-nte/"},
-            {"name": AboutTab.tr_static("BrownDust II"), "url": "https://github.com/GodRaymond233/ok-bd2"},
-            {"name": AboutTab.tr_static("Azur Promilia"), "url": "https://github.com/longer-sausage/ok-ap"},
+            {"name": "ok_coco_battle", "url": "https://github.com/Moore-king/ok_coco_battle"},
+            {"name": "ok-team-workshop-GB", "url": "https://github.com/Moore-king/ok-team-workshop-GB"},
+            {"name": "okwwgb-plugin-guide", "url": "https://github.com/Moore-king/okwwgb-plugin-guide"},
         ]
 
         def normalize(url):

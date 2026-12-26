@@ -494,13 +494,13 @@ config = {
     },
     'links': {
         'default': {
-            'github': 'https://github.com/ok-oldking/ok-wuthering-waves',
-            'discord': 'https://discord.gg/vVyCatEBgA',
+            'github': 'https://github.com/Moore-king/OKWW-GB',
+            'qq_group': 'https://qm.qq.com/q/k7bwyq5zpe',
             'faq': 'https://ok-script.com/ok-ww/'
         },
         'zh_CN': {
-            'github': 'https://github.com/ok-oldking/ok-wuthering-waves',
-            'discord': 'https://discord.gg/vVyCatEBgA',
+            'github': 'https://github.com/Moore-king/OKWW-GB',
+            'qq_group': 'https://qm.qq.com/q/k7bwyq5zpe',
             'faq': 'https://ok-script.com/ok-ww',
         },
     },

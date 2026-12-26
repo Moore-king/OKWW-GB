@@ -784,8 +784,14 @@ def show_info_bar(parent, message, title=None, error=False):
 
 
 class TranslatedDialog(Dialog):
-    def __init__(self, parent):
-        super().__init__(parent, "")
+    """工坊自己的对话框基类。
+
+    width 必须交给 Dialog.__init__（Dialog._fit 打开时按 self._width 重设面板宽度：
+    只调 panel.setFixedWidth 会被 _fit 重置回默认 440，弹窗变窄、表格列被挤出滚动条）。
+    """
+
+    def __init__(self, parent, width=440):
+        super().__init__(parent, "", width=width)
 
     def tr(self, message):
         return translate_ui(message)
@@ -998,8 +1004,7 @@ class TeamSelectionDialog(TranslatedDialog):
 
 class ExportTeamDialog(TranslatedDialog):
     def __init__(self, default_name, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(520)
+        super().__init__(parent, width=520)
         self.set_dialog_title(self.tr("Export Team"))
         self.name_edit = QLineEdit(self.panel)
         self.name_edit.setText(default_name)
@@ -1037,8 +1042,7 @@ class ExportTeamDialog(TranslatedDialog):
 
 class ImportTeamDialog(TranslatedDialog):
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(560)
+        super().__init__(parent, width=560)
         self.set_dialog_title(self.tr("Import Team"))
         self.add_field(self.tr("Name"), manifest["name"])
         # Description: 固定高度的只读滚动区域，避免长说明撑开导入对话框。
@@ -1065,8 +1069,7 @@ class TeamInfoDialog(TranslatedDialog):
     """The team.json an import keeps, so the author's notes stay readable after importing."""
 
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(560)
+        super().__init__(parent, width=560)
         self.set_dialog_title(self.tr("Team Info"))
         self.add_field(self.tr("Name"), manifest.get("name", ""))
         self.add_field(self.tr("Author"), manifest.get("author", ""))
@@ -1088,11 +1091,12 @@ class TeamInfoDialog(TranslatedDialog):
 class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
 
+    WIDTH = 1100
+
     def __init__(self, codes, team_name=None, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, width=self.WIDTH)
         self.all_codes = list(codes)
         self.filtered_codes = list(codes)
-        self.panel.setFixedWidth(1100)
         self.panel.setMinimumHeight(560)
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
@@ -1260,8 +1264,7 @@ class WorkshopDialog(TranslatedDialog):
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
             code = self.filtered_codes[row]
-            dialog = TranslatedDialog(self.window())
-            dialog.panel.setFixedWidth(560)
+            dialog = TranslatedDialog(self.window(), width=560)
             dialog.set_dialog_title(self.tr("Configuration Details"))
             dialog.add_field(self.tr("Team"), self._team_display_text(code))
             dialog.add_field(self.tr("Name"), code.get("name", ""))
@@ -1888,7 +1891,7 @@ class CharacterCodeTab(CustomTab):
         # Size the panel for all three translated action labels.
         text_width = max(box.title_label.sizeHint().width(), box.message_label.sizeHint().width()) + 48
         button_width = max(button.sizeHint().width() for button in buttons) * len(buttons) + 96
-        box.panel.setFixedWidth(max(text_width, button_width))
+        box._width = max(text_width, button_width)  # Dialog._fit 按 _width 定宽，只设 panel 会被重置回 440
         try:
             if box.exec():
                 return "save"

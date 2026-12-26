@@ -1,3 +1,12 @@
+## 1.3.1 — 2026-12-26
+- **修复「队伍创意工坊」弹窗过窄（群友反馈：只显示 队伍/描述/作者 三列，其余列被挤进横向滚动条）**：
+  宿主 `Dialog._fit()` 在 `open()` 时按 `self._width` 重设面板宽度，`WorkshopDialog` 原先只调
+  `panel.setFixedWidth(1100)` 会被重置回默认 440。现在 `TranslatedDialog(parent, width=...)` 把宽度交给
+  `Dialog.__init__`：工坊弹窗 1100 宽（六列 队伍/描述/作者/版本/修改时间/操作，对齐 OK-WW 版布局），
+  导出 520 / 导入 560 / 队伍信息 560 / 配置详情 560 同法修正；切换代码时的三按钮确认框改设 `box._width`。
+- 单测新增 `tests/test_workshop_dialog_width.py` 3 项（工坊弹窗 `open()` 后 1100 且 6 列；其它弹窗保留各自宽度；
+  普通 `TranslatedDialog` 仍 440）。
+
 ## 1.3.0 — 2026-12-26
 - **预检补静态属性检查（`TeamCodePrecheck.static_self_attribute_issues`）**：不执行代码，用 AST 检查
   宏里读取的 `self.<属性/方法>` 是否在类内或任一基类（`BaseChar` / 原生角色 / `MacroKit` 等）里

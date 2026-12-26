@@ -19,6 +19,17 @@
   `rechallenge_click_verify` / `wait_click_feature` 分派）。
 - 版本 bump：config.py/app.json/host_patches config 副本+sha/README/NOTICE/PACKAGE/总账/DEVLOG/
   release-notes/v4.0.1.14.md/E2E 默认包名与版本断言。
+- 15:40 增补（同属 v4.0.1.14 待审核）：
+  - About 页：`config.py` links github→Moore-king/OKWW-GB、去 discord、加 `qq_group` qm.qq.com/q/k7bwyq5zpe；
+    `ok/ui/qt/about/AboutTab.py` `_other_projects` 精简为 ok-script / ok-script 应用模板 / ok-ww（原版）/
+    ok_coco_battle / ok-team-workshop-GB / okwwgb-plugin-guide（新增 host_patches 第 15 条，manifest 16 条；
+    config sha `b3626c23…`、AboutTab sha `88141590…`）；
+  - 工坊 v1.3.1：「队伍创意工坊」弹窗被宿主 `Dialog._fit()` 按 `self._width` 重置回 440 宽（只剩三列+横向滚动条）
+    → `TranslatedDialog(parent, width=...)` 宽度交给 `Dialog.__init__`（工坊 1100 六列；导出 520/导入 560/信息 560/
+    详情 560/三按钮框 `box._width`）；新增 `tests/test_workshop_dialog_width.py` 3 项；
+  - coco 插件 README 补上游链接 wk321425/coco-ww；内置副本同步；
+  - 群友「悬浮按键框没显示」：截图显示首页「悬浮按键框·已关闭」开关未开（功能 v2.8.0 已整合，开关打开且游戏前台开打
+    才显示；v4.0.1.13+ 自动战斗/刷4C 走 coco 引擎后也在覆盖范围）——无需改代码，回复口径见手册状态块。
 
 2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.1、ok-team-workshop-GB v1.3.0）：
 - 群友反馈整理（同日）：①插件任务页排版冗余——`ImportedTaskTab` 列 `group_name` 分组页签而导入任务

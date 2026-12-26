@@ -37,7 +37,20 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 新增宿主单测 `tools/tests/test_farm_echo_restart.py` 6 项（正常 / 首次点击被吞后重点且换新框 /
   连续被吞最多 3 次 / 加载超时 / 世界界面 / 弹窗已开无 ESC）；插件 `tests/test_combat_tasks.py` 19 → 24 项
   （点击生效不重点 / 被吞重点且取新框 / 最多共 3 次 / 加载中不重点 / 只在重新挑战点击时触发）；
-- 内置 `ok_coco_battle` **v3.0.2**、`ok-team-workshop-GB` **v1.3.0** 随包内置；其余无改动。
+- 内置 `ok_coco_battle` **v3.0.2**、`ok-team-workshop-GB` **v1.3.1** 随包内置；
+- **工坊「队伍创意工坊」弹窗宽度修复（工坊 v1.3.1，群友反馈界面太窄）**：宿主 `Dialog._fit()` 在 `open()` 时按
+  `self._width` 重设面板宽度，`WorkshopDialog` 原先只 `panel.setFixedWidth(1100)` 会被重置回默认 440
+  （截图里只剩 队伍/描述/作者 三列 + 横向滚动条）。改为 `TranslatedDialog(parent, width=...)` 把宽度交给
+  `Dialog.__init__`：工坊弹窗 1100 宽六列（队伍/描述/作者/版本/修改时间/操作，对齐 OK-WW 版），导出 520 /
+  导入 560 / 队伍信息 560 / 配置详情 560 同法修正，三按钮确认框改设 `box._width`；新增
+  `tests/test_workshop_dialog_width.py` 3 项；
+- **关于页口径（本批需求）**：`config.py` `links` 改为本项目——`github` → `https://github.com/Moore-king/OKWW-GB`、
+  去掉 `discord`、加 `qq_group` → `https://qm.qq.com/q/k7bwyq5zpe`（按钮「QQ群」；`faq` 不变）；新增宿主补丁
+  `ok/ui/qt/about/AboutTab.py`（host_patches 第 15 条，manifest 共 16 条）：「相关项目」只保留 `ok-script`、
+  `ok-script 应用模板` 与鸣潮相关项目 `ok-ww（原版）`(ok-oldking/ok-wuthering-waves)、`ok_coco_battle`、
+  `ok-team-workshop-GB`、`okwwgb-plugin-guide`，移除其它游戏；
+- 插件 `ok_coco_battle` README 补上游原版链接 `https://github.com/wk321425/coco-ww`；
+- 其余无改动。
 
 ## v4.0.1.13 — 2026-12-26
 

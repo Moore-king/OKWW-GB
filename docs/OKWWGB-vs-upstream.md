@@ -18,25 +18,25 @@
 
 | 类别 | 数量 | 位置 | 同步保护 |
 |---|---|---|---|
-| 上游原文件改动（已登记） | 14 | `tools/host_patches/manifest.json`（15 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
+| 上游原文件改动（已登记） | 15 | `tools/host_patches/manifest.json`（16 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护（防「官方没有就删」）；`BossBook`/`BookSelect` 另列 `OURS_ONLY_SUBPATHS`（防官方同名文件重铺覆盖，2026-12-25 补）；`GalGameTask` 另有 host_patches 登记 |
 | stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.3.0，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 5 py、`docs/release-notes` 31 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 7 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
-## 二、上游原文件改动（14 个，全部已登记 host_patches）
+## 二、上游原文件改动（15 个，全部已登记 host_patches）
 
-登记表 `tools/host_patches/manifest.json` 共 15 条：14 条针对上游存在文件 + 1 条
+登记表 `tools/host_patches/manifest.json` 共 16 条：15 条针对上游存在文件 + 1 条
 `src/task/GalGameTask.py`（上游 v3.8.39 已删除，按维护者 2026-12-24 要求保留，转为保护文件）。
 每条含 `base_sha1`（官方 zip 内容 LF 归一）与 `patched_sha1`，副本在 `tools/host_patches/files/<path>`。
 
 | # | 路径 | 改动内容 |
 |---|---|---|
-| 1 | `config.py` | 版本行跟踪 + Moonlight 串流组（默认停用）+ 浏览器串流（云玩加）配置页（已停用）+ 浏览器/云游戏组 + `global_configs` 注册 + `windows` 三分支；保留 `GalGameTask` 在 onetime_tasks 列表；`plugin=True`、`version` 由 `upgrade_from_zip.patch_config` 写 |
+| 1 | `config.py` | 版本行跟踪 + Moonlight 串流组（默认停用）+ 浏览器串流（云玩加）配置页（已停用）+ 浏览器/云游戏组 + `global_configs` 注册 + `windows` 三分支；保留 `GalGameTask` 在 onetime_tasks 列表；`plugin=True`、`version` 由 `upgrade_from_zip.patch_config` 写；v4.0.1.14：About 页 `links` 改本项目——`github`→`https://github.com/Moore-king/OKWW-GB`、去掉 `discord`、加 `qq_group`→`https://qm.qq.com/q/k7bwyq5zpe`（faq 不变） |
 | 2 | `i18n/zh_CN/LC_MESSAGES/ok.po` | gettext 文案：Auto Start Game → 自动启动游戏；新增「游戏未运行，请先手动启动游戏」；并入上游新增条目 |
 | 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，713 条，gettext 回读通过） |
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json`；v4.0.1.13 新增战斗提供者注册表（`register_combat_provider`/`unregister_combat_provider`/`get_combat_providers`，通用契约，宿主不 import 插件代码） |
@@ -50,6 +50,7 @@
 | 12 | `src/task/FarmEchoTask.py` | 2026-12-24 群友反馈修复：改为按 Boss 名字选择（`BossBook` + `BookSelect.click_book_target_by_name`，旧序号配置首次运行按默认顺序自动换算为名字；外文客户端仍按实际行数兜底）。游戏「限时提前开放」会把新/复刻材料首领从原地区置顶到顶部（同一时刻只出现一处），解锁传送点或卡池结束后回到原地区默认顺序——按名字找不受动态位置/分组影响，修复选 7 中 8、第 5/6 报「滚动后仍找不到前往挑战按钮」；信息栏显示 Boss 名（旧序号不再 -1）；另加 po/mo 文案 8 条；v4.0.1.11 三个旧序号配置项说明改为「旧版兼容项，仅旧配置迁移/外文客户端用」注释；另修「限时提前开放」首领传送——点「直接挑战」先弹剧情提示，核对左取消模板+OCR 完整文案+左取消右确认后点确认（点前重读一帧）；讨伐强敌（如刻托）确认后直达副本（`in_team+in_realm` → `DIRECT_REALM`，等 120s）；列表页用 `boss_proceed`（0.9）挡住会误匹配的界面特征（`BookSelect.wait_book_destination`）；v4.0.1.14：`restart_in_realm` 点击「重新挑战」被游戏吞掉后不再盲等 120s 停整夜——ESC 后 `settle_time=0.5` 等弹窗按钮框稳定再点，点后 `rechallenge_click_result`（loaded/dialog/加载中）宽限 3s 复核，弹窗仍在则重新 OCR 取框再点（≤3 次、总 120s 封顶）；弹窗一直在报 `Could not verify the Rechallenge button. Stopped.`，加载超时才报 `Rechallenge did not finish loading. Stopped.` |
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题）；v4.0.1.13 新增 `_sync_combat_provider()`：活动插件注册战斗提供者时把宿主原生 `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务（类名/顺序不变，`-t` 与任务页索引照旧），插件停用/卸载/加载失败自动还原原生任务 |
 | 14 | `ok/ui/qt/tasks/tasks_page.py` | v4.0.1.13：`_build_filters` 对带 `imported_file_name` 的插件任务页（`ImportedTaskTab`）清空分组页签——导入任务 `group_name == 插件 script_name`，否则「全部/手动/触发任务」后会重复出现与页签标题同名的分组筛选；`_layout_sections` 对插件任务页按内容高度收紧分区（不再拉伸整列留大片空白；主任务页维持原布局） |
+| 15 | `ok/ui/qt/about/AboutTab.py` | v4.0.1.14：About 页「相关项目」只保留 `ok-script` / `ok-script 应用模板` + 鸣潮相关项目（`ok-ww（原版）`→ok-oldking/ok-wuthering-waves、`ok_coco_battle`、`ok-team-workshop-GB`、`okwwgb-plugin-guide`），移除其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）；`_other_projects` 列表改写，其余逻辑（与本项目 github 同 URL 过滤/卡片布局）不变 |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
@@ -82,7 +83,7 @@
 - `working/assets/home_background.jpg`：首页默认背景图。
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
-- `working/ok_import/ok_team_workshop/`：工坊 v1.3.0 内置副本（12 文件，含 `TeamCodePrecheck.py` 导入前 COCO 引擎干跑 + 静态属性预检）。
+- `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
 - `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（165 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
@@ -214,3 +215,9 @@
   点击后 `rechallenge_click_verify()` 复核重点，不改 `src_mirror`）；新增宿主单测
   `tools/tests/test_farm_echo_restart.py` 6 项、插件 `test_combat_tasks.py` 19 → 24 项；版本行/副本/app.json/
   E2E 默认包名与断言/README/NOTICE/PACKAGE/DEVLOG/release-notes/v4.0.1.14.md 同步。
+  同日 15:40 增补（同属 v4.0.1.14 待审核）：① About 页——`config.py` links 改本项目（github→Moore-king/OKWW-GB、
+  去 discord、加 `qq_group` qm.qq.com/q/k7bwyq5zpe），`ok/ui/qt/about/AboutTab.py` 相关项目精简为 6 项并新登记
+  host_patches 第 15 条（manifest 16 条：15 上游文件 + GalGameTask 保留；config sha `b3626c23…`、AboutTab sha `88141590…`）；
+  ② 工坊 v1.3.1：`WorkshopDialog` 等弹窗宽度被宿主 `Dialog._fit` 按 `self._width` 重置回 440 → `TranslatedDialog(parent, width=)`
+  把宽度交给 `Dialog.__init__`（工坊 1100 宽六列与 OK-WW 版一致；导出 520/导入 560/详情 560/三按钮确认框 `box._width`），
+  新增 `tests/test_workshop_dialog_width.py` 3 项；③ coco 插件 README 补上游 coco-ww 链接。重构建产物哈希见手册状态块。
