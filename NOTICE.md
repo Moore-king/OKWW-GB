@@ -51,7 +51,7 @@
    `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.3.1，12 文件）、
-   `ok_import/ok_coco_battle/`（v3.0.2，167 文件），与各自独立仓库逐文件一致；
+   `ok_import/ok_coco_battle/`（v3.0.3，167 文件），与各自独立仓库逐文件一致；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.1，42 文件，命运博弈自动对局，默认关）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。

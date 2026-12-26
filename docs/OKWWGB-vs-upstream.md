@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.15，2026-12-26）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.1.16，2026-12-26）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.1.zip`（2026-12-24 同步）。
-> 本项目版本：**v4.0.1.15**（版本规则：`<官方三段>.<两位修订位>`；2026-12-26 已发布：GitHub Release `v4.0.1.15` + CNB/AtomGit `stable` 镜像）。
+> 本项目版本：**v4.0.1.16**（版本规则：`<官方三段>.<两位修订位>`；2026-12-26 待维护者审核：本地构建 `v4.0.1.16`；上一版 v4.0.1.15 已发布：GitHub Release `v4.0.1.15` + CNB/AtomGit `stable` 镜像）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测（2026-12-26，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 254 个（`git ls-files working/`
@@ -24,7 +24,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 4 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.1 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后两个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
+| 内置插件 | 4 个插件 | `working/ok_import/ok_coco_battle`（v3.0.3，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.1 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后两个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 35 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -87,7 +87,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/` 桥接层（`combat_tasks.py` / `run_cleanup.py` / `keybar_settings.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.3 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/` 桥接层（`combat_tasks.py` / `run_cleanup.py` / `keybar_settings.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/ok_import/ok_cube_duel/`：上游 Ryshcyn/ok-cube-duel v1.2.1（MIT）适配版内置副本（42 文件：`CubeDuelBattleTask.py` + `engine/` + `vision/` + `assets/templates/` + `data/*.npz` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线，不自行更新，随整包更新）。
 - `working/ok_import/ok_cloud_pointer_lock/`：上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0（MIT）适配版内置副本（4 文件：`CloudPointerLockTask.py` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线；`_enabled` 默认 `False`、可逆桥接脚本初始 `fake` 模式，保持原版假指针锁定行为）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
@@ -152,7 +152,7 @@
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 
-## 八、2026-12-24/25/26 后续版本记录（v4.0.1.04 → v4.0.1.15）
+## 八、2026-12-24/25/26 后续版本记录（v4.0.1.04 → v4.0.1.16）
 
 > 本节按版本记录本日夜间增量；对应细节见 CHANGELOG/DEVLOG 与插件仓 `docs/适配改动总账.md`。
 
@@ -241,3 +241,4 @@
   定位已建设置页控件 `update_value()` 并补发 `value_changed`（位置子项显隐同步），未建页则跳过；HomeTab 两处调用；
   新测插件 `tests/test_keybar_settings_sync.py` 5 项；内置插件 166→167 文件。
 - **v4.0.1.15**：新增两个内置第三方插件——`working/ok_import/ok_cube_duel/`（Ryshcyn/ok-cube-duel v1.2.1，MIT，42 文件，命运博弈自动对局，默认关）与 `working/ok_import/ok_cloud_pointer_lock/`（Ryshcyn/ok-cloud-pointer-lock v1.0.0，MIT，4 文件，云鸣潮真实鼠标锁/假指针切换，**默认关**）。适配内容：删 `plugin_updater.py` 及两个任务里的 import 与 `install_updater_ui()` 调用（插件不再自行从 GitHub 下载覆盖内置目录，随整包更新）；云插件 `default_config['_enabled']` 由 `True` 改 `False`、可逆桥接脚本初始 `mode` 由 `real` 改 `fake`（关闭时与原版假指针锁定一致）；上游发行 zip 未附许可证，按上游仓库补入 MIT `LICENSE`；两插件在工作区本地仓 `ok-cube-duel` / `ok-cloud-pointer-lock` 维护（git init、无远端、不推本项目 GitHub）。关于页「相关项目」新增两条上游地址（`AboutTab.py` files/ 副本同步 + patched_sha1 重算 `dda405ca…`；`config.py` 版本行 .14→.15 patched_sha1 重算 `673411f7…`）；`tools/tests/e2e_isolated_host.py` 断言改四插件并新增「新插件默认关闭 / 无自更新按钮 / 无 plugin_updater 模块」检查；`test_about_links.py` 期望 URL 加两条；版本行/app.json/CHANGELOG/README/NOTICE/PACKAGE/DEVLOG/release-notes/v4.0.1.15.md 同步；内置插件 179→225 文件、自有新增/替换 208→254、跟踪文件 282→328。NOTICE 第二节内置插件清单补记两个第三方插件；发布前复核补记（仅文档，包重建）。
+- **v4.0.1.16**：内置 `ok_coco_battle` 升 **v3.0.3**（167 文件不变，同步 6 个源文件 + 插件文档/manifest）。①「跑轴记录」默认关闭：`recorder/AxisRecorder.py` `AxisRecorderTask.default_config['_enabled']` 由上游 `True` 改 `False`（维护者口径：发行包里这类开关默认一律关闭）；另两个默认关任务（命运博弈自动对局、云鸣潮视角锁）维持 `False`，隔离宿主 E2E 新增 `coco_task_info` 断言 `AxisRecorderTask` `enabled=False`/`cfg_enabled=False`。② 工坊宏无怪兜底：`combat/CombatCheck.py` 新增 `enemy_visible()` / `_tick_macro_enemy_guard()`（0.5s 节流，宏持有 `skip_combat_check` 或打本计时在走时检查；只读当前帧血条/首领标识/锁定框模板，HUD 不在不计时，`in_liberation` 跳过；连续 5s 没怪判收手）/ `_mark_macro_no_enemy_idle()` / `abort_macro_no_enemy()`；`task/BaseCombatTask.py` `do_check_in_combat` 打本 idle 保持循环等下一波或 `fight_over` 结算页（HUD 不回最多 8s）、`stop_after_fight` 按键前兜底抛脱战；`char/BaseChar.py` `perform` idle 跳过角色代码只睡 0.2s；`task/TowerTask.py` / `task/WastesTask.py` `combat_loop` 结束条件加 `macro_enemy_idle or` 等下一波/结算；新增插件 `tests/test_macro_enemy_guard.py` 24 项 → 插件单测 108→132。③ `config.py` 版本行 .15→.16（`files/config.py` 同步 + `patched_sha1` `98666660…`）；E2E 脚本默认包名/`last_version` 改 `.16`；CHANGELOG/README/NOTICE/PACKAGE/DEVLOG/release-notes/v4.0.1.16.md 同步。

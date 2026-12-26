@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.15_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.1.16_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.15_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.16_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -87,6 +87,7 @@ def snapshot_probe(win, tm, QApplication):
         "workshop_tabs": tabs("ok_team_workshop"),
         "cube_task_info": task_info("ok_cube_duel"),
         "cloud_task_info": task_info("ok_cloud_pointer_lock"),
+        "coco_task_info": task_info("ok_coco_battle"),
         "updater_buttons": sorted(ns for ns, tab in (getattr(win, "imported_tabs", {}) or {}).items()
                                   if getattr(tab, "_ok_plugin_update_button", None) is not None),
         "updater_modules": sorted(m for m in sys.modules if "plugin_updater" in m),
@@ -420,7 +421,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.1.15"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.1.16"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json",
                      "CocoAutoCombatTask.json", "CocoFarmEchoTask.json"):
             p = work / "configs" / name
@@ -490,6 +491,10 @@ def main() -> int:
         check([t.get("name") for t in cloud_info] == ["CloudPointerLockTask"], f"cloud tasks: {cloud_info}")
         check(all(t.get("enabled") is False and t.get("cfg_enabled") is False for t in cube_info + cloud_info),
               f"new bundled plugins must default to disabled: {cube_info} / {cloud_info}")
+        coco_info = {t.get("name"): t for t in (report.get("coco_task_info") or [])}
+        axis_info = coco_info.get("AxisRecorderTask") or {}
+        check(axis_info.get("enabled") is False and axis_info.get("cfg_enabled") is False,
+              f"bundled ok_coco_battle tasks must keep 跑轴记录 disabled by default: {axis_info}")
         check(not report.get("updater_buttons"),
               f"plugin self-update button still present: {report.get('updater_buttons')}")
         check(not report.get("updater_modules"),
