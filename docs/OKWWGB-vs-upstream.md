@@ -4,14 +4,14 @@
 > 本项目版本：**v4.0.1.14**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测：**上游改动文件 18 个；自有新增/替换文件 277 个（`git ls-files working/` 中官方 zip
-> 无同名路径者，2026-12-26 实测，含内置插件 179 个、stealthfw 23 个）+
-> `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
+> 本次实测（2026-12-26，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 208 个（`git ls-files working/`
+> 中官方 zip 无同名路径者：内置插件 179 个 = coco 167 + 工坊 12、stealthfw 23 个、其它 6 个）+
+> `assets/char_heads/` 74 张（随包且受保护；含 2026-12-24 补的 Anna.png；合计 282 个跟踪文件）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
-> 本文件是"改了上游什么"的权威清单，与 `开发者工作流程.md` §12/§17、`tools/host_patches/manifest.json`
-> 配套。同步上游后必须按本表核对；`host_patches` 哈希一律 LF 归一口径（`norm_sha`）。
+> 本文件是"改了上游什么"的逐文件权威清单，与 `开发者工作流程.md` **§2.1**（一页摘要）/§12、
+> `tools/host_patches/manifest.json` 配套。同步上游后必须按本表核对；`host_patches` 哈希一律 LF 归一口径（`norm_sha`）。
 > 加密发行方案已停用并存档于 `docs/加密发行方案存档-2026-12-24.md`（不在本表范围）。
 
 ## 一、总览
@@ -62,7 +62,7 @@
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
 `ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
-## 三、自有新增/替换文件（不在官方 zip 中，275 个 git 跟踪 + char_heads 74 张）
+## 三、自有新增/替换文件（不在官方 zip 中：208 个 git 跟踪 + char_heads 74 张）
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
@@ -87,11 +87,11 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/` 桥接层（`combat_tasks.py` / `run_cleanup.py` / `keybar_settings.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
-  `首次使用.txt`、以及仓库侧 `tools/`（30 个 py）、`docs/`、`.github/workflows/checks.yml` 等。
+  `首次使用.txt`、以及仓库侧 `tools/`（18 py + `tools/tests/` 10 py，不进包）、`docs/`、`.github/workflows/checks.yml` 等。
 
 ### 上游已删除、本项目跟随删除
 - `working/src/task/RahaiBlocksTask.py`、`working/src/task/rahai_blocks.py`（官方 v3.8.39 移除
