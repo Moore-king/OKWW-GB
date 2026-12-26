@@ -1,3 +1,22 @@
+2026-12-27 01:56 v4.0.1.16 / ok_coco_battle v3.0.3（发行包默认关「跑轴记录」+ 工坊宏无怪兜底，待维护者审核）：
+- 维护者 12-26 指示：① 截图三开关（跑轴记录 / 命运博弈自动对局 / 云鸣潮视角锁）「发行包里都要是关的」；
+  ② 群友反馈工坊轴打完还在攻击 / 打一半停手再打（怀疑 okcocobattle）。
+- 插件仓 v3.0.3 本地提交 `a123e85`（未推送）：`AxisRecorderTask.default_config['_enabled']=False`；
+  `CombatCheck` enemy_visible / _tick_macro_enemy_guard / _mark_macro_no_enemy_idle / abort_macro_no_enemy；
+  `BaseCombatTask` idle 等下一波/结算(fight_over, HUD 8s) + stop_after_fight 按键前兜底；
+  `BaseChar.perform` idle 跳过；`TowerTask/WastesTask combat_loop` 等下一波；新测 `tests/test_macro_enemy_guard.py` 24 项
+  → 插件单测 132 项；文档 CHANGELOG/README/总账 §2.13+§3/上游同步与宿主适配/manifest 3.0.3。
+- OKWW-GB 本地提交 `c53db97`：内置副本 6 源文件 + 插件文档/manifest 同步（diff -rq 零差异）；`e2e_isolated_host.py`
+  增 `coco_task_info` 快照与 AxisRecorderTask 默认关断言；版本 .15→.16（working/config.py、app.json、
+  host_patches files/config.py + manifest patched_sha1 `98666660…`）；E2E 脚本默认包名/last_version 改 .16；
+  CHANGELOG/README/NOTICE/PACKAGE/vs-upstream/release-notes/v4.0.1.16.md 同步。
+- 验证：宿主单测 54 + 插件 132 + 工坊 21 = **207 全过**；`compileall` / `check_version` / `sync_framework --check` 通过；
+  四套 E2E 全 PASS（isolated_host 新断言 AxisRecorderTask enabled=false/cfg_enabled=false；plugin_switch_persist；
+  updater_local；upgrade_old_release .15→.16 ranged+full 双路径 hard_diffs=0 soft_diffs=5）。
+- 构建：share 7671 文件 / update 清单 7615 条（与 .15 文件集合零增删）；share `OKWW-GB_v4.0.1.16_share.zip` 319,113,098 B
+  sha256 `83f7bc49…` + sidecar 95 B；update `OKWW-GB_v4.0.1.16_update.zip` 319,110,367 B sha256 `7412822e…`；
+  index 1,597 B。dist 现有 .15（share/sha/update）与 .16（share/sha/update）+ index；未推送、未发 Release、未动镜像。
+
 2026-12-26 19:50 v4.0.1.15 发版轮（维护者 19:40「审核通过」）：
 - 维护者确认：归档 `.14` + 归档 `.12` 送回收站 + `.workbuddy/tmp/rplugins/` 打包回收；`编辑` 按钮语义为上游原生
   任务源码编辑入口（按 `task.is_custom` 显示，插件任务均为 True），维护者「不管了」不改。
