@@ -464,10 +464,31 @@ class GlobalConfig:
             return sorted(configs, key=lambda x: x[0])
 
 
+def _keep_saved_plugin_basic_options(options):
+    """保留已保存、但不在宿主默认里的 Basic Options 键（插件加的设置，如 ok_coco_battle 的
+    悬浮按键框/按键框位置）：Config.__init__ 的 verify_config 只留 default_config 里的键，
+    否则每次启动都会把插件键删掉并覆盖文件、插件加载后又被注册成默认值（设置被重置）。
+    在建 Config 前把这些键按已保存的值并进默认（先标 hidden，插件加载后 add_settings 会覆盖成
+    正式分组/说明/下拉类型）。"""
+    try:
+        saved = read_json_file(get_relative_path(Config.config_folder, f'{options.name}.json'))
+        if not isinstance(saved, dict):
+            return
+        for key, value in saved.items():
+            if key in options.default_config:
+                continue
+            options.default_config[key] = value
+            if options.config_type is not None and key not in options.config_type:
+                options.config_type[key] = {'hidden': True}
+    except Exception as e:
+        logger.debug(f'keep saved basic options keys failed: {e}')
+
+
 def register_basic_options(global_config, enable_blur=False, resize_to=None):
     """Register Basic Options; ``resize_to`` is the app's ``supported_resolution['resize_to']``,
     whose sizes become the choices of "Resize Game Window To" (hidden when there are none)."""
     options = create_basic_options(enable_blur=enable_blur, resize_to=resize_to)
+    _keep_saved_plugin_basic_options(options)
     config = global_config.get_config(options)
     # Applications may provide their own Basic Options; always add the MCP opt-in.
     config.default[ENABLE_MCP_SERVER] = False

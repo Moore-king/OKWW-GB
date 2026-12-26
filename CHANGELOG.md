@@ -50,6 +50,23 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   `ok-script 应用模板` 与鸣潮相关项目 `ok-ww（原版）`(ok-oldking/ok-wuthering-waves)、`ok_coco_battle`、
   `ok-team-workshop-GB`、`okwwgb-plugin-guide`，移除其它游戏；
 - 插件 `ok_coco_battle` README 补上游原版链接 `https://github.com/wk321425/coco-ww`；
+- **修复自动拾取开启后被自动关掉（群友 16:05 日志包，v4.0.1.14 实测）**：任务页连弹
+  `AttributeError: 'NoneType' object has no attribute 'check_abyss_start'`、自动拾取开关被关。根因：v4.0.1.13 起
+  自动战斗由 ok_coco_battle 的 coco 任务接管（战斗提供者把宿主原生 `AutoCombatTask` 原地换成
+  `coco_src.combat_tasks.AutoCombatTask`，类对象不同），`src/task/AutoPickTask.py` 的
+  `get_task_by_class(AutoCombatTask)` 返回 None 后直接调 `combat.check_abyss_start(...)`，触发器抛异常被
+  `TaskExecutor` `task.disable()`。修：`AutoPickTask.combat_task()` 按类找不到时用
+  `executor.get_task_by_class_name('AutoCombatTask')` 兜底，`_check_abyss_start(combat, has_f)` 在 None 时返回
+  False（不再抛）；`src/task/BaseCombatTask.py` `switch_healer_enabled` 同一处按类查 `AutoCombatTask` 也加类名兜底
+  （否则宿主任务读不到「Switch to Healer before and after Combat」）；两文件新登记 host_patches（第 16/17 条，
+  manifest 共 **18 条** = 17 上游文件 + GalGameTask 保留）；新增 `tools/tests/test_autopick_combat_lookup.py` 5 项；
+- **修复悬浮按键框等插件设置在重启后被重置（维护者反馈两处开关不一致）**：插件把「悬浮按键框/按键框位置」加进
+  宿主 Basic Options，但宿主启动先建 Config（default 只有宿主键），`verify_config` 把不在 default 里的插件键
+  删掉并覆盖文件，插件加载后又按默认值（关/上方）注册回去 → 每次重启被重置。修：`ok/util/GlobalConfig.py`
+  `register_basic_options` 建 Config 前 `_keep_saved_plugin_basic_options()` 把已保存但不在宿主默认里的键按保存值
+  并进默认（先标 hidden 占位，插件 `add_settings` 加载后覆盖成正式分组/说明/下拉）；隔离宿主探针实测首页卡片与
+  设置页读同一个 Basic Options 对象、互相同步（改值 2 秒内卡片刷新、点卡片写盘）；新增
+  `tools/tests/test_basic_options_persist.py` 4 项；
 - 其余无改动。
 
 ## v4.0.1.13 — 2026-12-26

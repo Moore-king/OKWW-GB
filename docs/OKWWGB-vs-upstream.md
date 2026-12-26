@@ -18,7 +18,7 @@
 
 | 类别 | 数量 | 位置 | 同步保护 |
 |---|---|---|---|
-| 上游原文件改动（已登记） | 15 | `tools/host_patches/manifest.json`（16 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
+| 上游原文件改动（已登记） | 17 | `tools/host_patches/manifest.json`（18 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护（防「官方没有就删」）；`BossBook`/`BookSelect` 另列 `OURS_ONLY_SUBPATHS`（防官方同名文件重铺覆盖，2026-12-25 补）；`GalGameTask` 另有 host_patches 登记 |
 | stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
@@ -26,11 +26,11 @@
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 7 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 9 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
-## 二、上游原文件改动（15 个，全部已登记 host_patches）
+## 二、上游原文件改动（17 个，全部已登记 host_patches）
 
-登记表 `tools/host_patches/manifest.json` 共 16 条：15 条针对上游存在文件 + 1 条
+登记表 `tools/host_patches/manifest.json` 共 18 条：17 条针对上游存在文件 + 1 条
 `src/task/GalGameTask.py`（上游 v3.8.39 已删除，按维护者 2026-12-24 要求保留，转为保护文件）。
 每条含 `base_sha1`（官方 zip 内容 LF 归一）与 `patched_sha1`，副本在 `tools/host_patches/files/<path>`。
 
@@ -43,7 +43,7 @@
 | 5 | `ok/ui/qt/plugins/PluginTab.py` | 插件管理页每卡片加「启用/停用插件」按钮（即时生效，`toggle_plugin`） |
 | 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）→ `48`（12-25 反馈 64 仍宽：图标 18px + 左右各 15px 居中）；折叠档 `NavItem` 左右边距对称 `ICON_LEFT=5`、图文间距 `0`，隐藏折叠档滚动条（仍可滚轮）避免占宽裁切/挤偏；角标改叠加图标右上角；展开档图标 `x=15` |
 | 7 | `ok/core/start_controller.py` | 自动启动游戏门禁 `_may_launch_game`：Basic Options 开关关闭且游戏未运行时 `_do_start` 不代启、提示手动启动；任务内 `start_device` 重启路径不受影响 |
-| 8 | `ok/util/GlobalConfig.py` | `Auto Start Game When App Starts` 默认 `False → True`（2026-12-16 维护者要求） |
+| 8 | `ok/util/GlobalConfig.py` | `Auto Start Game When App Starts` 默认 `False → True`（2026-12-16 维护者要求）；v4.0.1.14：`register_basic_options` 建 Config 前 `_keep_saved_plugin_basic_options()` 把已保存但不在宿主默认里的 Basic Options 键（插件的 悬浮按键框/按键框位置 等）按保存值并进默认并先标 hidden（插件 `add_settings` 加载后覆盖正式元数据）——修启动时 `verify_config` 丢弃插件键并覆盖文件导致每次重启重置插件设置 |
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
 | 10 | `pyappify/package_range.py` | 增量更新把变更的 `root_files` 并入增量包（`root/root_deleted` 键）；版本校验用上游原生 `validate_identity` |
 | 11 | `ok/ui/qt/shell/connection.py` | browser 设备的截图/交互选项显示中文友好标签（WebRTC / CDP 说明），替代生硬英文 |
@@ -51,6 +51,8 @@
 | 13 | `ok/core/task_manager.py` | 2026-12-24 v4.0.1.05：`load_imported_tasks` 跳过 `plugin_enabled()` 为 False 的插件（修复插件管理页停用后重启仍加载任务/页签/记录器钩子的问题）；v4.0.1.13 新增 `_sync_combat_provider()`：活动插件注册战斗提供者时把宿主原生 `src.task.AutoCombatTask`(trigger)/`src.task.FarmEchoTask`(onetime) 原地换成插件 coco 任务（类名/顺序不变，`-t` 与任务页索引照旧），插件停用/卸载/加载失败自动还原原生任务 |
 | 14 | `ok/ui/qt/tasks/tasks_page.py` | v4.0.1.13：`_build_filters` 对带 `imported_file_name` 的插件任务页（`ImportedTaskTab`）清空分组页签——导入任务 `group_name == 插件 script_name`，否则「全部/手动/触发任务」后会重复出现与页签标题同名的分组筛选；`_layout_sections` 对插件任务页按内容高度收紧分区（不再拉伸整列留大片空白；主任务页维持原布局） |
 | 15 | `ok/ui/qt/about/AboutTab.py` | v4.0.1.14：About 页「相关项目」只保留 `ok-script` / `ok-script 应用模板` + 鸣潮相关项目（`ok-ww（原版）`→ok-oldking/ok-wuthering-waves、`ok_coco_battle`、`ok-team-workshop-GB`、`okwwgb-plugin-guide`），移除其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）；`_other_projects` 列表改写，其余逻辑（与本项目 github 同 URL 过滤/卡片布局）不变 |
+| 16 | `src/task/AutoPickTask.py` | v4.0.1.14：`combat_task()` 按类找不到自动战斗任务时退回 `executor.get_task_by_class_name('AutoCombatTask')`（战斗提供者把宿主 AutoCombatTask 换成 coco_src 任务，类对象不同）；新增 `_check_abyss_start(combat, has_f)` 在 combat 为 None 时返回 False——修「自动拾取开启后被自动关掉」（`'NoneType' object has no attribute 'check_abyss_start'`，触发器异常被 TaskExecutor disable） |
+| 17 | `src/task/BaseCombatTask.py` | v4.0.1.14：`switch_healer_enabled` 在 `owns_switch_healer_config=False` 时按类查 `AutoCombatTask` 失败（同上被 coco 任务替换）→ 加 `get_task_by_class_name('AutoCombatTask')` 兜底，否则宿主任务读不到「Switch to Healer before and after Combat」 |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
@@ -221,3 +223,8 @@
   ② 工坊 v1.3.1：`WorkshopDialog` 等弹窗宽度被宿主 `Dialog._fit` 按 `self._width` 重置回 440 → `TranslatedDialog(parent, width=)`
   把宽度交给 `Dialog.__init__`（工坊 1100 宽六列与 OK-WW 版一致；导出 520/导入 560/详情 560/三按钮确认框 `box._width`），
   新增 `tests/test_workshop_dialog_width.py` 3 项；③ coco 插件 README 补上游 coco-ww 链接。重构建产物哈希见手册状态块。
+  同日 16:05 增补（同属 v4.0.1.14 待审核）：①自动拾取被自动关掉——`AutoPickTask.py`（combat_task 按类名兜底 +
+  `_check_abyss_start` 容忍 None）与 `BaseCombatTask.py`（switch_healer_enabled 同类名兜底）新登记 host_patches 第 16/17 条
+  （manifest 18 条 = 17 上游文件 + GalGameTask 保留），新测 `test_autopick_combat_lookup.py` 5 项；②悬浮按键框等插件设置
+  重启被重置——`ok/util/GlobalConfig.py` `_keep_saved_plugin_basic_options()` 建 Config 前保留已保存插件键（sha 重算），
+  新测 `test_basic_options_persist.py` 4 项。

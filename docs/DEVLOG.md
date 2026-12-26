@@ -1,4 +1,18 @@
 2026-12-26 v4.0.1.14（刷 4C「重新挑战」点击被吞后复核重试；内置 ok_coco_battle v3.0.2）：
+- 16:05 增补（维护者反馈，同属 v4.0.1.14 待审核）：
+  ① 自动拾取开启后自动关掉（日志包 Time Tracker-log-20261226-155749，v4.0.1.14 实测）：任务页连弹
+  `'NoneType' object has no attribute 'check_abyss_start'`，`AutoPickTask.run` 里
+  `get_task_by_class(宿主 AutoCombatTask)` 因战斗提供者替换（换成 coco_src.combat_tasks.AutoCombatTask）返回 None，
+  触发器抛异常被 TaskExecutor disable（AutoPickTask.json `_enabled` 变 false）。修：`AutoPickTask.combat_task()`
+  加 `executor.get_task_by_class_name('AutoCombatTask')` 兜底 + `_check_abyss_start(combat, has_f)` 容忍 None；
+  `BaseCombatTask.switch_healer_enabled` 同处加按类名兜底；两文件登记 host_patches（manifest 16→18 条）；
+  新测 `tools/tests/test_autopick_combat_lookup.py` 5 项。
+  ② 悬浮按键框开关两处不一致/重启失效：探针实测首页卡片与设置页共用同一 Basic Options 对象、改值 1~2s 内同步、
+  点卡片能写盘；真因是重启时宿主 OK 初始化先建 Basic Options Config（default 无插件键）→ verify_config 丢掉
+  「悬浮按键框/按键框位置」并覆盖文件 → 插件加载后按默认（关/上方）注册回去。修：`ok/util/GlobalConfig.py`
+  `register_basic_options` 建 Config 前 `_keep_saved_plugin_basic_options()` 把已保存但不在宿主默认里的键按保存值
+  并进默认（先 hidden 占位，插件 add_settings 覆盖为正式元数据）；新测 `tools/tests/test_basic_options_persist.py` 4 项。
+
 - 群友反馈（12-26 13:27 日志包，app v4.0.1.10）：刷 4C 挂机 4 小时 12 分 / 477 场 / 258 声骸后任务面板
   报「重新挑战加载超时，已停止。」，画面停在「提示 / 确认离开（重新挑战｜确认）」弹窗。日志：440 次
   `left_click 重新挑战` 里 439 次 (1288/1289,1356)，03:51:40 那一次 OCR 框 (1289,1372)（截图实测左按钮

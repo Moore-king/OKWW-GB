@@ -1066,6 +1066,10 @@ class BaseCombatTask(CombatCheck):
         if not self.owns_switch_healer_config:
             from src.task.AutoCombatTask import AutoCombatTask
             config_task = self.get_task_by_class(AutoCombatTask)
+            if config_task is None:
+                # v4.0.1.13 起自动战斗可能被 ok_coco_battle 的 coco 任务接管（类对象不同），按类名兜底
+                finder = getattr(self.executor, 'get_task_by_class_name', None)
+                config_task = finder('AutoCombatTask') if finder is not None else None
         return bool(config_task and config_task.config.get('Switch to Healer before and after Combat'))
 
     def sleep_check(self):
