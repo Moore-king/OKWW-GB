@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.13_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.1.14_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -129,7 +129,7 @@ def main() -> int:
                       "Create Desktop Shortcut": False, "Create Start Menu Shortcut": False,
                       "Kill Launcher After Start": False, "Auto Resize Game Window": False})
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
-        (work / "configs" / "main_window.json").write_text(json.dumps({"last_version": "v4.0.1.13"}), encoding="utf-8")
+        (work / "configs" / "main_window.json").write_text(json.dumps({"last_version": "v4.0.1.14"}), encoding="utf-8")
         (work / "configs" / "plugin_switches.json").write_text(json.dumps({"ok_coco_battle": False}), encoding="utf-8")
         probe = work / "_e2e_switch_probe.py"
         probe.write_text(PROBE, encoding="utf-8")

@@ -281,23 +281,63 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         if allow_realm and self.in_realm() and self.in_team()[0]:
             return 'realm'
 
+    # 点「重新挑战」后：点一次可能被游戏吞掉（弹窗进场动画期/偶发丢点击）。旧逻辑点完直接盲等
+    # 120s 的 in_team_and_world，超时就把整夜任务停掉（2026-12-26 群友反馈：挂 4 小时 440 次里
+    # 一次空点击就停）。改为宽限期后弹窗仍在就重新取按钮框再点，最多 3 次、总时长仍 120s 封顶。
+    RECHALLENGE_LOAD_TIMEOUT = 120
+    RECHALLENGE_MAX_CLICKS = 3
+    RECHALLENGE_STILL_OPEN_AFTER = 3.0
+
+    def rechallenge_click_result(self, clicked_at):
+        """点「重新挑战」后的复核：'loaded' 已进队/回大世界；'dialog' 宽限期后弹窗仍在=点击没生效
+        （要重点）；None 加载中（弹窗已消失）继续等。"""
+        if self.in_team_and_world():
+            return 'loaded'
+        if time.time() - clicked_at < self.RECHALLENGE_STILL_OPEN_AFTER:
+            return None
+        state = self.realm_restart_state(allow_realm=False)
+        if state and not isinstance(state, str):
+            return 'dialog'
+        return None
+
     def restart_in_realm(self):
         state = self.wait_until(self.realm_restart_state, time_out=30)
         for _ in range(2):
             if state != 'realm':
                 break
             self.send_key('esc', after_sleep=0.5)
-            state = self.wait_until(lambda: self.realm_restart_state(allow_realm=False), time_out=10)
+            # settle_time: 弹窗进场动画期间 OCR 框还在移动（实测偏 16px），等按钮框稳定再取
+            state = self.wait_until(lambda: self.realm_restart_state(allow_realm=False), time_out=10,
+                                    settle_time=0.5)
             if not state:
                 # Recheck a fresh frame after a missed prompt or reconnect.
                 state = self.wait_until(self.realm_restart_state, time_out=30)
         if not state or state in ('world', 'realm'):
             raise RealmRestartError(self.tr('Could not verify the Rechallenge button. Stopped.'))
-        self.click(state, after_sleep=1)
-        try:
-            self.wait_in_team_and_world(time_out=120)
-        except WaitFailedException as exc:
-            raise RealmRestartError(self.tr('Rechallenge did not finish loading. Stopped.')) from exc
+        deadline = time.time() + self.RECHALLENGE_LOAD_TIMEOUT
+        still_dialog = False
+        clicks = 0
+        while clicks < self.RECHALLENGE_MAX_CLICKS:
+            clicks += 1
+            self.click(state, after_sleep=1)
+            clicked_at = time.time()
+            result = self.wait_until(lambda: self.rechallenge_click_result(clicked_at),
+                                     time_out=max(deadline - time.time(), 0.1))
+            still_dialog = result == 'dialog'
+            if result == 'loaded':
+                self.sleep(0.5)
+                return
+            if not still_dialog or clicks >= self.RECHALLENGE_MAX_CLICKS:
+                break
+            logger.warning('rechallenge dialog still open after click, click it again')
+            state = self.wait_until(lambda: self.realm_restart_state(allow_realm=False), time_out=10)
+            if not state or isinstance(state, str):
+                still_dialog = False
+                break
+        if still_dialog:
+            # 弹窗一直在（点了不生效）：不是加载慢，是按钮没能触发
+            raise RealmRestartError(self.tr('Could not verify the Rechallenge button. Stopped.'))
+        raise RealmRestartError(self.tr('Rechallenge did not finish loading. Stopped.'))
 
     def execute_treasure_hunt(self):
         if not self.in_combat() and self.find_treasure_icon() and self.walk_to_treasure_and_restart():

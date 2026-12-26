@@ -58,9 +58,9 @@ OKWW-GB\
 | 影子运行时 | 在对方自己的 `%LOCALAPPDATA%` 下新建 |
 | 日志 | 从零开始 |
 
-程序本身（ok-ww v4.0.1 + 已登记的上游文件补丁、stealthfw、工坊 v1.3.0、ok_coco_battle v3.0.1）与发布者逐字节相同。
+程序本身（ok-ww v4.0.1 + 已登记的上游文件补丁、stealthfw、工坊 v1.3.0、ok_coco_battle v3.0.2）与发布者逐字节相同。
 
 ## 文件名与校验
 
-- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v4.0.1.13_share.zip`
+- 包名：`OKWW-GB_v<OKWW-GB 版本>_share.zip`，例如 `OKWW-GB_v4.0.1.14_share.zip`
 - 同目录会生成 `.sha256`，接收方可用 `certutil -hashfile <文件> SHA256` 比对

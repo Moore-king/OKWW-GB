@@ -1,3 +1,25 @@
+2026-12-26 v4.0.1.14（刷 4C「重新挑战」点击被吞后复核重试；内置 ok_coco_battle v3.0.2）：
+- 群友反馈（12-26 13:27 日志包，app v4.0.1.10）：刷 4C 挂机 4 小时 12 分 / 477 场 / 258 声骸后任务面板
+  报「重新挑战加载超时，已停止。」，画面停在「提示 / 确认离开（重新挑战｜确认）」弹窗。日志：440 次
+  `left_click 重新挑战` 里 439 次 (1288/1289,1356)，03:51:40 那一次 OCR 框 (1289,1372)（截图实测左按钮
+  bbox 941–1636 × 1304–1408 中心 1288,1356，点在按钮内但没生效——弹窗进场动画帧/丢点击）→ 120s
+  `wait_in_team_and_world` 盲等超时 → `RealmRestartError` 按设计停任务；此后 6 小时日志里
+  `find_one ['confirm_btn…'] too many 2` 刷屏是 Skip Dialog 触发器（AutoDialogTask，默认启用 0.5s）在
+  确认弹窗上无限重试 click_skip_dialog_confirm，无害噪音（平时被 onetime 任务饿死）。
+- 宿主 `src/task/FarmEchoTask.py` `restart_in_realm`：ESC 后 `settle_time=0.5` 等弹窗按钮框稳定再点；
+  点后新 `rechallenge_click_result(clicked_at)` 宽限 3s 复核（loaded/dialog/加载中），dialog 则重新 OCR
+  取框再点，最多 3 次、总 120s 封顶；弹窗始终在报「未能确认『重新挑战』按钮」（Could not verify…），
+  加载超时才报「重新挑战加载超时」；host_patches manifest sha 重算（`c05a7274…`）。
+- 插件 v3.0.2 `coco_src/combat_tasks.py`：`FarmEchoTask.wait_click_feature` 拦截
+  `claim_cancel_button_hcenter_vcenter`+`relative_x=2`，点后 `rechallenge_click_verify()` 宽限 3s 复核，
+  弹窗仍在则重取按钮框 `click_box(relative_x=2)` 再点（共 ≤3 次），弹窗消失/回队伍即交回镜像；不改
+  src_mirror；manifest 3.0.2 / CHANGELOG / README / 总账 §2.10。
+- 新单测：宿主 `tools/tests/test_farm_echo_restart.py` 6 项（stub 时钟+假任务，驱动真实
+  `restart_in_realm`）；插件 `tests/test_combat_tasks.py` +5 → 24 项（假时钟+假任务驱动
+  `rechallenge_click_verify` / `wait_click_feature` 分派）。
+- 版本 bump：config.py/app.json/host_patches config 副本+sha/README/NOTICE/PACKAGE/总账/DEVLOG/
+  release-notes/v4.0.1.14.md/E2E 默认包名与版本断言。
+
 2026-12-26 v4.0.1.13（自动战斗/刷4C 统一改用 COCO 战斗引擎；内置 ok_coco_battle v3.0.1、ok-team-workshop-GB v1.3.0）：
 - 群友反馈整理（同日）：①插件任务页排版冗余——`ImportedTaskTab` 列 `group_name` 分组页签而导入任务
   `group_name == 插件 script_name`，在「全部/手动/触发任务」后重复出现「COCO 战斗与打本 3」；修在宿主
