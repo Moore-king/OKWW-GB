@@ -1,3 +1,13 @@
+2026-12-26 17:30 v4.0.1.14 / ok_coco_battle v3.0.2 / ok-team-workshop-GB v1.3.1 发版轮（维护者 17:20「审核通过」）：
+- 三仓 tag + GitHub Release：OKWW-GB tag v4.0.1.14→d44533d（文档/master 1f14e8f）四资产 share 318,495,569 B
+  `1dee2642…` / update 318,492,839 B `7af3a596…` / sidecar 95 B / index 3,777 B；ok_coco_battle v3.0.2→ec5e89c
+  zip 966,933 B `ce57eaa3…`+sha；ok-team-workshop-GB v1.3.1→21a37a3 zip 270,671 B `4783900d…`+sha。
+- OKWW 镜像 CNB/AtomGit stable 四资产上传成功；三源独立复核 PASS：GitHub latest 三仓版本/资产 size+digest/refs 全对；
+  CNB/AtomGit stable 四资产 size、index/sidecar 与本地逐字节一致、ls-remote master=1f14e8f / tag=d44533d。
+- dist/归档：`.13` 旧构建（share/sha/update）移入 `归档/OKWW-GB_v4.0.1.13_本地旧构建/`，`dist/` 只留 `.14`+index+sha；
+  待确认清理候选（未动）：`归档/.11`、coco dist 2.8.0、工坊 dist 1.2.8。
+- 文档：插件总账改「已发布」；check_release_ready 干净树 40/40。
+
 2026-12-26 v4.0.1.14（刷 4C「重新挑战」点击被吞后复核重试；内置 ok_coco_battle v3.0.2）：
 - 16:40 增补（同属 v4.0.1.14 待审核，维护者 16:48 指示）：
   ① 跑轴复盘「删除本局…」：跑轴记录原本无删除 UI（只有 ⋯→清空导出原图 清 export/）；插件根 `AxisRecorderTab.py`
