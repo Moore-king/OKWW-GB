@@ -4,8 +4,8 @@
 > 本项目版本：**v4.0.1.14**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测：**上游改动文件 18 个；自有新增/替换文件 276 个（`git ls-files working/` 中官方 zip
-> 无同名路径者，2026-12-26 实测，含内置插件 178 个、stealthfw 23 个）+
+> 本次实测：**上游改动文件 18 个；自有新增/替换文件 277 个（`git ls-files working/` 中官方 zip
+> 无同名路径者，2026-12-26 实测，含内置插件 179 个、stealthfw 23 个）+
 > `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
@@ -24,7 +24,7 @@
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 166 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 167 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
 | 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
@@ -87,7 +87,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（166 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（167 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -234,3 +234,7 @@
   （`SHFileOperationW` FOF_ALLOWUNDO；导入包删最后一局连包回收；只删记录目录内合法局文件），新测 `tests/test_run_cleanup.py` 8 项；
   ②每日任务附加刷 4C 查找兜底——`src/task/DailyTask.py` 新登记 host_patches 第 18 条（manifest 19 条 = 18 上游文件 +
   GalGameTask 保留），新测 `tools/tests/test_daily_farm_echo_lookup.py` 6 项；内置插件 165→166 文件。
+  同日 17:05 增补（同属 v4.0.1.14 待审核）：首页「悬浮按键框」开关/位置改动后设置页「游戏」仍显示旧值（重启才变）——
+  两处同读 Basic Options，但宿主设置页控件只在建页时读一次 config；插件 `coco_src/keybar_settings.py` 在首页写入后
+  定位已建设置页控件 `update_value()` 并补发 `value_changed`（位置子项显隐同步），未建页则跳过；HomeTab 两处调用；
+  新测插件 `tests/test_keybar_settings_sync.py` 5 项；内置插件 166→167 文件。

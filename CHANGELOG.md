@@ -42,6 +42,11 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   （`.jsonl` + 整局画面 `.media/.media.idx` + 游戏日志 `.game.json`，有录屏对时连 `.video.json`）移到
   **回收站**；带确认、只删这一局、正在记录中的局不让删；导入的反馈包删掉最后一局时整个包一起回收；
   新测插件 `tests/test_run_cleanup.py` 8 项；不改 `src_mirror`；
+- **修复首页关「悬浮按键框」后设置页「游戏」仍显示开着（要到重启才变，群友/维护者实机反馈）**：两处读写同一个
+  Basic Options 键、游戏内也确实关了，但宿主设置页控件只在建页时读一次 config（`Config.__setitem__` 不通知控件）→
+  页面显示旧值。修在内置 `ok_coco_battle` v3.0.2 增补：`coco_src/keybar_settings.py` 在首页 toggle / 位置按钮写完后，
+  找到已建好的设置页里「悬浮按键框」「按键框位置」对应控件 `update_value()` 并补发 `value_changed`（子项显隐同步刷新），
+  设置页尚未建过则跳过；新测插件 `tests/test_keybar_settings_sync.py` 5 项；不改 `src_mirror`；
 - **工坊「队伍创意工坊」弹窗宽度修复（工坊 v1.3.1，群友反馈界面太窄）**：宿主 `Dialog._fit()` 在 `open()` 时按
   `self._width` 重设面板宽度，`WorkshopDialog` 原先只 `panel.setFixedWidth(1100)` 会被重置回默认 440
   （截图里只剩 队伍/描述/作者 三列 + 横向滚动条）。改为 `TranslatedDialog(parent, width=...)` 把宽度交给

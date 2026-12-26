@@ -16,6 +16,14 @@
   自动战斗触发器 / 刷4C / 深塔 / 矩阵 / 海墟 走 coco 引擎；宿主 TacetTask(无音区)/NightmareNestTask/CultivationTask/
   DomainTask/FarmMapTask 仍走宿主 ok-ww BaseCombatTask.combat_once + 宿主角色 perform()（非 coco），向维护者如实说明；
   工坊 `ok-team-workshop-GB` 本地 main 补上 `origin/main` upstream 跟踪。
+- 17:05 增补（同属 v4.0.1.14 待审核，维护者 17:06 实机反馈）：首页关悬浮按键框 → 游戏内关了、设置页「游戏」仍开着，
+  重启后才关。定位：两处同读 Basic Options（HomeTab._keybar_basic_options），写盘正常；宿主设置页 SwitchEditor/
+  DropDownEditor 仅建页时 update_value() 读一次 config、Config.__setitem__ 无监听回调 → 已建控件显示旧值。
+  修（插件桥接层，不改宿主/镜像）：新增 coco_src/keybar_settings.py —— find_setting_widgets 遍历 SettingsPage.sections
+  的 config_widget_by_key；sync_setting_widgets 取 og.main_window.setting_tab（LazyPage.is_built()=False 直接返回，不强制建页），
+  对控件 update_value() 后 value_changed.emit(当前值) 触发 ConfigForm.__apply_sub_config_visibility 刷新「按键框位置」子项；
+  异常全吞记 debug。HomeTab._on_keybar_toggle / _on_keybar_place 末尾调 _sync_keybar_setting(key)。新测
+  tests/test_keybar_settings_sync.py 5 项（含静态核对两处调用）；内置插件 166→167 文件。
 - 16:05 增补（维护者反馈，同属 v4.0.1.14 待审核）：
   ① 自动拾取开启后自动关掉（日志包 Time Tracker-log-20261226-155749，v4.0.1.14 实测）：任务页连弹
   `'NoneType' object has no attribute 'check_abyss_start'`，`AutoPickTask.run` 里
