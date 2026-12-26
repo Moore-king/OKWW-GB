@@ -1,7 +1,8 @@
-"""不碰账号的端到端测试 4：v3.8.37.03（旧加密发行包）自动更新到当前最新版。
+"""不碰账号的端到端测试 4：任意旧发行包（默认 v3.8.37.03）自动更新到当前最新版。
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_upgrade_old_release.py
+    python tools\\tests\\e2e_upgrade_old_release.py --old-zip 归档/.../OKWW-GB_v4.0.1.12_share.zip
     python tools\\tests\\e2e_upgrade_old_release.py --keep
 
 两条路径都跑：
@@ -191,8 +192,9 @@ def run_scenario(old_zip: Path, new_zip: Path, index: dict, range_enabled: bool,
         py = app_dir / "python" / "python.exe"
         manifest_path = app_dir / "pyappify-package.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-        if manifest.get("version") != "v3.8.37.03":
-            errs.append(f"old zip version {manifest.get('version')}")
+        old_version = manifest.get("version")
+        if not isinstance(old_version, str) or not old_version.startswith("v"):
+            errs.append(f"old zip version {old_version!r}")
         manifest["update"] = {"sources": [{"type": "http", "url": base_url}]}
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
 
@@ -264,7 +266,7 @@ def run_scenario(old_zip: Path, new_zip: Path, index: dict, range_enabled: bool,
             errs.append("no update log found")
 
         errs.extend(cmp["hard"])
-        print(f"=== [{label}] old v3.8.37.03 -> {target} ({elapsed}s) ===")
+        print(f"=== [{label}] old {old_version} -> {target} ({elapsed}s) ===")
         print(f"runner_rc={proc.returncode} relaunch_marker={marker_data} incremental_used={patched_marker}")
         print(f"fresh_files={len(fresh)} updated_files={len(updated)}")
         print(f"hard_diffs={len(cmp['hard'])} soft_diffs={len(cmp['soft'])}")
