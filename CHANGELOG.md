@@ -38,6 +38,10 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   连续被吞最多 3 次 / 加载超时 / 世界界面 / 弹窗已开无 ESC）；插件 `tests/test_combat_tasks.py` 19 → 24 项
   （点击生效不重点 / 被吞重点且取新框 / 最多共 3 次 / 加载中不重点 / 只在重新挑战点击时触发）；
 - 内置 `ok_coco_battle` **v3.0.2**、`ok-team-workshop-GB` **v1.3.1** 随包内置；
+- **跑轴复盘「⋯」菜单新增「删除本局…」（内置 `ok_coco_battle` v3.0.2 增补）**：把当前选中的这一局
+  （`.jsonl` + 整局画面 `.media/.media.idx` + 游戏日志 `.game.json`，有录屏对时连 `.video.json`）移到
+  **回收站**；带确认、只删这一局、正在记录中的局不让删；导入的反馈包删掉最后一局时整个包一起回收；
+  新测插件 `tests/test_run_cleanup.py` 8 项；不改 `src_mirror`；
 - **工坊「队伍创意工坊」弹窗宽度修复（工坊 v1.3.1，群友反馈界面太窄）**：宿主 `Dialog._fit()` 在 `open()` 时按
   `self._width` 重设面板宽度，`WorkshopDialog` 原先只 `panel.setFixedWidth(1100)` 会被重置回默认 440
   （截图里只剩 队伍/描述/作者 三列 + 横向滚动条）。改为 `TranslatedDialog(parent, width=...)` 把宽度交给
@@ -46,7 +50,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   `tests/test_workshop_dialog_width.py` 3 项；
 - **关于页口径（本批需求）**：`config.py` `links` 改为本项目——`github` → `https://github.com/Moore-king/OKWW-GB`、
   去掉 `discord`、加 `qq_group` → `https://qm.qq.com/q/k7bwyq5zpe`（按钮「QQ群」；`faq` 不变）；新增宿主补丁
-  `ok/ui/qt/about/AboutTab.py`（host_patches 第 15 条，manifest 共 16 条）：「相关项目」只保留 `ok-script`、
+  `ok/ui/qt/about/AboutTab.py`（host_patches 第 15 条）：「相关项目」只保留 `ok-script`、
   `ok-script 应用模板` 与鸣潮相关项目 `ok-ww（原版）`(ok-oldking/ok-wuthering-waves)、`ok_coco_battle`、
   `ok-team-workshop-GB`、`okwwgb-plugin-guide`，移除其它游戏；
 - 插件 `ok_coco_battle` README 补上游原版链接 `https://github.com/wk321425/coco-ww`；
@@ -58,8 +62,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   `TaskExecutor` `task.disable()`。修：`AutoPickTask.combat_task()` 按类找不到时用
   `executor.get_task_by_class_name('AutoCombatTask')` 兜底，`_check_abyss_start(combat, has_f)` 在 None 时返回
   False（不再抛）；`src/task/BaseCombatTask.py` `switch_healer_enabled` 同一处按类查 `AutoCombatTask` 也加类名兜底
-  （否则宿主任务读不到「Switch to Healer before and after Combat」）；两文件新登记 host_patches（第 16/17 条，
-  manifest 共 **18 条** = 17 上游文件 + GalGameTask 保留）；新增 `tools/tests/test_autopick_combat_lookup.py` 5 项；
+  （否则宿主任务读不到「Switch to Healer before and after Combat」）；两文件新登记 host_patches（第 16/17 条）；新增 `tools/tests/test_autopick_combat_lookup.py` 5 项；
 - **修复悬浮按键框等插件设置在重启后被重置（维护者反馈两处开关不一致）**：插件把「悬浮按键框/按键框位置」加进
   宿主 Basic Options，但宿主启动先建 Config（default 只有宿主键），`verify_config` 把不在 default 里的插件键
   删掉并覆盖文件，插件加载后又按默认值（关/上方）注册回去 → 每次重启被重置。修：`ok/util/GlobalConfig.py`
@@ -67,6 +70,12 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   并进默认（先标 hidden 占位，插件 `add_settings` 加载后覆盖成正式分组/说明/下拉）；隔离宿主探针实测首页卡片与
   设置页读同一个 Basic Options 对象、互相同步（改值 2 秒内卡片刷新、点卡片写盘）；新增
   `tools/tests/test_basic_options_persist.py` 4 项；
+- **修复每日任务附加「传送并刷 4C 声骸」在 coco 接管后报错**：`src/task/DailyTask.py` 的
+  `get_task_by_class(宿主 FarmEchoTask)` 在战斗提供者把宿主刷 4C 换成 `coco_src.combat_tasks.FarmEchoTask` 后
+  返回 None → `.config.get(...)` / `run_task_by_class` 抛 AttributeError。新增 `farm_echo_task()`（按类找不到时
+  `executor.get_task_by_class_name('FarmEchoTask')` 兜底）与 `run_farm_echo_task()`（用解析到的实例运行，`info`
+  共享/还原同 `run_task_by_class`），`validate_additional_tasks` 对 None 容错；登记 host_patches 第 18 条
+  （manifest 共 **19 条** = 18 上游文件 + GalGameTask 保留）；新增 `tools/tests/test_daily_farm_echo_lookup.py` 6 项；
 - **打包口径**：`build_share_zip.py` 对 share 包里默认配置 `configs/Basic Options.json` 只写干净空对象 `{}`（宿主读入时按
   GlobalConfig/插件默认值补齐）——开发机跑过的个人设置（快捷键、悬浮按键框/位置、插件键）不再被随 share 包带出
   （实证：开发机测试后 `按键框位置=下方` 进了包，隔离宿主 E2E 默认值断言失败并抓到）；

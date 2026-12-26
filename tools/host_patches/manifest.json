@@ -109,6 +109,12 @@
       "base_sha1": "784beaddf206a964f777dec5c805b3e9987d8bd1",
       "patched_sha1": "e717888880128bac8521d205a21e5e39d581909e",
       "note": "2026-12-26 v4.0.1.14(增补): switch_healer_enabled 在 owns_switch_healer_config=False 时 get_task_by_class(宿主 AutoCombatTask) 因战斗提供者替换返回 None → 治疗切换设置永远读不到；同 AutoPickTask 一样按类名兜底 executor.get_task_by_class_name('AutoCombatTask')；base=官方 v4.0.1 zip 同名文件 LF 归一"
+    },
+    {
+      "path": "src/task/DailyTask.py",
+      "base_sha1": "94ccf7d655745a41982c6b78d9e2f6d76ce0f2a9",
+      "patched_sha1": "b85021d1f5598a4ed386db5fdd5cf739747ffa0c",
+      "note": "2026-12-26 v4.0.1.14(增补): DailyTask 附加任务「Teleport and Farm 4C Echo」在 coco 提供者接管后 get_task_by_class(宿主 FarmEchoTask) 返回 None → .config/run_task_by_class 抛 AttributeError；新增 farm_echo_task()（按类找不到退回 executor.get_task_by_class_name('FarmEchoTask')）与 run_farm_echo_task()（用解析到的实例跑、info 共享/还原同 run_task_by_class）；validate 对 None 容错；run_additional_tasks 改走 run_farm_echo_task；base=官方 v4.0.1 zip 同名文件 LF 归一"
     }
   ]
 }

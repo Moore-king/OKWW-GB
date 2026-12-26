@@ -4,8 +4,8 @@
 > 本项目版本：**v4.0.1.14**（版本规则：`<官方三段>.<两位修订位>`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测：**上游改动文件 14 个；自有新增/替换文件 275 个（`git ls-files working/` 中官方 zip
-> 无同名路径者，2026-12-26 实测，含内置插件 177 个、stealthfw 23 个）+
+> 本次实测：**上游改动文件 18 个；自有新增/替换文件 276 个（`git ls-files working/` 中官方 zip
+> 无同名路径者，2026-12-26 实测，含内置插件 178 个、stealthfw 23 个）+
 > `assets/char_heads/` 74 张（.gitignore 排除但随包且受保护；含 2026-12-24 补的 Anna.png）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
@@ -18,19 +18,19 @@
 
 | 类别 | 数量 | 位置 | 同步保护 |
 |---|---|---|---|
-| 上游原文件改动（已登记） | 17 | `tools/host_patches/manifest.json`（18 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
+| 上游原文件改动（已登记） | 18 | `tools/host_patches/manifest.json`（19 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护（防「官方没有就删」）；`BossBook`/`BookSelect` 另列 `OURS_ONLY_SUBPATHS`（防官方同名文件重铺覆盖，2026-12-25 补）；`GalGameTask` 另有 host_patches 登记 |
 | stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 74 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + cards/variants 15 张） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
-| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 165 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
+| 内置插件 | 2 个插件 | `working/ok_import/ok_coco_battle`（v3.0.2，内置 166 文件与插件仓一致）；`ok_team_workshop`（v1.3.1，12 文件） | `PRESERVE` + 插件仓两步同步（§13/§13b） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 9 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | 18 py + 9 md（另有 `tools/tests` 10 py、`docs/release-notes` 34 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
-## 二、上游原文件改动（17 个，全部已登记 host_patches）
+## 二、上游原文件改动（18 个，全部已登记 host_patches）
 
-登记表 `tools/host_patches/manifest.json` 共 18 条：17 条针对上游存在文件 + 1 条
+登记表 `tools/host_patches/manifest.json` 共 19 条：18 条针对上游存在文件 + 1 条
 `src/task/GalGameTask.py`（上游 v3.8.39 已删除，按维护者 2026-12-24 要求保留，转为保护文件）。
 每条含 `base_sha1`（官方 zip 内容 LF 归一）与 `patched_sha1`，副本在 `tools/host_patches/files/<path>`。
 
@@ -53,6 +53,7 @@
 | 15 | `ok/ui/qt/about/AboutTab.py` | v4.0.1.14：About 页「相关项目」只保留 `ok-script` / `ok-script 应用模板` + 鸣潮相关项目（`ok-ww（原版）`→ok-oldking/ok-wuthering-waves、`ok_coco_battle`、`ok-team-workshop-GB`、`okwwgb-plugin-guide`），移除其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）；`_other_projects` 列表改写，其余逻辑（与本项目 github 同 URL 过滤/卡片布局）不变 |
 | 16 | `src/task/AutoPickTask.py` | v4.0.1.14：`combat_task()` 按类找不到自动战斗任务时退回 `executor.get_task_by_class_name('AutoCombatTask')`（战斗提供者把宿主 AutoCombatTask 换成 coco_src 任务，类对象不同）；新增 `_check_abyss_start(combat, has_f)` 在 combat 为 None 时返回 False——修「自动拾取开启后被自动关掉」（`'NoneType' object has no attribute 'check_abyss_start'`，触发器异常被 TaskExecutor disable） |
 | 17 | `src/task/BaseCombatTask.py` | v4.0.1.14：`switch_healer_enabled` 在 `owns_switch_healer_config=False` 时按类查 `AutoCombatTask` 失败（同上被 coco 任务替换）→ 加 `get_task_by_class_name('AutoCombatTask')` 兜底，否则宿主任务读不到「Switch to Healer before and after Combat」 |
+| 18 | `src/task/DailyTask.py` | v4.0.1.14：每日任务附加「Teleport and Farm 4C Echo」在 coco 接管（宿主 FarmEchoTask 被换成 `coco_src.combat_tasks.FarmEchoTask`）后 `get_task_by_class(FarmEchoTask)` 返回 None → `.config` / `run_task_by_class` 抛 AttributeError；新增 `farm_echo_task()`（按类找不到时 `executor.get_task_by_class_name('FarmEchoTask')` 兜底）与 `run_farm_echo_task()`（用解析到的实例跑、`info` 共享/还原同 `run_task_by_class`），`validate_additional_tasks` 对 None 容错；`run_additional_tasks` 改走 `run_farm_echo_task` |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
@@ -86,7 +87,7 @@
 - `working/assets/char_heads/` 74 张 png（根目录 59 张含 `Anna.png` + cards/variants 15 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB v1.3.1 内置副本（12 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet/WorkshopExtras/vendor/CustomCharLoader + manifest/CHANGELOG/NOTICE/LICENSE/docs；含导入前 COCO 引擎干跑 + 静态属性预检）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（165 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.2 内置副本（166 文件，含 `assets/templates/` 三张 Anna 特征模板、`coco_src/combat_tasks.py` 桥接层、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
@@ -228,3 +229,8 @@
   （manifest 18 条 = 17 上游文件 + GalGameTask 保留），新测 `test_autopick_combat_lookup.py` 5 项；②悬浮按键框等插件设置
   重启被重置——`ok/util/GlobalConfig.py` `_keep_saved_plugin_basic_options()` 建 Config 前保留已保存插件键（sha 重算），
   新测 `test_basic_options_persist.py` 4 项。
+  同日 16:40 增补（同属 v4.0.1.14 待审核）：①跑轴复盘「删除本局…」——插件 `AxisRecorderTab.py` 继承镜像页并插菜单项 +
+  `coco_src/run_cleanup.py` 把当前一局（`.jsonl`/`.media`/`.media.idx`/`.game.json`/`.video.json`）移到回收站
+  （`SHFileOperationW` FOF_ALLOWUNDO；导入包删最后一局连包回收；只删记录目录内合法局文件），新测 `tests/test_run_cleanup.py` 8 项；
+  ②每日任务附加刷 4C 查找兜底——`src/task/DailyTask.py` 新登记 host_patches 第 18 条（manifest 19 条 = 18 上游文件 +
+  GalGameTask 保留），新测 `tools/tests/test_daily_farm_echo_lookup.py` 6 项；内置插件 165→166 文件。

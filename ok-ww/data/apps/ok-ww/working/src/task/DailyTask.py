@@ -235,11 +235,40 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.screenshot('DailyEcho_return_failed')
         return completed
 
+    def farm_echo_task(self):
+        """找刷4C任务实例。v4.0.1.13 起刷 4C 由 ok_coco_battle 的 coco 任务接管（战斗提供者把宿主原生
+        FarmEchoTask 原地换成 coco_src.combat_tasks.FarmEchoTask，类对象不同）：按类找不到时退回按类名找
+        执行器里的任务，插件启用/停用两种状态都可用。"""
+        task = self.get_task_by_class(FarmEchoTask)
+        if task is None:
+            finder = getattr(self.executor, 'get_task_by_class_name', None)
+            if finder is not None:
+                task = finder('FarmEchoTask')
+        return task
+
+    def run_farm_echo_task(self):
+        """同 run_task_by_class(FarmEchoTask)，但用 farm_echo_task() 解析到的实例（coco 任务也能跑）。"""
+        task = self.farm_echo_task()
+        if task is None:
+            self.log_error('run_task_by_class FarmEchoTask: task not found')
+            return
+        old_info = task.info
+        task.info = self.info
+        try:
+            task.run()
+        except TaskDisabledException:
+            raise
+        except Exception as e:
+            self.log_error(f'run_task_by_class {FarmEchoTask}', e)
+            raise
+        finally:
+            task.info = old_info
+
     def validate_additional_tasks(self):
         additional_tasks = self.config.get(ADDITIONAL_TASKS) or []
         if TELEPORT_AND_FARM_4C_ECHO in additional_tasks:
-            farm_echo_task = self.get_task_by_class(FarmEchoTask)
-            if farm_echo_task.config.get('Teleport to Boss', 'No') == 'No':
+            farm_echo_task = self.farm_echo_task()
+            if farm_echo_task is not None and farm_echo_task.config.get('Teleport to Boss', 'No') == 'No':
                 raise Exception(
                     self.tr(
                         'Teleport and Farm 4C Echo requires "Teleport to Boss" to be enabled in Farm Echo Task.'
@@ -285,7 +314,7 @@ class DailyTask(EchoBoxMixin, WWOneTimeTask, BaseCombatTask):
             self.check_discarded_echo()
         if TELEPORT_AND_FARM_4C_ECHO in additional_tasks:
             self.log_info(self.tr('Daily task completed, start teleport to farm 4C echo'), notify=True)
-            self.run_task_by_class(FarmEchoTask)
+            self.run_farm_echo_task()
 
     def check_weekly_garden(self):
         self.info_set('current task', 'check weekly garden')

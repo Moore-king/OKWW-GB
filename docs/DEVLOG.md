@@ -1,4 +1,21 @@
 2026-12-26 v4.0.1.14（刷 4C「重新挑战」点击被吞后复核重试；内置 ok_coco_battle v3.0.2）：
+- 16:40 增补（同属 v4.0.1.14 待审核，维护者 16:48 指示）：
+  ① 跑轴复盘「删除本局…」：跑轴记录原本无删除 UI（只有 ⋯→清空导出原图 清 export/）；插件根 `AxisRecorderTab.py`
+  继承镜像页、在 more_menu 的 clear_action 前插 `QAction('删除本局…')`（load 后按有无当前局启用；确认框写明时间/队伍；
+  run.end is None 且 _recording() 时拒删；删后 refresh）；`coco_src/run_cleanup.py` 的 `run_related_files` 收 `.jsonl`+
+  `.media`+`.media.idx`+`.game.json`(+`.video.json`)，`delete_run` 校验记录目录/文件名后调 `recycle_paths`
+  （Win32 `SHFileOperationW` FOF_ALLOWUNDO|NOCONFIRMATION|SILENT|NOERRORUI → 回收站可还原）；导入包最后一局连包回收；
+  新测 `tests/test_run_cleanup.py` 8 项；维护者机 logs/axis_runs 现有 3 局（155913/160034/160552，12 文件）已按指示
+  移入回收站（`_tab_prefs.json` 保留）。
+  ② 宿主 `src/task/DailyTask.py`：coco 提供者接管后 `get_task_by_class(宿主 FarmEchoTask)` 返回 None →
+  附加任务「Teleport and Farm 4C Echo」的 validate/run 会 AttributeError；加 `farm_echo_task()` 类名兜底 +
+  `run_farm_echo_task()`（info 共享/还原同 run_task_by_class），validate 容忍 None；host_patches 第 18 条（manifest 19 条 =
+  18 上游文件 + GalGameTask 保留）；新测 `tools/tests/test_daily_farm_echo_lookup.py` 6 项。
+  ③ 审计确认：上游 coco-ww 最新 release v2.0.10（2026-12-23）== 工作区副本；sync_upstream 143/142：
+  109 clean + 19 adapted + 15 skipped + 0 upstream-new/mirror-only；角色 66 个镜像文件齐全（宿主 61 全是子集）；
+  自动战斗触发器 / 刷4C / 深塔 / 矩阵 / 海墟 走 coco 引擎；宿主 TacetTask(无音区)/NightmareNestTask/CultivationTask/
+  DomainTask/FarmMapTask 仍走宿主 ok-ww BaseCombatTask.combat_once + 宿主角色 perform()（非 coco），向维护者如实说明；
+  工坊 `ok-team-workshop-GB` 本地 main 补上 `origin/main` upstream 跟踪。
 - 16:05 增补（维护者反馈，同属 v4.0.1.14 待审核）：
   ① 自动拾取开启后自动关掉（日志包 Time Tracker-log-20261226-155749，v4.0.1.14 实测）：任务页连弹
   `'NoneType' object has no attribute 'check_abyss_start'`，`AutoPickTask.run` 里
