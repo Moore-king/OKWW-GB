@@ -1,3 +1,21 @@
+2026-12-27 21:10 v4.0.2.01 补丁（同版本重建待审核）：内置 ok_cube_duel 升 v1.2.3（作者 20:5x 更新）+ 云游戏文案/NOTICE
+- 维护者 21:04 发来 ok-cube-duel-1.2.3.zip；对比本地适配版 v1.2.2：上游 1.2.3 zip 42 文件（重新带入 plugin_updater.py、缺 LICENSE），
+  变更 CubeDuelBattleTask.py / manifest.json / vision/actuator.py / vision/regions.py / README；`.01` 从未推送/发布（远端 master 仍 835143a），
+  故同号重建 `.01` 不另升 `.02`。
+- 本地仓 `ok-cube-duel`：基线 `a764ac3`（上游 1.2.3 原样）+ 适配 `0fe8f9b`（删 plugin_updater.py + 两处 install_updater_ui、保留 MIT LICENSE、README 适配说明 v1.2.3）；
+  内置副本同步 42 文件 `diff -rq` 零差异（OKWW 提交 `7073683`）；默认关不变。
+- 上游 1.2.3 变化：CubeDuelBattleTask — 中途接管 `_joined_mid_turn` 含 ANIMATION_WAIT；首投清零加 `len(active_dice) >= 6`；
+  补点重试按 3D 骰子命中区改 Y=0.470/0.452 + `down_time=0.065/0.05`；0 骰 SETTLE / REROLL 未验证时安全拦截；
+  去掉「未选中」hint 拒绝（`score_rose_cleanly` 分数干净上涨时不信过期 toast）；vision/actuator click_norm/select_dice 加 `down_time`（旧 click_relative 抛 TypeError 时退回旧签名）；
+  vision/regions DICE_ROW_Y 0.45→0.462；manifest 1.2.3。
+- 文档：CHANGELOG v4.0.2.01 / README 当前行 / NOTICE（cube 1.2.3）/ PACKAGE / vs-upstream v4.0.2.01 条 / release-notes v4.0.2.01（加 cube 1.2.3 条）；
+  DEVLOG / 工作流程状态块 / 历史复盘 §41 / 记忆。
+- 验证（全量重跑）：单测 210 全过（54+135+21）；compileall / sync_framework --check / check_runtime_deps / check_version 通过；四套 E2E（重建 .01 包）全 PASS
+  （upgrade --old-zip 归档/.00 ranged+full hard_diffs=0 soft_diffs=5）；zip 内实测：cube manifest 1.2.3、包内 41 cube 文件、无 plugin_updater、
+  新逻辑标记全在、NOTICE/CHANGELOG 1.2.3、相对 .00 9 文件内容变、文件集合零增删；share/update 与 .00 同文件集合。
+- 重建（覆盖旧 .01 未发布产物）：share 319,128,112 B sha256 `fe77c854…` + sidecar 95 B；update 319,125,382 B sha256 `a7d3e99c…`；index 1,308 B。
+- 未推送/未打 tag/未发 Release/未动镜像；清理候选（归档/.15 超期）未动。
+
 2026-12-27 18:05 v4.0.2.01 修订位（云游戏入口文案去掉「需要 Win11」+ 包内 NOTICE 修正版入包；待维护者审核）：
 - 维护者 17:55 指出设备下拉「浏览器 · 云游戏(需要Win11并安装Chrome或Edge)」表述有误（Win10/11 都可用）。
   核实：文案来自上游官方 v4.0.2 config.py `browser.nick` 原文；默认 `capture='webrtc'`，`update_browser_device` /
