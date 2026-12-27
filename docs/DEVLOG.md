@@ -1,3 +1,16 @@
+2026-12-27 21:15 v4.0.2.01 补丁（按官方 Release 说明对齐 v1.2.3 口径；待审核）：
+- 维护者贴上游 GitHub Release：tag `v1.2.3` / commit `609c2b8`「PC 端 WGC + PostMessage 兼容性与选骰稳定性修复」4 点。逐条对代码核对全已落码：
+  ① 校准 3D 骰子点击中心与按压时长（DICE_ROW_Y 0.45→0.462，选骰按压 20ms→50ms/补点 65ms，两次补点微调纵坐标 0.470→0.452）；
+  ② 残局（<6 颗）回合得分不误清零（仅整盘 >=6 颗首掷触发去重，_joined_mid_turn 含 ANIMATION_WAIT）；
+  ③ 顶部淡出旧「当前未选中任何得分组合」提示不误杀正常选骰（score_rose_cleanly）；
+  ④ 空选（0 颗）也拦截盲目结算 + `[选骰安全拦截]` 日志输出实测分/目标分。
+- 文档按官方 4 点重写：CHANGELOG v4.0.2.01 cube 条（补 tag v1.2.3 / commit 609c2b8）、README 当前行、release-notes/v4.0.2.01.md、
+  OKWWGB-vs-upstream v4.0.2.01 条；提交 `3f8ec17`。
+- 因包内 CHANGELOG.md 改动再次同号重建 `.01`：share 319,128,362 B sha256 `6e1d1798…` + sidecar 95 B；update 319,125,632 B sha256 `741e4e74…`；
+  index 1,629 B；zip 实测 CHANGELOG 含 `609c2b8` / `0.470→0.452` / `20ms 提升至 **50ms**`，cube 1.2.3 无 updater。
+- 验证：四套 E2E（重建 .01 包）全 PASS（upgrade `.00→.01` ranged+full `hard_diffs=0 soft_diffs=5`）；单测 210 不变（上一轮全过）；
+  `check_release_ready` 40/40；仍未推送/未打 tag/未发 Release/未动镜像。
+
 2026-12-27 21:10 v4.0.2.01 补丁（同版本重建待审核）：内置 ok_cube_duel 升 v1.2.3（作者 20:5x 更新）+ 云游戏文案/NOTICE
 - 维护者 21:04 发来 ok-cube-duel-1.2.3.zip；对比本地适配版 v1.2.2：上游 1.2.3 zip 42 文件（重新带入 plugin_updater.py、缺 LICENSE），
   变更 CubeDuelBattleTask.py / manifest.json / vision/actuator.py / vision/regions.py / README；`.01` 从未推送/发布（远端 master 仍 835143a），
