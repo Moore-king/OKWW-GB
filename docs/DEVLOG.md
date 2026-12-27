@@ -1,3 +1,23 @@
+2026-12-27 18:05 v4.0.2.01 修订位（云游戏入口文案去掉「需要 Win11」+ 包内 NOTICE 修正版入包；待维护者审核）：
+- 维护者 17:55 指出设备下拉「浏览器 · 云游戏(需要Win11并安装Chrome或Edge)」表述有误（Win10/11 都可用）。
+  核实：文案来自上游官方 v4.0.2 config.py `browser.nick` 原文；默认 `capture='webrtc'`，`update_browser_device` /
+  `start_browser` 的 WGC 门禁仅对非 webrtc 生效（`WGC_NO_BORDER_MIN_BUILD=20348` 只卡 wgc 模式），Win10/Win11 均可用。
+- 改动：`config.py` `browser.nick` →「云游戏(Win10/11 可用，需安装Chrome或Edge)」；版本行 `v4.0.2.00`→`v4.0.2.01`
+  （working/config.py、app.json、tools/host_patches/files/config.py、E2E 三脚本默认包名）；host_patches manifest config.py
+  `patched_sha1` `e080fc01…`→`e8baa43a…`（note 补记）；19 条补丁副本/哈希校验全过。
+- 文档：CHANGELOG v4.0.2.01、README 当前行、docs/release-notes/v4.0.2.01.md、OKWWGB-vs-upstream 头+v4.0.2.01 条、PACKAGE 示例；
+  上轮修正的 NOTICE.md（基线 v4.0.2 / coco 3.0.4 / cube 1.2.2）随 `.01` 正式入包（`.00` 包内旧文本问题就此收口）。
+- 验证：单测 210（宿主 54 + 插件 135 + 工坊 21）全过；`compileall`/`sync_framework --check`/`check_runtime_deps`/`check_version` 通过；
+  E2E isolated_host 增 `browser_device` 快照 + 断言（`capture=webrtc`、nick 无 Win11、含 Chrome/Edge）PASS；
+  switch_persist PASS；updater_local PASS；upgrade `.00`→`.01` ranged+full `hard_diffs=0 soft_diffs=5` PASS；
+  zip 内实测 config `v4.0.2.01` / 新 nick（旧文案不在）/ app.json `.01` / NOTICE 新文本（旧 `3.0.2`/`1.2.1` 不在）/ cube 1.2.2 无 updater / coco 3.0.4；
+  share 与 `.00` 文件集合零增删。
+- 构建：share `OKWW-GB_v4.0.2.01_share.zip` 319,127,413 B sha256 `2489408b…` + sidecar 95 B；update `OKWW-GB_v4.0.2.01_update.zip`
+  319,124,683 B sha256 `c9922c86…`；index 745 B（deltas []，full 指向 `.01` update）。
+- 归档：`.00` 三文件移入 `归档/OKWW-GB_v4.0.2.00_本地旧构建/`；dist 只留 `.01` 四文件；**新清理候选（未动）**：`归档/OKWW-GB_v4.0.1.15_本地旧构建/`
+  （归档现 `.15`/`.16`/`.00`，按只留最近 2 个 `.15` 超期）。
+- 本地提交：`a7ad323`（.01 文案+版本+文档）+ `c0c7107`（E2E 断言）；未推送/未打 tag/未发 Release/未动镜像。
+
 2026-12-27 15:45 v4.0.2.00 发版轮（维护者 15:43「审核通过」）：
 - 推送：OKWW-GB master `984c0b9`；tag `v4.0.2.00` → `7cad525`（构建提交）；插件仓文档 `4a4b9cd`（总账注明随 v4.0.2.00 内置）。
 - `publish_release.py --tag v4.0.2.00 --yes` 成功：https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.2.00 四资产
