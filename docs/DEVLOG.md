@@ -1,3 +1,14 @@
+2026-12-27 15:45 v4.0.2.00 发版轮（维护者 15:43「审核通过」）：
+- 推送：OKWW-GB master `984c0b9`；tag `v4.0.2.00` → `7cad525`（构建提交）；插件仓文档 `4a4b9cd`（总账注明随 v4.0.2.00 内置）。
+- `publish_release.py --tag v4.0.2.00 --yes` 成功：https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.2.00 四资产
+  share 319,127,008 B `86e77a7e…` / update 319,124,278 B `a88ed7fd…` / sidecar 95 B / index 1,988 B；API latest 四资产 size+sha256 digest 与本地逐个相等。
+- 镜像 `sync_mirrors.py`：master+tag 推 CNB/AtomGit、四资产传两镜像 stable 全 `[OK]`；三源独立复核 PASS（不复用 sync 输出）：
+  GitHub API latest 四资产 size+digest 本地相等；CNB/AtomGit stable `.00` 四资产 size 相等；两镜像 index(1,988 B)/sidecar(95 B) 下载逐字节等于本地；
+  两镜像 share/update 全量流式 sha256 与本地相等（319,127,008 / 319,124,278 B）；ls-remote 三源 master `984c0b9`、tag `7cad525` 一致。
+- 文档整理：`开发者工作流程.md` 状态块改已发布、§2.1 一页改动记录更新到 v4.0.2.00（基线 v4.0.2、18 上游改动/328 自有跟踪、restore、cube v1.2.2、
+  ok_coco_battle v3.0.4 + 指向插件 `适配改动总账.md`）、索引增 §38；本文件发版记录；`OKWWGB-vs-upstream.md` 补发布状态/哈希；
+  历史复盘 §38；插件总账 `4a4b9cd` 注明随 v4.0.2.00 内置并同步内置副本。`check_release_ready` 干净树 40/40、四仓干净。
+
 2026-12-27 15:05 v4.0.2.00（同步官方 ok-ww v4.0.2）+ 内置 ok_cube_duel v1.2.2（待维护者审核）：
 - 维护者 14:51：ok-ww 官方更新 v4.0.2 开始同步；ok-cube-duel 作者更新 v1.2.2 记得更新；coco-ww v4.0.11 更新内容再检查 ok_coco_battle；另「可以」确认清理候选。
 - 清理执行（SHFileOperationW 回收站 rc=0 aborted=0）：`归档/OKWW-GB_v4.0.1.13_本地旧构建/`（3 文件）与 `ok_coco_battle/dist/ok_coco_battle-3.0.0.zip(+sha)` 已回收，复核不存在；归档剩 .14/.15，插件 dist 剩 3.0.1/3.0.2/3.0.4。
