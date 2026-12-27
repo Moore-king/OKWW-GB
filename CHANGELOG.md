@@ -19,7 +19,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 **修正：云游戏入口文案去掉「需要 Win11」；内置「命运博弈」升 v1.2.3；包内第三方声明更新**
 
 - 云游戏设备名称由「云游戏(需要Win11并安装Chrome或Edge)」改为「云游戏(Win10/11 可用，需安装Chrome或Edge)」：浏览器云游戏通过本机 Chrome / Edge 运行、默认 WebRTC 抓帧（不依赖 WGC），Windows 10 与 Windows 11 均可使用；上游旧文案为遗留表述。改动在 `config.py` 的 `browser.nick`（宿主补丁副本 `tools/host_patches/files/config.py` 同步，`patched_sha1` `e080fc01…` → `e8baa43a…`）。
-- 内置 `ok-cube-duel` 升 **v1.2.3**（上游 Ryshcyn）：动画等待（ANIMATION_WAIT）阶段也识别为中途接管；首投判定加「场上骰子 ≥6 颗」条件，少骰不误清分数；选骰补点改按 3D 骰子命中区微调 Y（0.470 / 0.452）并加长按压（0.065 / 0.05s），PC 点击更稳；未验证时对 0 骰结算/重投做安全拦截、不盲目操作；分数干净上涨时不再被过期的「未选中」提示误判为非法选骰；骰子行识别基准 `DICE_ROW_Y` 0.45→0.462。适配复做：删 `plugin_updater.py` 与 `install_updater_ui`、保留 MIT `LICENSE`、README 适配说明更新（内置 42 文件与工作区本地仓 `ok-cube-duel` 逐文件一致，基线 `a764ac3` + 适配 `0fe8f9b`）。
+- 内置 `ok-cube-duel` 升 **v1.2.3**（上游 Ryshcyn，Release tag `v1.2.3` / commit `609c2b8`；PC 端 WGC + PostMessage 兼容性与选骰稳定性修复）：① `DICE_ROW_Y` 从上沿 0.45 校准到 3D 骰子几何中心 **0.462**，选骰按压时长由默认 20ms 提升至 **50ms**（补点重试 **65ms**），并在两次补点重试时于骰子内部微调纵坐标（**0.470→0.452**），降低 PC 端后台 PostMessage 偶发漏点概率；② 残局（<6 颗骰子）回合得分不再被误清零（仅整盘 ≥6 颗骰子的首掷才触发 `turn_score` 去重清零，`_joined_mid_turn` 兼容 `ANIMATION_WAIT`，防动画帧接管/中途重入误判）；③ 新点击已使本回合得分正常上涨且无红框无效态时，不再被正在淡出的旧「当前未选中任何得分组合」提示误拦（`score_rose_cleanly`）；④ 空选（0 颗选中）同样拦截盲目「结算」，`[选骰安全拦截]` 日志直接输出实测分与目标分。适配复做：删 `plugin_updater.py` 与 `install_updater_ui`、保留 MIT `LICENSE`、README 适配说明更新（内置 42 文件与工作区本地仓 `ok-cube-duel` 逐文件一致，基线 `a764ac3` + 适配 `0fe8f9b`）。
 - 包内 `NOTICE.md` 更新为 2026-12-27 修正版（官方 v4.0.2 基线、内置 ok_coco_battle v3.0.4 / ok-cube-duel v1.2.3 / 云鸣潮视角锁 v1.0.0；v4.0.2.00 包内仍是旧版文本）。
 - 版本号 `v4.0.2.01`：`working/config.py`、`app.json`、`host_patches/files/config.py`、E2E 默认包名同步。
 - 其余内容与 v4.0.2.00 相同（官方 ok-ww v4.0.2 同步、ok_coco_battle v3.0.4；内置 ok_cube_duel 已由 v1.2.2 升到 v1.2.3）。
