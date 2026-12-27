@@ -19,8 +19,8 @@
 
 | | |
 |---|---|
-| **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v4.0.1（整合层对上游文件的已登记补丁见 [docs/OKWWGB-vs-upstream.md](docs/OKWWGB-vs-upstream.md)；新增功能以插件形式加入） |
-| **附带** | 队伍工坊插件 [1.2.x](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
+| **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v4.0.2（整合层对上游文件的已登记补丁见 [docs/OKWWGB-vs-upstream.md](docs/OKWWGB-vs-upstream.md)；新增功能以插件形式加入） |
+| **附带** | 队伍工坊插件 [1.3.1](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
 | **形态** | 便携目录，解压即用；自带 Python 3.12 运行时，不需要装环境 |
 | **更新** | 软件内一键更新（v3.8.28.11 起，GitHub → CNB → AtomGit 三源自动切换）；手动整包保留为兜底 |
 
@@ -53,7 +53,7 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 
 ## 下载与首次启动
 
-1. 到 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `OKWW-GB_v<版本>_share.zip`（约 318 MB）；
+1. 到 [Releases](https://github.com/Moore-king/OKWW-GB/releases/latest) 下载 `OKWW-GB_v<版本>_share.zip`（约 304 MB）；
 2. 解压到**纯英文路径**，例如 `D:\OKWW-GB`；不要放桌面、中文路径、OneDrive 同步目录；
 3. 双击 `OKWW-GB 启动.cmd`，UAC 点“是”。
 
@@ -83,7 +83,7 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 **方式一：解压到新目录（出问题能退回旧版）**
 
 1. 退出正在运行的程序；
-2. 从 [Releases](https://github.com/Moore-king/OKWW-GB/releases) 下载新版 zip，解压到一个**新的空目录**，例如 `D:\OKWW-GB-v4.0.1.12`；
+2. 从 [Releases](https://github.com/Moore-king/OKWW-GB/releases) 下载新版 zip，解压到一个**新的空目录**，例如 `D:\OKWW-GB-v4.0.2.00`；
 3. 想保留原来的设置和配队，从旧包复制这三样到新包的相同位置（都在 `ok-ww\data\apps\ok-ww\working\` 下）：
    - `configs\` —— 界面设置、`Basic Options.json`、自定义队伍
    - `ok_import\` —— 导入的配队与插件数据（工坊里的队伍）
@@ -129,7 +129,7 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 | 进程与窗口 | 原名 | 中性名（影子路径/宿主名按安装路径派生；窗口标题/互斥体等随 seed 每次启动轮换） |
 | 输入方式 | 前台 / 后台常规 API | 后台私有 syscall + 拟人化随机节奏（落点散布 / 间隙与按键时长随机 / 任务等待浮动） |
 | 更新 | 自动更新（源=官方/MirrorChyan） | 自动更新（v3.8.28.11 起，源=本仓库+CNB/AtomGit 镜像，不会被上游冲掉） |
-| 版本号 | `v4.0.1` | `v4.0.1.NN`（两位修订位） |
+| 版本号 | `v4.0.2` | `v4.0.2.NN`（两位修订位） |
 
 游戏逻辑与识别模型以官方为准；差异来自三层：已登记的上游文件补丁（逐条见
 [docs/OKWWGB-vs-upstream.md](docs/OKWWGB-vs-upstream.md)）、运行时补丁（stealthfw）、
@@ -141,8 +141,8 @@ OKWW-GB 插件开发手册 & 共建指南（含最小插件模板）。准则：
 OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 ```
 
-- 上游发新版（如 v4.0.1）→ 本项目同步，版本变 **v4.0.1.00**，修订位归零；
-- 上游不变、本项目修改 → 修订位递增：**v4.0.1.01**、`v4.0.1.02`……上限 `.99`。
+- 上游发新版（如 v4.0.2）→ 本项目同步，版本变 **v4.0.2.00**，修订位归零；
+- 上游不变、本项目修改 → 修订位递增：**v4.0.2.01**、`v4.0.2.02`……上限 `.99`。
 
 修订位**固定两位、不补第三位**：tag 和文件列表都按字符串排序，单位数时 `.10` 会排到 `.9`
 前面，看起来像版本乱序；两位之后 `.09` 在 `.10` 前面，字符串序与数值序一致。到 `.99` 就

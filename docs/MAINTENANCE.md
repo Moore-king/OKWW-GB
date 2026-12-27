@@ -6,8 +6,8 @@
 ## 从官方整包升级
 
 ```bat
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip"        :: 先预览
-python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v3.8.28.zip" --apply :: 再执行
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v4.0.2.zip"        :: 先预览
+python tools\upgrade_from_zip.py "ok-ww-win32-China-full-v4.0.2.zip" --apply :: 再执行
 :: 若包内没有官方已删的本地文件，脚本会拦截；确认要删再加 --allow-delete
 python -m stealthfw prepare --force        :: 在 working 目录下，重建影子启动器
 python tools\sync_framework.py             :: 部署源同步（CI 会检查）
@@ -16,7 +16,7 @@ python tools\check_runtime_deps.py         :: 新增功能依赖是否齐（缺�
 python tools\stealth_selfcheck.py --skip-host  :: 隐蔽层 23 项自检（须全 PASS）
 python tools\build_share_zip.py            :: 产出 dist\OKWW-GB_v<版本>_share.zip + .sha256
 git push                                   :: 源码先推 master；Release 要等维护者当轮确认
-python tools\publish_release.py --tag v4.0.1.11  :: 发布正文取 docs\release-notes\<tag>.md，自动传资产
+python tools\publish_release.py --tag v4.0.2.00  :: 发布正文取 docs\release-notes\<tag>.md，自动传资产
 ```
 
 > 以上构建/自检命令**必须用仓库内置运行时**跑：
@@ -66,7 +66,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 ```
 
 - 上游发新版 → 本项目同步，版本变 `v<官方>.00`，修订位归零；
-- 上游不变、本项目修改 → 修订位 +1：`v3.8.28.01`、`v3.8.28.02`……上限 `.99`，
+- 上游不变、本项目修改 → 修订位 +1：`v4.0.2.01`、`v4.0.2.02`……上限 `.99`，
   到上限必须升上游版本，**不允许**出现第三位修订（字符串序会再次错乱）。
 
 规则的唯一实现在 `tools/version_rule.py`，`upgrade_from_zip.py` 与 CI 都走它；
