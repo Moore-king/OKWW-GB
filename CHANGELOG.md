@@ -12,7 +12,16 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.2.00**（上游基线 ok-ww v4.0.2，2026-12-27 更新）
+当前版本：**v4.0.2.01**（上游基线 ok-ww v4.0.2，2026-12-27 更新）
+
+## v4.0.2.01 — 2026-12-27
+
+**修正：云游戏入口文案去掉「需要 Win11」；包内第三方声明更新**
+
+- 云游戏设备名称由「云游戏(需要Win11并安装Chrome或Edge)」改为「云游戏(Win10/11 可用，需安装Chrome或Edge)」：浏览器云游戏通过本机 Chrome / Edge 运行、默认 WebRTC 抓帧（不依赖 WGC），Windows 10 与 Windows 11 均可使用；上游旧文案为遗留表述。改动在 `config.py` 的 `browser.nick`（宿主补丁副本 `tools/host_patches/files/config.py` 同步，`patched_sha1` `e080fc01…` → `e8baa43a…`）。
+- 包内 `NOTICE.md` 更新为 2026-12-27 修正版（官方 v4.0.2 基线、内置 ok_coco_battle v3.0.4 / ok-cube-duel v1.2.2 / 云鸣潮视角锁 v1.0.0；v4.0.2.00 包内仍是旧版文本）。
+- 版本号 `v4.0.2.01`：`working/config.py`、`app.json`、`host_patches/files/config.py`、E2E 默认包名同步。
+- 其余内容与 v4.0.2.00 相同（官方 ok-ww v4.0.2 同步、内置 ok_cube_duel v1.2.2、ok_coco_battle v3.0.4）。
 
 ## v4.0.2.00 — 2026-12-27
 

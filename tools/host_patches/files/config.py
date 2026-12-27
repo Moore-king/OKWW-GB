@@ -9,7 +9,7 @@ from src.task.process_feature import process_feature
 from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
-version = "v4.0.2.00"
+version = "v4.0.2.01"
 
 
 def _find_most_recently_run_pc_exe():
@@ -479,7 +479,7 @@ config = {
         # Keep SDR video in the compositor; direct video overlays clip WGC colors on HDR displays.
         'args': ['--webrtc-ip-handling-policy=default', '--force-color-profile=srgb',
                  '--disable-direct-composition'],
-        'nick': '云游戏(需要Win11并安装Chrome或Edge)',
+        'nick': '云游戏(Win10/11 可用，需安装Chrome或Edge)',
     },
     'window_size': {
         'width': 1200,
