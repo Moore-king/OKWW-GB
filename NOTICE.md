@@ -11,7 +11,7 @@
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
 | 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.3.1 |
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.4（coco_src 命名空间） |
-| ok-cube-duel 插件 | https://github.com/Ryshcyn/ok-cube-duel | MIT | 随包版本 1.2.3（适配版：移除插件自更新） |
+| ok-cube-duel 插件 | https://github.com/Ryshcyn/ok-cube-duel | MIT | 随包版本 1.2.5（适配版：移除插件自更新） |
 | ok-cloud-pointer-lock 插件 | https://github.com/Ryshcyn/ok-cloud-pointer-lock | MIT | 随包版本 1.0.0（适配版：移除插件自更新、默认关闭） |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 集成、已登记的上游文件补丁、运行时补丁、配置与文档 |
 
@@ -23,7 +23,7 @@
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
 ②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
-隐蔽层、启动器与文档）；③内置插件（工坊 1.3.1、ok_coco_battle 3.0.4、ok-cube-duel 1.2.3、ok-cloud-pointer-lock 1.0.0）。
+隐蔽层、启动器与文档）；③内置插件（工坊 1.3.1、ok_coco_battle 3.0.4、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0）。
 识别模型与其余游戏逻辑保持上游原样。
 
 ## 二、修改记录（相对官方 ok-ww v4.0.2）
@@ -53,7 +53,7 @@
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.3.1，12 文件）、
    `ok_import/ok_coco_battle/`（v3.0.4，167 文件），与各自独立仓库逐文件一致；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
-   `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.3，42 文件，命运博弈自动对局，默认关）、
+   `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.5，42 文件，命运博弈自动对局，默认关）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
 5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.2 补齐所需库）；不含 pip 的

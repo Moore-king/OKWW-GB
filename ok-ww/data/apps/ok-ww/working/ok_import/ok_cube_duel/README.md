@@ -14,7 +14,7 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
   <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license">
 </a>
 <a href="https://github.com/Ryshcyn/ok-cube-duel/releases">
-  <img src="https://img.shields.io/badge/version-v1.2.3-orange.svg" alt="release">
+  <img src="https://img.shields.io/badge/version-v1.2.5-orange.svg" alt="release">
 </a>
 <img src="https://img.shields.io/badge/OK--WW-v3.8.4%2B-brightgreen.svg" alt="ok-ww">
 <img src="https://img.shields.io/badge/platform-Windows-blue.svg" alt="platform">
@@ -26,7 +26,7 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
 
 ## 🔧 OKWW-GB 适配版说明
 
-本目录是 **OKWW-GB 内置副本**（上游 [Ryshcyn/ok-cube-duel](https://github.com/Ryshcyn/ok-cube-duel) v1.2.3，MIT），
+本目录是 **OKWW-GB 内置副本**（上游 [Ryshcyn/ok-cube-duel](https://github.com/Ryshcyn/ok-cube-duel) v1.2.5，MIT），
 随 OKWW-GB 发行包整包分发与更新：
 
 - 已移除插件自更新（`plugin_updater.py` 与插件页「更新插件」按钮）——插件不再自行从 GitHub 下载并覆盖
@@ -34,7 +34,7 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
 - 上游发行 zip 未附许可证文件，此处按上游仓库补入 MIT `LICENSE`；
 - 任务默认状态与上游一致（默认关闭，在任务页自行开启）。
 
-其余功能与上游 v1.2.3 相同。
+其余功能与上游 v1.2.5 相同。
 
 ---
 
