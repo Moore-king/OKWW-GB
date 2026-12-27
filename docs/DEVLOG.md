@@ -10,7 +10,15 @@
   上游改动 22 文件（AutoLoginTask/BaseWWTask/CultivationTask/DomainTask/EchoBoxMixin/MultiAccount*/ok/__init__/child_session/ok pyd/window 等），对照上一发布版无删除/无计划外新增。
 - `stealth/restore/` 14 文件按官方 v4.0.2 zip 原版 LF 归一重建（旧档停在 v3.8.37；重建后逐文件与 zip 归一零差异）。
 - 版本 .00：working/config.py、app.json、host_patches files/config.py、E2E 默认 zip/last_version 改 `v4.0.2.00/.00`；CHANGELOG/README/NOTICE（基线 v4.0.2、cube v1.2.2）/PACKAGE/vs-upstream/release-notes/v4.0.2.00.md。
-- 验证（代码层）：`compileall` / `check_runtime_deps` / `sync_framework --check` / `check_version` 通过；宿主 54 + 插件 135 + 工坊 21 = 210 全过。
+- 验证（全量）：`compileall` / `check_runtime_deps` / `sync_framework --check` / `check_version` 通过；宿主 54 + 插件 135 + 工坊 21 = **210** 全过；
+  四套 E2E（用 `.00` 新包）全 PASS：isolated_host（四内置插件 + 默认关 + keybar 新层级代码）、plugin_switch_persist、updater_local、
+  upgrade_old_release `--old-zip dist/OKWW-GB_v4.0.1.16_share.zip` ranged+full 双路径 `hard_diffs=0 soft_diffs=5`；
+  `check_release_ready` 干净树 **40/40**（临时 --allow-dirty 39/39）；zip 内实测：config/app.json `v4.0.2.00`、cube manifest 1.2.2 且无 `plugin_updater`、
+  BaseCombatTask/DailyTask 合并标记（`CON_REFERENCE_HEIGHT` + `get_task_by_class_name`；`_check_in_days` + `farm_echo_task`）、restore config 为官方 v4.0.2、NOTICE 基线 v4.0.2。
+- 构建：share `OKWW-GB_v4.0.2.00_share.zip` 319,127,008 B sha256 `86e77a7e…` + sidecar 95 B；update `OKWW-GB_v4.0.2.00_update.zip`
+  319,124,278 B sha256 `a88ed7fd…`；index 1,988 B；share 7671 文件 / 更新清单 7615 条（与 .16 零增删文件）。
+- 归档：`.16` 三文件移入 `归档/OKWW-GB_v4.0.1.16_本地旧构建/`；`dist/` 只留 `.00` 四文件。待确认清理候选（未动）：`归档/OKWW-GB_v4.0.1.14_本地旧构建/`（归档现 .14/.15/.16，按只留最近 2 个 `.14` 超期）。
+- 提交：本地 `1208132`（cube v1.2.2）→ `7d3c64f`（upgrade v4.0.1.16→v4.0.2.00）→ `7cad525`（v4.0.2.00 文档/restore/E2E 版本）→ 本轮文档提交；未推送/未打 tag/未发布。
 
 2026-12-27 02:40 v4.0.1.16 / ok_coco_battle v3.0.4 发版轮（维护者 02:34「破例审核通过」）：
 - 推送：ok_coco_battle main f898832（发版后文档 `4122063` 总账标已发布）；OKWW-GB master `a948649`（构建提交 `e76352d`）。
