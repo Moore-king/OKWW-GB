@@ -1,3 +1,16 @@
+2026-12-28 00:45 v4.0.2.02 发版轮（维护者 00:39「审核通过，该删的也删了，不准删错」）：
+- 推送：OKWW-GB master `b11c63d`（构建提交 `2558950`，tag `v4.0.2.02`→`2558950`）；环境代理变为 127.0.0.1:2066（9443 拒连），
+  用 `-c http.version=HTTP/1.1 -c http.proxy=` 直连推送成功。
+- `publish_release.py --tag v4.0.2.02 --yes` 成功：https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.2.02 四资产
+  share 319,132,048 B `17f3e167…` / update 319,129,318 B `d4b14351…` / sidecar 95 B / index 1,807 B；API latest 四资产 size+digest 本地逐个相等；
+  refs API master `b11c63d` / tag `2558950`。
+- 镜像 `sync_mirrors.py`：master+tag 推 CNB/AtomGit、四资产传两镜像 stable 全 `[OK]`；三源独立复核 PASS（不复用 sync 输出）：
+  GitHub API latest 四资产 size+digest 本地相等；CNB/AtomGit stable `.02` 四资产 size 相等；两镜像 index(1,807 B)/sidecar(95 B) 下载逐字节等于本地；
+  两镜像 share/update 全量流式 sha256 相等（319,132,048 / 319,129,318 B）；CNB/AtomGit ls-remote + GitHub API 三源 master `b11c63d` / tag `2558950` 一致。
+- 清理：`归档/OKWW-GB_v4.0.1.16_本地旧构建/`（3 文件）经 `SHFileOperationW` 送回收站（rc=0 aborted=0，复核不存在）；`.00`/`.01` 与两份特殊发行包
+  未动（逐项复核存在）；归档现 `.00`/`.01` + 特殊发行包；dist 只留 `.02` 四文件。
+- 文档：DEVLOG 发版记录、工作流程状态块/索引 §44、历史复盘 §44、vs-upstream v4.0.2.02 标已发布 + 发布哈希；`check_release_ready` 干净树 40/40。
+
 2026-12-28 00:35 v4.0.2.02（内置 ok_cube_duel 升 v1.2.5，含 v1.2.4 速度/识别增强；待维护者审核）：
 - 维护者 00:21 发来 ok-cube-duel-1.2.5.zip + 官方 Release 截图（v1.2.5 tag v1.2.5 / commit 2d07ba2；v1.2.4 tag v1.2.4 / commit dd27f98）。
 - 本地仓 ok-cube-duel：基线 `8fa6b27`（上游 v1.2.5 原样，42 文件，重新带入 plugin_updater.py）→ 适配 `49b8882`（删 plugin_updater.py +
