@@ -121,7 +121,9 @@ def run_probe(app):
         STATE["win"] = win
         STATE["app"] = app
         report = {"stage": "startup", "version": config.get("version"),
-                  "window_title": win.windowTitle()}
+                  "window_title": win.windowTitle(),
+                  "browser_device": {"nick": (config.get("browser") or {}).get("nick"),
+                                     "capture": (config.get("browser") or {}).get("capture")}}
         STATE["report"] = report
         report.update(snapshot_probe(win, tm, QApplication))
         home = _find_home(win)
@@ -495,6 +497,10 @@ def main() -> int:
         axis_info = coco_info.get("AxisRecorderTask") or {}
         check(axis_info.get("enabled") is False and axis_info.get("cfg_enabled") is False,
               f"bundled ok_coco_battle tasks must keep 跑轴记录 disabled by default: {axis_info}")
+        bd = report.get("browser_device") or {}
+        check(bd.get("capture") == "webrtc" and "Win11" not in str(bd.get("nick"))
+              and "Chrome" in str(bd.get("nick")) and "Edge" in str(bd.get("nick")),
+              f"browser cloud game label should not say it requires Win11: {bd}")
         check(not report.get("updater_buttons"),
               f"plugin self-update button still present: {report.get('updater_buttons')}")
         check(not report.get("updater_modules"),
