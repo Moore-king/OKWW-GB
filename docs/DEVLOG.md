@@ -1,3 +1,17 @@
+2026-12-27 21:25 v4.0.2.01 发版轮（维护者 21:22「审核通过」）：
+- 推送：OKWW-GB master `ec7b8e9`（构建提交 `3f8ec17`，tag `v4.0.2.01`→`3f8ec17`）；插件仓无改动（ok_cube_duel 本地仓无远端，不推）。
+- `publish_release.py --tag v4.0.2.01 --yes` 成功：四资产 share 319,128,362 B `6e1d1798…` / update 319,125,632 B `741e4e74…` /
+  sidecar 95 B / index 1,629 B；https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.2.01
+  API latest 四资产 size+sha256 digest 与本地逐个相等；refs API master `ec7b8e9`、tag `3f8ec17`。
+- 镜像 `sync_mirrors.py`：master+tag 推 CNB/AtomGit、四资产传两镜像 stable 全 `[OK]`；三源独立复核 PASS（不复用 sync 输出）：
+  GitHub API latest 四资产 size+digest 本地相等；CNB/AtomGit stable `.01` 四资产 size 相等；两镜像 index(1,629 B)/sidecar(95 B)
+  下载逐字节等于本地；两镜像 share/update 全量流式 sha256 与本地相等（319,128,362 / 319,125,632 B）；
+  CNB/AtomGit ls-remote 与 GitHub API 三源 master `ec7b8e9`、tag `3f8ec17` 一致。
+- 故障与处理：git push 首次 Empty reply / CONNECT tunnel 502（本地代理 9443 抖动）；`-c http.version=HTTP/1.1 -c http.proxy=http://127.0.0.1:9443`
+  后 master 重试成功、tag 推送成功；API 复核正常。
+- 状态：dist 只留 `.01` 四文件；归档 `.00` 在 `归档/OKWW-GB_v4.0.2.00_本地旧构建/`；**待确认清理候选（未动）**：
+  `归档/OKWW-GB_v4.0.1.15_本地旧构建/`（归档现 `.15`/`.16`/`.00`，按只留最近 2 个 `.15` 超期）；`check_release_ready` 干净树 40/40；未实机验证。
+
 2026-12-27 21:15 v4.0.2.01 补丁（按官方 Release 说明对齐 v1.2.3 口径；待审核）：
 - 维护者贴上游 GitHub Release：tag `v1.2.3` / commit `609c2b8`「PC 端 WGC + PostMessage 兼容性与选骰稳定性修复」4 点。逐条对代码核对全已落码：
   ① 校准 3D 骰子点击中心与按压时长（DICE_ROW_Y 0.45→0.462，选骰按压 20ms→50ms/补点 65ms，两次补点微调纵坐标 0.470→0.452）；
