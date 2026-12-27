@@ -1,3 +1,27 @@
+2026-12-28 00:35 v4.0.2.02（内置 ok_cube_duel 升 v1.2.5，含 v1.2.4 速度/识别增强；待维护者审核）：
+- 维护者 00:21 发来 ok-cube-duel-1.2.5.zip + 官方 Release 截图（v1.2.5 tag v1.2.5 / commit 2d07ba2；v1.2.4 tag v1.2.4 / commit dd27f98）。
+- 本地仓 ok-cube-duel：基线 `8fa6b27`（上游 v1.2.5 原样，42 文件，重新带入 plugin_updater.py）→ 适配 `49b8882`（删 plugin_updater.py +
+  install_updater_ui、保留 MIT LICENSE、README 适配说明 v1.2.5）；内置副本 42 文件 `diff -rq` 零差异；默认关不变。
+- 上游 1.2.4/1.2.5 变化：v1.2.5 选骰高亮识别与策略修复（`_badge_red_ratio` 菱形掩码过滤木纹桌面红框误报；绿色选中光圈采样窗 [0.504, 0.516]；
+  星痕 80893014 红框回退按普通 1 点重算 + `_is_iridescent_die` 排除星痕 ID）；v1.2.4 速度优化（`is_post_message` 区分云·鸣潮 20ms/0.14s 与
+  PC PostMessage 45ms/65ms；多骰连点合并刷新；`include_dice_id=False` 轻量闭环 + 命中后跳过第二遍 + 结算倍率角标缓存）与识别/诊断
+  （`[场上识别]` 日志 + 信息面板两栏；变彩方块 `_is_iridescent_die`；weather_parser 前缀 OCR 杂字清洗；连续 3 次拦截 / animation_wait>25s
+  自动 log_error + 存图 `logs/ok_cube_duel/diag_*.png`）。
+- 版本 `v4.0.2.01`→`v4.0.2.02`（working/config.py、app.json、host_patches/files/config.py、E2E 默认包名）；manifest config.py
+  `patched_sha1` `e8baa43a…`→`1c755d68…`；19 条补丁副本/哈希校验全过。
+- 文档：CHANGELOG v4.0.2.02、README 当前行、NOTICE/PACKAGE（cube 1.2.5）、vs-upstream（标题/头/line27+91 陈旧 v1.2.1→v1.2.5 /
+  §八 v4.0.2.02 条、.01 标已发布）、release-notes/v4.0.2.02.md；提交 `2558950`（代码/文档）+ 本轮文档提交。
+- 验证：`compileall` / `sync_framework --check` / `check_runtime_deps` / `check_version` 通过；单测 210（宿主 54 + 插件 135 + 工坊 21）全过；
+  四套 E2E（`.02` 包）：isolated_host PASS、switch PASS、updater PASS；upgrade `--old-zip 归档/.01` ranged-incremental PASS +
+  full-fallback 首跑出现 `hard_diffs=9` 异常、连续两次复跑均 `hard_diffs=0 soft_diffs=5` PASS（疑似首次时序抖动，已复跑确认稳定）；
+  `check_release_ready` 干净树 **40/40**。
+- 构建：share `OKWW-GB_v4.0.2.02_share.zip` 319,132,048 B sha256 `17f3e167…` + sidecar 95 B；update `OKWW-GB_v4.0.2.02_update.zip`
+  319,129,318 B sha256 `d4b14351…`；index 1,807 B；zip 内实测 config/app.json `.02`、cube manifest 1.2.5 无 updater、10 项新逻辑标记全在、
+  CHANGELOG/NOTICE 1.2.5、相对 `.01` 仅 10 文件内容变、文件集合零增删。
+- 归档：`.01` 三文件移入 `归档/OKWW-GB_v4.0.2.01_本地旧构建/`；dist 只留 `.02` 四文件；**新清理候选（未动）**：
+  `归档/OKWW-GB_v4.0.1.16_本地旧构建/`（归档现 `.16`/`.00`/`.01`，只留最近 2 个 → `.16` 超期）。
+- 未推送/未打 tag/未发 Release/未动镜像（待审核）；未实机验证。
+
 2026-12-27 21:25 v4.0.2.01 发版轮（维护者 21:22「审核通过」）：
 - 推送：OKWW-GB master `ec7b8e9`（构建提交 `3f8ec17`，tag `v4.0.2.01`→`3f8ec17`）；插件仓无改动（ok_cube_duel 本地仓无远端，不推）。
 - `publish_release.py --tag v4.0.2.01 --yes` 成功：四资产 share 319,128,362 B `6e1d1798…` / update 319,125,632 B `741e4e74…` /
