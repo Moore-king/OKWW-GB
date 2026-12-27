@@ -58,9 +58,9 @@
     },
     {
       "path": "config.py",
-      "base_sha1": "3f9214c7fcd534da9de34b35322c4b39d696901c",
-      "patched_sha1": "98666660369496de162cbe4b14b6f12a79d48fb2",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.13 版本行 v4.0.1.12->v4.0.1.13（files/ 同步、sha 重算） | 2026-12-26 v4.0.1.14 修订位: 仅版本行 v4.0.1.13->v4.0.1.14, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.14: About 页 links 改为本项目——github→Moore-king/OKWW-GB、去掉 discord、加 qq_group(qm.qq.com/q/k7bwyq5zpe) | 2026-12-26 v4.0.1.15 修订位: 仅版本行 v4.0.1.14->v4.0.1.15, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.16 修订位: 仅版本行 v4.0.1.15->v4.0.1.16, files/ 副本同步, patched_sha1 重算"
+      "base_sha1": "7bbd1f849fb0cdb16792ded2083429d341dff3ea",
+      "patched_sha1": "e080fc01d94a737a850a9549ff8c6a7a1456d4ae",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.13 版本行 v4.0.1.12->v4.0.1.13（files/ 同步、sha 重算） | 2026-12-26 v4.0.1.14 修订位: 仅版本行 v4.0.1.13->v4.0.1.14, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.14: About 页 links 改为本项目——github→Moore-king/OKWW-GB、去掉 discord、加 qq_group(qm.qq.com/q/k7bwyq5zpe) | 2026-12-26 v4.0.1.15 修订位: 仅版本行 v4.0.1.14->v4.0.1.15, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.16 修订位: 仅版本行 v4.0.1.15->v4.0.1.16, files/ 副本同步, patched_sha1 重算 | 2026-12-27 v4.0.2 同步: 官方仅版本行 v4.0.1->v4.0.2, GB 段全保留, 发行态版本 v4.0.2.00, files/ 副本同步, patched_sha1 重算"
     },
     {
       "path": "ok/ui/qt/shell/connection.py",
@@ -106,15 +106,15 @@
     },
     {
       "path": "src/task/BaseCombatTask.py",
-      "base_sha1": "784beaddf206a964f777dec5c805b3e9987d8bd1",
-      "patched_sha1": "e717888880128bac8521d205a21e5e39d581909e",
-      "note": "2026-12-26 v4.0.1.14(增补): switch_healer_enabled 在 owns_switch_healer_config=False 时 get_task_by_class(宿主 AutoCombatTask) 因战斗提供者替换返回 None → 治疗切换设置永远读不到；同 AutoPickTask 一样按类名兜底 executor.get_task_by_class_name('AutoCombatTask')；base=官方 v4.0.1 zip 同名文件 LF 归一"
+      "base_sha1": "94f3d4bc9f02923811f8b85e38599ccc47cdbe6a",
+      "patched_sha1": "a4e77c253fc1543677d58183a4c5290ceeb53d46",
+      "note": "2026-12-26 v4.0.1.14(增补): switch_healer_enabled 在 owns_switch_healer_config=False 时 get_task_by_class(宿主 AutoCombatTask) 因战斗提供者替换返回 None → 治疗切换设置永远读不到；同 AutoPickTask 一样按类名兜底 executor.get_task_by_class_name('AutoCombatTask')；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-27 v4.0.2 同步: 上游 协奏环低分辨率缩放(CON_REFERENCE_HEIGHT) 改动三方合并保留 GB 补丁, files/ 副本同步, patched_sha1 重算"
     },
     {
       "path": "src/task/DailyTask.py",
-      "base_sha1": "94ccf7d655745a41982c6b78d9e2f6d76ce0f2a9",
-      "patched_sha1": "b85021d1f5598a4ed386db5fdd5cf739747ffa0c",
-      "note": "2026-12-26 v4.0.1.14(增补): DailyTask 附加任务「Teleport and Farm 4C Echo」在 coco 提供者接管后 get_task_by_class(宿主 FarmEchoTask) 返回 None → .config/run_task_by_class 抛 AttributeError；新增 farm_echo_task()（按类找不到退回 executor.get_task_by_class_name('FarmEchoTask')）与 run_farm_echo_task()（用解析到的实例跑、info 共享/还原同 run_task_by_class）；validate 对 None 容错；run_additional_tasks 改走 run_farm_echo_task；base=官方 v4.0.1 zip 同名文件 LF 归一"
+      "base_sha1": "b372115a378917745857fc6224cb55c5b9d8e602",
+      "patched_sha1": "2e521ea211c1d1accd02e726dad5b850ebb7023a",
+      "note": "2026-12-26 v4.0.1.14(增补): DailyTask 附加任务「Teleport and Farm 4C Echo」在 coco 提供者接管后 get_task_by_class(宿主 FarmEchoTask) 返回 None → .config/run_task_by_class 抛 AttributeError；新增 farm_echo_task()（按类找不到退回 executor.get_task_by_class_name('FarmEchoTask')）与 run_farm_echo_task()（用解析到的实例跑、info 共享/还原同 run_task_by_class）；validate 对 None 容错；run_additional_tasks 改走 run_farm_echo_task；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-27 v4.0.2 同步: 上游 每日任务签到/月卡/礼包领取改动 改动三方合并保留 GB 补丁, files/ 副本同步, patched_sha1 重算"
     }
   ]
 }
