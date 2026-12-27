@@ -1,3 +1,17 @@
+2026-12-27 15:05 v4.0.2.00（同步官方 ok-ww v4.0.2）+ 内置 ok_cube_duel v1.2.2（待维护者审核）：
+- 维护者 14:51：ok-ww 官方更新 v4.0.2 开始同步；ok-cube-duel 作者更新 v1.2.2 记得更新；coco-ww v4.0.11 更新内容再检查 ok_coco_battle；另「可以」确认清理候选。
+- 清理执行（SHFileOperationW 回收站 rc=0 aborted=0）：`归档/OKWW-GB_v4.0.1.13_本地旧构建/`（3 文件）与 `ok_coco_battle/dist/ok_coco_battle-3.0.0.zip(+sha)` 已回收，复核不存在；归档剩 .14/.15，插件 dist 剩 3.0.1/3.0.2/3.0.4。
+- ok_cube_duel v1.2.2：工作区本地仓 `ok-cube-duel` 基线 `3014367`（上游 zip 原样）+ 适配 `1362cbe`（删 `plugin_updater.py`/`install_updater_ui`、补 MIT LICENSE、README 适配说明 v1.2.2）→ 同步 OKWW-GB 内置 42 文件 `diff -rq` 零差异，提交 `1208132`。
+- ok_coco_battle v3.0.4 复核：无新改动（coco-ww src 自 02:10 未变；sync_upstream 152/142：clean 107 / adapted 21 / skipped 24 / new 0 / mirror-only 0），镜像/内置与插件仓一致，无需升版。
+- 官方 v4.0.2 同步：`upgrade_from_zip.py --apply`（新增 0 / 变更 36 / 删除 365=未跟踪 __pycache__；提交 `7d3c64f`）；3 个补丁冲突人工三方合并（git merge-file 零冲突）：
+  `config.py`（官方仅版本行；GB 段全保留，发行态 `v4.0.2.00`，patched_sha1 `e080fc01…`，base `7bbd1f84…`）；
+  `src/task/BaseCombatTask.py`（官方协奏环低分辨率缩放 `CON_REFERENCE_HEIGHT=63` + GB 按类名兜底，`a4e77c25…`）；
+  `src/task/DailyTask.py`（官方七日签到/电台/月卡 + GB COCO 接管兜底，`2e521ea2…`）；其余 16 条自动重打；19 条 patch 副本与 working 零差异、`patched_sha1` 全过。
+  上游改动 22 文件（AutoLoginTask/BaseWWTask/CultivationTask/DomainTask/EchoBoxMixin/MultiAccount*/ok/__init__/child_session/ok pyd/window 等），对照上一发布版无删除/无计划外新增。
+- `stealth/restore/` 14 文件按官方 v4.0.2 zip 原版 LF 归一重建（旧档停在 v3.8.37；重建后逐文件与 zip 归一零差异）。
+- 版本 .00：working/config.py、app.json、host_patches files/config.py、E2E 默认 zip/last_version 改 `v4.0.2.00/.00`；CHANGELOG/README/NOTICE（基线 v4.0.2、cube v1.2.2）/PACKAGE/vs-upstream/release-notes/v4.0.2.00.md。
+- 验证（代码层）：`compileall` / `check_runtime_deps` / `sync_framework --check` / `check_version` 通过；宿主 54 + 插件 135 + 工坊 21 = 210 全过。
+
 2026-12-27 02:40 v4.0.1.16 / ok_coco_battle v3.0.4 发版轮（维护者 02:34「破例审核通过」）：
 - 推送：ok_coco_battle main f898832（发版后文档 `4122063` 总账标已发布）；OKWW-GB master `a948649`（构建提交 `e76352d`）。
 - 插件 Release：tag `v3.0.4`→`f898832`；REST 建 Release「ok_coco_battle v3.0.4」https://github.com/Moore-king/ok_coco_battle/releases/tag/v3.0.4

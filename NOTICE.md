@@ -7,7 +7,7 @@
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.1 |
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.2 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
 | 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.3.1 |
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.2（coco_src 命名空间） |
@@ -53,7 +53,7 @@
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.3.1，12 文件）、
    `ok_import/ok_coco_battle/`（v3.0.4，167 文件），与各自独立仓库逐文件一致；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
-   `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.1，42 文件，命运博弈自动对局，默认关）、
+   `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.2，42 文件，命运博弈自动对局，默认关）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
 5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.1 补齐所需库）；不含 pip 的
