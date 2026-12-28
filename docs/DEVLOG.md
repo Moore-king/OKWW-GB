@@ -1,3 +1,22 @@
+2026-12-28 16:55 v4.0.2.03 / ok_coco_battle v3.0.5（刷4C声骸拾取提速；待维护者审核）：
+- 维护者 16:41 给群友日志 `Flash Cards-log-20261228-163120.zip`（app v4.0.2.02）：刷副本 4C 声骸 BOSS 死后声骸掉远、跑一半 BOSS 刷新开打漏捡；
+  日志分析：梦魇声骸击败后 ~3.5–7s 自动刷新 BOSS（3.8 连续挑战直接刷怪不读条）；原流程 `walk_find_echo` 先向后试探 1s（7 条 can't find f 全在此）、
+  `pick_f` 按 F 后 after_sleep=1 + has_claim 轮询 1.5s 必满 → 空耗 ~3.5s；6 轮里 3 轮 walk_find_echo None。其余 19 条 ERROR 均为阵亡退出路径正常日志
+  （combat/sleep check not in combat 10、target_enemy failed 4、hiyuki lib2 animation too long 3、clicked liberation but no effect 2）+ 1 条用户停任务；
+  WARNING 56 find_one too many / 7 can't find f / 4 WGC 不可用(BitBlt 回退) / 4 AboutTab version_list / 1 启动未连接，无 Traceback。
+- 修复（插件桥接层 `coco_src/combat_tasks.py` FarmEchoTask，不动 src_mirror）：`walk_find_echo` 先向前找「吸收」F（失败且未进战斗才回退向后）；
+  `pick_f`/`pick_echo` 按 F 后 `after_sleep=0.2` + 领奖弹窗确认 `0.4s`（有弹窗仍 ESC）；新增 `EchoPickupSpeedTest` 8 项 → test_combat_tasks 32 /
+  插件 143；插件 manifest 3.0.5、CHANGELOG/README/总账 §2.15/宿主同步计数，插件提交 `1b16a2e`。
+- OKWW-GB `a5ef2ef`：内置副本同步 coco v3.0.5（167 文件 diff 零差异）；版本 `v4.0.2.02`→`v4.0.2.03`（config/app.json/host_patches config/
+  manifest patched_sha1 `1c755d68…`→`60d8f1d1…`/E2E 默认包名）；CHANGELOG v4.0.2.03、README、NOTICE/PACKAGE（coco 3.0.5）、vs-upstream（头/27/90 行/八）、
+  release-notes/v4.0.2.03.md；DEVLOG/工作流程状态块/历史复盘 §45/记忆。
+- 验证：单测 218（宿主 54 + 插件 143 + 工坊 21）全过；compileall/sync_framework --check/check_runtime_deps/check_version 通过；19 补丁校验全过；
+  四套 E2E（.03 包）PASS（upgrade --old-zip 归档/.02 ranged+full hard_diffs=0 soft_diffs=5）；check_release_ready 40/40；zip 内实测 coco 3.0.5/
+  4 标记/CHANGELOG·NOTICE 3.0.5，相对 .02 8 文件内容变、文件集合零增删。
+- 构建：share `OKWW-GB_v4.0.2.03_share.zip` 319,134,651 B sha256 `de07b9e4…` + sidecar 95 B；update 319,131,921 B `95863c04…`；index 983 B。
+- 归档：`.02` 移入 `归档/OKWW-GB_v4.0.2.02_本地旧构建/`；dist 只留 `.03`；**新清理候选（未动）**：`归档/OKWW-GB_v4.0.2.00_本地旧构建/`
+  （归档现 `.00`/`.01`/`.02`，只留最近 2 个 → `.00` 超期）；未推送/未打 tag/未发 Release/未动镜像；未实机验证。
+
 2026-12-28 00:45 v4.0.2.02 发版轮（维护者 00:39「审核通过，该删的也删了，不准删错」）：
 - 推送：OKWW-GB master `b11c63d`（构建提交 `2558950`，tag `v4.0.2.02`→`2558950`）；环境代理变为 127.0.0.1:2066（9443 拒连），
   用 `-c http.version=HTTP/1.1 -c http.proxy=` 直连推送成功。
