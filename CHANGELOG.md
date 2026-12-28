@@ -12,7 +12,18 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.2.02**（上游基线 ok-ww v4.0.2，2026-12-28 更新）
+当前版本：**v4.0.2.03**（上游基线 ok-ww v4.0.2，2026-12-28 更新）
+
+## v4.0.2.03 — 2026-12-28
+
+**刷 4C 声骸拾取提速（内置 ok_coco_battle v3.0.5）：BOSS 刷新前更快捡走声骸**
+
+- 内置 `ok_coco_battle` 升 **v3.0.5**（167 文件不变；改动在桥接层 `coco_src/combat_tasks.py` 的 `FarmEchoTask`，不动 `src_mirror`）：
+  - 背景：刷副本 4C 声骸（梦魇·赫卡忒 / 梦魇·凯尔匹）击败 BOSS 后约 3.5–7 秒自动刷新下一个 BOSS（3.8「连续挑战模式」重新挑战直接刷怪不读条），声骸掉得稍远时角色跑一半 BOSS 就刷新开打、漏捡声骸。原流程从退出战斗到按 F 有约 3.5 秒空耗：`walk_find_echo` 先朝后试探 1 秒（日志 7 次 `can't find the f to enter` 均来自此步）、按 F 后固定 `after_sleep=1` 再轮询领奖弹窗 1.5 秒（声骸吸收无弹窗必然等满）；
+  - 修复：`walk_find_echo` 改为**先向前**找「吸收」F（未找到且未进战斗才回退向后试探）；`pick_f` / `pick_echo` 按 F 后 `after_sleep=0.2`、领奖弹窗只确认 `0.4s`（真弹出仍按原逻辑 ESC 关闭），单次拾取白等由约 2.5 秒压到 ≤0.6 秒，整体提前约 3 秒到声骸；
+  - 测试：`tests/test_combat_tasks.py` 新增 `EchoPickupSpeedTest` 8 项 → 32 项；插件 7 模块 135→**143 项全过**。
+- 版本号 `v4.0.2.03`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json` `patched_sha1`（`1c755d68…`→`60d8f1d1…`）、E2E 默认包名同步；NOTICE/README/PACKAGE/vs-upstream/release-notes/v4.0.2.03.md 同步。
+- 其余内容与 v4.0.2.02 相同（cube v1.2.5、云游戏文案修正、NOTICE 修正版、官方 ok-ww v4.0.2）。
 
 ## v4.0.2.02 — 2026-12-28
 
