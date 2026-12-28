@@ -1,3 +1,16 @@
+2026-12-28 18:35 v4.0.2.03 / ok_coco_battle v3.0.5 发版轮（维护者 18:15「审核通过，该删的可以删，不准删错，整理下开发者工作流程」）：
+- 插件：打包 `ok_coco_battle-3.0.5.zip` 167 文件 981,555 B sha256 `d1f5d88d…` + sidecar 90 B；推 main `d34c177` + tag `v3.0.5`→`d34c177`；
+  GitHub Release `v3.0.5` 两资产上传并 API 复核；总账标已发布提交 `ddad1e4` 推 main。
+- OKWW：推 master `35a2e51`、tag `v4.0.2.03`→`8a39669`；`publish_release.py --tag v4.0.2.03 --yes` 成功
+  （https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.2.03 ）；四资产 share 319,135,102 B `1128f961…` / update 319,132,372 B `e39010cc…` /
+  sidecar 95 B / index 1,078 B；API latest size+digest 与本地逐个相等。`sync_mirrors.py` 推 CNB/AtomGit master+tag 并发 stable 四资产全 `[OK]`。
+- 三源独立复核 PASS：GitHub latest 四资产 size+digest 本地相等；CNB/AtomGit stable 四资产 size 相等；两镜像 index/sidecar 下载逐字节一致；
+  两镜像 share/update 全量流式 sha256 相等；三源 master `35a2e51` / tag `8a39669` 一致；插件 Release v3.0.5 资产 digest 相等。
+- 清理（维护者 18:15 确认）：`归档/OKWW-GB_v4.0.2.00_本地旧构建/`（3 文件）+ `ok_coco_battle/dist/ok_coco_battle-3.0.1.zip(+sha)` 经 SHFileOperationW 送回收站
+  （rc=0 aborted=0，复核不存在）；保留 `归档/.01`/`.02` + 两份特殊发行包、插件 dist 3.0.2/3.0.4/3.0.5 逐项复核在。
+- 文档/工作流程整理：插件总账标 v3.0.5 已发布并同步内置；`开发者工作流程.md` 状态块/最后更新/§13b v3.0.5/项目表/§2.1/§5.8/§14 计数（单测 223、插件 148、combat_tasks 37）；
+  本文件发版记录；`OKWWGB-vs-upstream.md` 发布状态与哈希；历史复盘 §46；`check_release_ready` 40/40。
+
 2026-12-28 18:20 v4.0.2.03 rev2 / ok_coco_battle v3.0.5 rev2（刷4C 声骸：战斗中顺手拾取 + 短等待；撤回先向前；同号重建待审核）：
 - 维护者 17:07–18:04 讨论后采纳：A 方案（回退原版先退后进）+ 桥接层「战斗中顺手拾取」（0.5s 节流，只认「吸收」F 文字提示才按 F）+ 保留按 F 后短等待；参考 WWA `auto_respawn` 梦魇 BOSS 的 `AsyncPickup`「边打边捡」。
 - 插件提交 `d34c177`：coco_src/combat_tasks.py FarmEchoTask — 覆写 on_combat_check → _try_pick_echo_during_combat（COMBAT_ECHO_PICK_INTERVAL=0.5；find_f_with_text 命中才 _press_echo_f(True)；incr_drop(True)+日志 `farm echo picked during combat`；保留 in_realm_check(20)）；撤回 walk_find_echo 覆写（保持镜像先退 1s→再进 3s）；`_press_echo_f`/pick_f/pick_echo 保留 0.2s+0.4s；EchoPickupSpeedTest 13 项 → test_combat_tasks 37 / 插件 148；插件文档 CHANGELOG 3.0.5/README/总账 §2.15·§3/宿主同步计数（148）。
