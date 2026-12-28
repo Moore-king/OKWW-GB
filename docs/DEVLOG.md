@@ -1,3 +1,10 @@
+2026-12-28 18:20 v4.0.2.03 rev2 / ok_coco_battle v3.0.5 rev2（刷4C 声骸：战斗中顺手拾取 + 短等待；撤回先向前；同号重建待审核）：
+- 维护者 17:07–18:04 讨论后采纳：A 方案（回退原版先退后进）+ 桥接层「战斗中顺手拾取」（0.5s 节流，只认「吸收」F 文字提示才按 F）+ 保留按 F 后短等待；参考 WWA `auto_respawn` 梦魇 BOSS 的 `AsyncPickup`「边打边捡」。
+- 插件提交 `d34c177`：coco_src/combat_tasks.py FarmEchoTask — 覆写 on_combat_check → _try_pick_echo_during_combat（COMBAT_ECHO_PICK_INTERVAL=0.5；find_f_with_text 命中才 _press_echo_f(True)；incr_drop(True)+日志 `farm echo picked during combat`；保留 in_realm_check(20)）；撤回 walk_find_echo 覆写（保持镜像先退 1s→再进 3s）；`_press_echo_f`/pick_f/pick_echo 保留 0.2s+0.4s；EchoPickupSpeedTest 13 项 → test_combat_tasks 37 / 插件 148；插件文档 CHANGELOG 3.0.5/README/总账 §2.15·§3/宿主同步计数（148）。
+- OKWW `8a39669`：内置副本同步（167 文件 diff 零差异）；CHANGELOG v4.0.2.03、README、vs-upstream v4.0.2.03 条、release-notes/v4.0.2.03.md 按新方案改写；`host_patches config.py` patched_sha1 仍 `60d8f1d1…`（config 未动）。
+- 验证：单测 223（宿主 54 + 插件 148 + 工坊 21）全过；compileall/sync_framework --check/check_runtime_deps/check_version 通过；19 补丁校验全过；四套 E2E（.03 包）全 PASS（upgrade .02→.03 ranged+full hard_diffs=0 soft_diffs=5）；zip 内实测 coco 3.0.5/桥接 7 标记/无 walk_find_echo 覆写/NOTICE·CHANGELOG 3.0.5；相对 .02 8 文件变、零增删；check_release_ready 40/40。
+- 同号重建：share `OKWW-GB_v4.0.2.03_share.zip` 319,135,102 B sha256 `1128f961…` + sidecar 95 B；update 319,132,372 B `e39010cc…`；index 1,078 B；dist 只留 .03 四文件；未推送/未发版；清理候选 归档/.00 未动。
+
 2026-12-28 16:55 v4.0.2.03 / ok_coco_battle v3.0.5（刷4C声骸拾取提速；待维护者审核）：
 - 维护者 16:41 给群友日志 `Flash Cards-log-20261228-163120.zip`（app v4.0.2.02）：刷副本 4C 声骸 BOSS 死后声骸掉远、跑一半 BOSS 刷新开打漏捡；
   日志分析：梦魇声骸击败后 ~3.5–7s 自动刷新 BOSS（3.8 连续挑战直接刷怪不读条）；原流程 `walk_find_echo` 先向后试探 1s（7 条 can't find f 全在此）、
