@@ -1,3 +1,24 @@
+2026-12-30 23:45 v4.0.3.00 / ok_coco_battle v3.0.6 实施轮（待维护者审核；未推送/未打 tag/未发 Release/未动镜像）：
+- 维护者 23:09 指令：coco-ww 更新到 v4.0.15、ok_coco_battle 同步上游并适配 OKWW-GB（悬浮大地图不合并进插件——有更成熟的项目）；ok-ww 更新到 v4.0.3、OKWW-GB 同步上游，与自有改动冲突处权衡并明确汇报。
+- ok_coco_battle v3.0.6（插件仓提交 `7860c43`；内置副本 `96c95e2`）：同步 coco-ww v4.0.11→v4.0.15（上游 194 / 镜像 142：clean 107 / adapted 21 / 已知不镜像 66 / upstream-new 0 / mirror-only 0）。
+  NOT_MIRRORED 24→66：悬浮大地图 42 文件（mapoverlay/ 35 + gui/Map* 6 + gui/Background.py）不镜像；globals.py 上游仅加 create_map_overlay() 跳过不收。
+  采纳 7 个镜像文件：formation/matrix_affixes/matrix_model/MatrixTask（自动矩阵 S3：rank_circle 圆头像认法、buff_tab 页签、card_boosted/card_boost、read_card_boosts）、
+  TowerTask/WastesTask（16:9 check_screen + in_arena/esc_world_confirm，保留 GB macro_enemy_idle 兜底）、FarmEchoTask（WORLD_RESTART_BOSSES 世界流程首领副本内重开，保留 click_solo_challenge）；
+  新增 tests/test_upstream_v4_0_15.py 6 项 → 插件 8 模块 154 项（152 过；keybar LayerTest 2 项本会话 SetWindowPos(HWND_TOPMOST) 不生效的环境限制，探针实测 topmost False，keybar 代码未动）；
+  宿主头像 + circles/Baizhi.png（74→75，git add -f）；文档 CHANGELOG/README/总账 §2.16/上游同步与宿主适配。
+- OKWW-GB v4.0.3.00（提交 `46ca965` upgrade + `96c95e2` 内置插件 + `df728c6` 文档/测试 + 本 DEVLOG 提交）：
+  `upgrade_from_zip --apply`（新增 71 / 变更 55 / 删除 411=仅未跟踪 __pycache__）；6 条 host_patches 人工三方合并：config.py（Mouse Lock Mode + MainQuestTask + 保留 GB）、
+  start_controller.py（上游 AGENT_TIMEOUT_SECONDS 修复 + GB 门禁）、ok.po/ok.mo（上游 100+ 新条目 + 5 修订 + GB 15 条；mo 742 条 gettext 回读 PASS）、
+  DailyTask.py（上游 post_init/game_lang + GB 兜底）、FarmEchoTask.py（冲突权衡：战歌/讨伐采纳上游头像图鉴为主 + GB 旧名字配置 post_init 自动迁移为图鉴编号；
+  特异梦魇保留 GB 按名字选；保留 GB 重新挑战点击复核重试；GB 旧限时提前开放逻辑由上游 _early_travel_confirm/_wait_book_destination 取代）；13 条自动重打、manifest 19 条 base/patched sha 重算；
+  restore 14 文件按官方 v4.0.3 LF 重建；新增宿主测试 test_farm_echo_selection_migration.py 5 项（宿主 54→59）。
+- 验证：宿主单测 59（29+6+5+5+6+3+5）、工坊 21、插件 154（152 过 + 2 环境）全跑；compileall/sync_framework --check/check_runtime_deps/check_version 通过；
+  四套 E2E（新包）全 PASS：isolated_host / switch_persist / updater_local / upgrade .03→.00 ranged+full（hard_diffs=0 soft_diffs=5）；
+  zip 内实测 v4.0.3.00 / 合并标记 / mo 探针 / 插件 3.0.6 镜像标记 / boss_picker 模板 / circles 头像 / restore 官方原版 / 根文档；check_release_ready 40/40。
+- 构建：share `OKWW-GB_v4.0.3.00_share.zip` 320,959,372 B sha256 `4403ed22…` + sidecar 95 B；update 320,956,642 B `7e48ac62…`；index 2,312 B `5b385347…`；
+  清单 7687 文件；`.03` 移入 `归档/OKWW-GB_v4.0.2.03_本地旧构建/`；dist 只留 `.00` 四文件；**清理候选（未动）**：`归档/OKWW-GB_v4.0.2.01_本地旧构建/`（归档现 .01/.02/.03 → .01 超期）、
+  `OKWW-GB_backup_20261230_232500_v4.0.2.03/`、`OKWW-GB_backup_20261230_232726_v4.0.2.03/`（upgrade --no-git 自动备份，220M/183M）。
+
 2026-12-28 18:35 v4.0.2.03 / ok_coco_battle v3.0.5 发版轮（维护者 18:15「审核通过，该删的可以删，不准删错，整理下开发者工作流程」）：
 - 插件：打包 `ok_coco_battle-3.0.5.zip` 167 文件 981,555 B sha256 `d1f5d88d…` + sidecar 90 B；推 main `d34c177` + tag `v3.0.5`→`d34c177`；
   GitHub Release `v3.0.5` 两资产上传并 API 复核；总账标已发布提交 `ddad1e4` 推 main。
