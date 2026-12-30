@@ -12,7 +12,23 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.2.03**（上游基线 ok-ww v4.0.2，2026-12-28 更新）
+当前版本：**v4.0.3.00**（上游基线 ok-ww v4.0.3，2026-12-30 更新）
+
+## v4.0.3.00 — 2026-12-30
+
+**同步官方 ok-ww v4.0.3（自动主线任务 / 4C 首领头像选择 / 云游戏鼠标锁定与出错重启 / 手动标准融合）+ 内置 ok_coco_battle v3.0.6**
+
+- 同步官方 ok-ww **v4.0.3**（`upgrade_from_zip.py --apply`：新增 71 / 变更 55 / 删除 411=仅未跟踪 `__pycache__`；提交 `46ca965`）：
+  - **上游新功能（全部采纳）**：① 自动主线任务 `MainQuestTask`（`quest_*` 15 个模块 + `guide_targets.py` / `GuideTargetPicker.py` / `TargetEditor.py`；卡住时提示并交出控制权、脱困自动接管；`onetime_tasks` 在 DailyTask 之后新增）；② 简中客户端 4C 首领**头像图鉴选择**（`boss_picker.py` + `assets/templates/boss_picker_*` 42 张模板；重启保留、可从截图补录新 Boss；`Boss` 战斗配置随目标自动切换）；③ 简中客户端可按图标/名称**多选聚落、单选无音区**（`guide_targets.py`）；④ 云游戏**锁定鼠标模式** `Mouse Lock Mode`（默认 Fake Lock = 旧行为）；⑤ 云鸣潮刷 4C 传送时**出错可重启浏览器续刷**（`cloud_restart.py` + `Cloud Error Restarts`，默认 0 关闭）；⑥ 手动**标准融合**连续确认（`standard_fusion.py` / `MergeEchoTask`）；⑦ 选中声骸主属性后超时修复、批量强化不再清空共享截图目录、F2 周本/无音区定位与周常/ cultivation 读数修复、子会话已连接时重试失败修复等。
+  - **6 条宿主补丁人工三方合并**（其余 13 条 `upgrade_from_zip` 自动重打；manifest 仍 19 条 = 18 上游文件 + GalGameTask 保留）：
+    - `config.py`：并入上游 `Mouse Lock Mode` 默认/类型/说明与 `onetime_tasks` 新增 `MainQuestTask`；保留 GB Moonlight 串流组 / 浏览器串流配置页 / `global_configs` / `windows` 三分支 / 云游戏中文昵称 / About links / `GalGameTask` 保留 / `plugin=True`；
+    - `ok/core/start_controller.py`：并入上游 `_start_child_session` 的 `AGENT_TIMEOUT_SECONDS` 修复；保留 GB `_may_launch_game` 自动启动游戏门禁；
+    - `i18n/zh_CN/LC_MESSAGES/ok.po`·`ok.mo`：并入上游新增 100+ 条与 5 条文案修订，保留 GB 15 条（游戏未运行提示 / BossBook 文案 / 角色名等）；自写 GNU mo 编译器重建 **742 条**、gettext 回读校验 PASS；
+    - `src/task/DailyTask.py`：并入上游 `post_init`（`guide.install_target_editor`）与 `game_lang` 判断（CultivationTask 按游戏语言而非界面语言）；保留 GB `farm_echo_task()` / `run_farm_echo_task()`（coco 战斗提供者接管后按类名兜底）；
+    - `src/task/FarmEchoTask.py`（**冲突权衡**）：GB 自 v3.8.37.04 起是「按 Boss 名字下拉选（`BossBook`/`BookSelect`，修『限时提前开放』动态置顶导致按序号选错）+ 限时提前开放提示确认/直达副本 + 重新挑战点击复核重试」；上游 v4.0.3 重写了同一文件（4C 首领**头像图鉴**选择——按头像+标题模板逐行匹配、不受列表顺序影响、可补录新 Boss；`_wait_book_destination` 处理 `DIRECT_REALM/DIRECT_WORLD`；Fenrico 拾取；云重启；`_boss_profile` 自动切战斗配置）。**合并决策**：① 战歌重奏 / 讨伐强敌采纳**上游头像图鉴**为主选择方式（模板匹配比按序号稳、跟上游一致、少维护分叉），GB 旧配置 `Weekly Boss Name` / `Boss Challenge Name` 在 `post_init` **自动迁移**为头像图鉴编号（规范化名字对应，老用户选择不丢，键隐藏保留）；② **特异梦魇保留 GB 按名字选**（上游图鉴只覆盖战歌/讨伐，梦魇祓除无图鉴；`Special Nightmare Name` 下拉 + `click_book_target_by_name`，旧序号仍自动换算，外文客户端按序号兜底）；③ 保留 GB「重新挑战」点击复核重试（上游 v4.0.3 未含）；④ GB 旧「限时提前开放提示 / 直达副本」由上游 `_early_travel_confirm` + `_wait_book_destination` 取代（不再重复实现）；⑤ `Which Special Nightmare to Teleport` 等旧键隐藏保留（迁移/外文兜底用）。
+  - **内置 `ok_coco_battle` 升 v3.0.6**（coco-ww v4.0.15：自动矩阵 S3 适配、深塔/矩阵/海墟 16:9 校验与挑战场地防误点「重新挑战」、刷 4C 世界流程首领副本内重开；上游「悬浮大地图」42 文件不镜像——维护者明确不合并；`assets/char_heads/circles/Baizhi.png` 入宿主头像，74→75 张；插件 8 模块 154 项）。
+  - 文件口径：上游原文件改动 **18 个**（manifest 19 条 = 18 + GalGameTask 保留）；自有跟踪 **329 个**（自有新增/替换 254 + 头像 75）；上游文件缺失 0；`stealth/restore/` 14 文件按官方 v4.0.3 zip 原版 LF 归一重建。
+- 版本号 `v4.0.3.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`（6 条 base/patched sha 重算）、E2E 默认包名同步；NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.3.00.md 同步。
 
 ## v4.0.2.03 — 2026-12-28
 
