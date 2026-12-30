@@ -177,7 +177,6 @@ class StartController:
             self._discard_pending(task)
             self.starting = False
 
-
     def _may_launch_game(self):
         """「自动启动游戏」开关：允许 app 自己拉起游戏时返回 True。
 
@@ -364,13 +363,15 @@ class StartController:
 
     def _start_child_session(self, device, initial_refresh_done=False):
         """Make sure the agent in the child session is reachable, then launch the game there."""
+        from ok.child_session import AGENT_TIMEOUT_SECONDS
         from ok.child_session.protocol import AgentError
         client = og.device_manager.child_session_client()
         if client.try_call('ping') is None:
             logger.info('child session agent not reachable, asking the UI to connect')
             communicate.child_session_connect.emit()
-            communicate.starting_emulator.emit(False, None, int(self.start_timeout))
-            if not client.wait_until_reachable(self.start_timeout, self.exit_event, self._cancelled):
+            agent_timeout = max(self.start_timeout, AGENT_TIMEOUT_SECONDS)
+            communicate.starting_emulator.emit(False, None, int(agent_timeout))
+            if not client.wait_until_reachable(agent_timeout, self.exit_event, self._cancelled):
                 communicate.starting_emulator.emit(
                     True, self.tr('Child session is not ready. Open the Child Session tab and connect.'), 0)
                 return False

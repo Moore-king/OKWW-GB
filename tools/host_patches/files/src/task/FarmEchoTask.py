@@ -6,31 +6,60 @@ import numpy as np
 
 from ok import Logger, TaskDisabledException, WaitFailedException, color_range_to_bound
 from src.task.BaseCombatTask import BaseCombatTask, CharDeadException, CharRevivedException, white_color
-from src.task import BossBook
+from src.task import BossBook, boss_picker
+from src.task.BaseWWTask import FIELD_BOSS_COUNT, RECHALLENGE_TEXT, TEAM_SCREEN_FEATURES
 from src.task.BookSelect import click_book_target_by_name
-from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
 from ok import find_boxes_by_name
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
-# 点完 Boss 行按钮后：讨伐强敌「限时提前开放」首领（如刻托）确认提示后直接加载进副本，
-# 跳过地图和编队界面——用它把「已直达副本」与普通 True/False 区分开。
 DIRECT_REALM = object()
-EARLY_TRAVEL_TEXT = '提前到达目标位置可能影响剧情体验是否确认前往'
+DIRECT_WORLD = object()
 
 
 class RealmRestartError(WaitFailedException):
-    """An unverified restart must bypass generic dialog and teleport recovery."""
+    """An unverified restart must bypass generic dialog and teleport recovery.
+
+    它继承 ``WaitFailedException``（那类异常默认允许重开浏览器恢复），但它表示
+    "重新挑战到底有没有进去没确认"：角色可能已经在本里、也可能刚复活。重开浏览器会
+    把这个上下文一起丢掉，下一轮从传送重新开始，等于把"未确认"当成"没进本"重来，
+    更容易刷到一半就断。所以显式标记为不可重启，交给上层停止等人工看一眼。
+    """
+
+    no_cloud_restart = True
+
+
+def _cloud_auto_restart_enabled(task) -> bool:
+    """云鸣潮 + 传送进本 + 用户把「Cloud Error Restarts」调大于 0 时才自动重启浏览器续刷。
+
+    传送关掉（自己走进副本）时，重启浏览器会退回大世界还得手动跑图进本，不如沿用
+    原来的「领奖/月卡/断线」轻量重试；本地客户端也不做重启；次数默认 0（关闭），
+    因为重开浏览器要重新排队进云游戏。任务子类或测试替身没有这些能力时按不启用处理。
+    """
+    try:
+        # DailyTask can call this task inline. Never restart its browser.
+        if getattr(getattr(task, 'executor', None), 'current_task', task) is not task:
+            return False
+        teleport = getattr(task, 'teleport_to_boss_enabled', None)
+        is_browser = getattr(task, 'is_browser', None)
+        if not (teleport and teleport() and is_browser and is_browser()):
+            return False
+        from src.cloud_restart import restart_limit
+        return restart_limit(task) > 0
+    except Exception as error:  # 设备尚未就绪时取不到，按不启用处理
+        logger.debug(f'farm 4c cloud restart check failed: {error}')
+        return False
 
 
 class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
     owns_switch_healer_config = True
-    # 传送模式 → (按名字选的配置项, 旧版按序号选的配置项)
-    TELEPORT_KEYS = {
-        'Weekly Challenge': ('Weekly Boss Name', 'Which Weekly Boss to Teleport'),
-        'Boss Challenge': ('Boss Challenge Name', 'Which Boss Challenge to Teleport'),
-        'Special Nightmare': ('Special Nightmare Name', 'Which Special Nightmare to Teleport'),
+    # GB 保留：特异梦魇按名字选（上游只给战歌重奏/讨伐强敌做了头像图鉴，梦魇祓除没有图鉴）；
+    # 旧版按名字选的战歌/讨伐 Boss（v3.8.37.04~v4.0.2.03 的配置键）只用于升级迁移到头像图鉴编号。
+    NIGHTMARE_KEYS = ('Special Nightmare Name', 'Which Special Nightmare to Teleport')
+    LEGACY_NAME_KEYS = {
+        boss_picker.WEEKLY: 'Weekly Boss Name',
+        boss_picker.FIELD: 'Boss Challenge Name',
     }
 
     def __init__(self, *args, **kwargs):
@@ -49,13 +78,15 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Echo Pickup Method': 'Walk',
             'Use Liberation': True,
             'Switch to Healer before and after Combat': True,
-            'Weekly Boss Name': '',
-            'Boss Challenge Name': '',
-            'Special Nightmare Name': '',
-            # 旧版按序号选；界面上不再显示，只在名字为空时换算成名字
             'Which Weekly Boss to Teleport': 1,
             'Which Boss Challenge to Teleport': 1,
+            **dict.fromkeys(boss_picker.IDS.values(), 0),  # 0 keeps selection by number.
             'Which Special Nightmare to Teleport': 1,
+            'Cloud Error Restarts': '0',
+            # GB：特异梦魇按名字选；旧版按名字选的战歌/讨伐 Boss 只用于升级迁移（隐藏键）
+            'Special Nightmare Name': '',
+            'Weekly Boss Name': '',
+            'Boss Challenge Name': '',
         })
         self.config_description.update({
             'Boss': 'Select boss profile (includes Combat Wait Time)',
@@ -64,33 +95,42 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             'Combat Wait Time': 'Wait time before each combat (seconds), overrides Boss profile if set',
             'Use Liberation': 'Do not use Liberation to Save Time',
             'Switch to Healer before and after Combat': 'Better Chance to Keep Character Alive',
-            'Weekly Boss Name': 'Found by name in the list, new bosses appear here after one run',
-            'Boss Challenge Name': 'Found by name in the list, new bosses appear here after one run',
+            'Which Weekly Boss to Teleport': 'From Top to Bottom, Starting with 1',
+            'Which Boss Challenge to Teleport': 'From Top to Bottom, Starting with 1',
+            'Which Special Nightmare to Teleport': 'Legacy fallback only: used when Special Nightmare Name is empty (old configs / non-Chinese clients)',
             'Special Nightmare Name': 'Found by name in the list, new bosses appear here after one run',
-            'Which Weekly Boss to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
-            'Which Boss Challenge to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
-            'Which Special Nightmare to Teleport': 'Legacy fallback only: used when Boss name is empty (old configs / non-Chinese clients); Chinese clients pick the Boss by name above.',
+            'Cloud Error Restarts': 'Cloud game only: how many times the browser may restart after a freeze, '
+                                    'a disconnect or a screen that keeps timing out, before the task stops. '
+                                    '0 keeps the old behaviour (no restart). Entering the cloud game again can '
+                                    'queue or use play time, so this is off by default.',
         })
         self.find_echo_method = ['Yolo', 'Run in Circle', 'Walk']
         self.config_type['Teleport to Boss'] = {'type': "drop_down",
                                                 'options': ['No', 'Weekly Challenge',
                                                             'Boss Challenge', 'Special Nightmare'],
                                                 'sub_configs': {
-                                                    'Weekly Challenge': ['Weekly Boss Name', 'Boss Level'],
-                                                    'Boss Challenge': ['Boss Challenge Name', 'Boss Level'],
-                                                    'Special Nightmare': ['Special Nightmare Name', 'Boss Level'],
+                                                    'Weekly Challenge': ['Which Weekly Boss to Teleport', 'Boss Level'],
+                                                    'Boss Challenge': ['Which Boss Challenge to Teleport',
+                                                                       'Boss Level'],
+                                                    'Special Nightmare': ['Special Nightmare Name',
+                                                                          'Boss Level'],
                                                 }}
-        for mode, (name_key, _) in self.TELEPORT_KEYS.items():
-            self.config_type[name_key] = {'type': 'drop_down',
-                                          'options': BossBook.known_options(BossBook.CATEGORY_OF_MODE[mode])}
+        # GB：特异梦魇按名字选（BossBook 名字表，跑过一次的新 Boss 自动学进下拉）；旧序号键只留给旧配置换算/外文兜底
+        self.config_type['Special Nightmare Name'] = {
+            'type': 'drop_down', 'options': BossBook.known_options('mengyan')}
+        self.config_type['Which Special Nightmare to Teleport'] = {'hidden': True}
+        # GB 旧版按名字选战歌/讨伐 Boss 的配置键：已迁到头像图鉴编号（_weekly_portrait/_field_portrait），隐藏保留
+        self.config_type['Weekly Boss Name'] = {'hidden': True}
+        self.config_type['Boss Challenge Name'] = {'hidden': True}
         self.config_type['Boss Level'] = {'type': "drop_down", 'options': ['50', '60', '70', '80', '90'], }
         self.config_type['Echo Pickup Method'] = {'type': "drop_down", 'options': self.find_echo_method}
+        self.config_type['Cloud Error Restarts'] = {'type': "drop_down", 'options': ['0', '1', '3', '5']}
         self.boss_list = ['Other', 'Hyvatia', 'Fallacy of No Return', 'Sentry Construct', 'Lorelei', 'Lioness of Glory',
                           'Nightmare: Hecate', 'Fenrico', 'Nameless Explorer']
         self.config_type['Boss'] = {'type': "drop_down", 'options': self.boss_list}
         self.combat_end_condition = self.find_echos
-        self.total_weekly_number = 9
-        self.total_boss_number = 20
+        self.total_weekly_number = len(boss_picker.NAMES[boss_picker.WEEKLY])
+        self.total_boss_number = FIELD_BOSS_COUNT
         # F2 Nightmare Purification list: nightmare nests, then special nightmares
         self.nightmare_structure = [5, 10]
         self.add_exit_after_config()
@@ -148,6 +188,19 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         return True
 
     def run(self, retries=3):
+        """刷 4C 入口。
+
+        云鸣潮且开了传送时，异常交给 src.cloud_restart：重启浏览器、重新进入大世界，
+        再按配置传送回首领继续刷，而不是一次识别超时就停掉任务。
+        """
+        if _cloud_auto_restart_enabled(self):
+            from src.cloud_restart import run_with_cloud_restart
+            self.log_info('cloud game: on error the browser will restart and teleport back to the boss')
+            return run_with_cloud_restart(self, lambda: self.farm_once(retries),
+                                          name=getattr(self, 'name', None))
+        return self.farm_once(retries)
+
+    def farm_once(self, retries=3):
         # 一条龙经 run_task_by_class 调用时执行器不会设置 start_time, 每小时声骸数会按 1970 年起算而恒为 0;
         # 领奖/月卡重试会再次进入 run, 已有计数时不重新计时
         if not self.info.get('Echo Count'):
@@ -163,13 +216,104 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         except Exception as e:
             logger.error('farm 4c error, try handle monthly card', e)
             # 有上限: 认不出的双按钮弹窗会被当成领奖弹窗关掉, 重进后又弹, 无限循环 (#1649)
+            # 重跑 farm_once 而不是 run: 云游戏自动重启由外层恢复链统一计次，否则
+            # 两层各自计数、重启次数会相乘。
             if retries > 0 and (self.handle_claim_button() or self.handle_monthly_card()
                                 or self.handle_cloud_disconnect()):
-                self.run(retries - 1)
+                return self.farm_once(retries - 1)
+            raise
+
+    def post_init(self):
+        super().post_init()
+        self._migrate_legacy_selection()
+        try:
+            locale = self.executor.locale
+            language = locale.name() if hasattr(locale, 'name') else str(locale)
+            if language == 'zh_CN' or self.game_lang == 'zh_CN' or any(
+                    self.config.get(key) for key in boss_picker.IDS.values()):
+                boss_picker.install_ui(self)
+        except (ImportError, AttributeError) as exc:
+            logger.info(f'Boss portrait editor unavailable: {exc}')
+
+    def _migrate_legacy_selection(self):
+        """GB 旧配置升级：旧版按名字选的战歌/讨伐 Boss → 上游头像图鉴编号；特异梦魇旧序号 → 名字。"""
+        try:
+            for mode, name_key in self.LEGACY_NAME_KEYS.items():
+                if self.config.get(boss_picker.IDS[mode], 0):
+                    continue
+                realm = BossBook.realm_of(self.config.get(name_key) or '')
+                if not realm:
+                    continue
+                wanted = BossBook.norm(realm)
+                code = next((i for i, label in enumerate(boss_picker.NAMES[mode], start=1)
+                             if BossBook.norm(label) == wanted), None)
+                if code:
+                    logger.info(f'migrate {name_key}={realm} -> {boss_picker.IDS[mode]}={code}')
+                    self.config[boss_picker.IDS[mode]] = code
+        except Exception as e:  # noqa: BLE001 迁移失败不挡任务
+            logger.warning(f'migrate legacy boss selection failed: {e}')
+        try:
+            name = (self.config.get('Special Nightmare Name') or '').strip()
+            serial = self.config.get('Which Special Nightmare to Teleport', 1)
+            if not name and isinstance(serial, int):
+                names = [n for n in BossBook.known_options('mengyan')
+                         if BossBook.realm_of(n) not in BossBook.ADDED_AFTER_INDEX]
+                if 1 <= serial <= len(names):
+                    label = names[serial - 1]
+                    logger.info(f'migrate Which Special Nightmare to Teleport={serial} -> Special Nightmare Name={label}')
+                    self.config['Special Nightmare Name'] = label
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f'migrate special nightmare selection failed: {e}')
+
+    def _configured_nightmare_selection(self):
+        """特异梦魇按名字选（GB 保留）：返回 (下拉显示值, 列表里要找的名字/空, 旧序号)。"""
+        category = 'mengyan'
+        label = self.config.get('Special Nightmare Name') or ''
+        serial = self.config.get('Which Special Nightmare to Teleport', 1)
+        if label:
+            option = BossBook.to_option(category, label)
+            if option != label:
+                logger.info(f'migrate Special Nightmare Name={label} -> {option}')
+                self.config['Special Nightmare Name'] = option
+            label = option
+        by_name = self.game_lang == 'zh_CN'
+        if by_name and not label:
+            names = [n for n in BossBook.known_options(category)
+                     if BossBook.realm_of(n) not in BossBook.ADDED_AFTER_INDEX]
+            if isinstance(serial, int) and 1 <= serial <= len(names):
+                label = names[serial - 1]
+                self.config['Special Nightmare Name'] = label
+                logger.info(f'migrate Which Special Nightmare to Teleport={serial} -> Special Nightmare Name={label}')
             else:
-                raise
+                label = ''
+        target = BossBook.realm_of(label) if by_name else ''
+        return label, target, serial
+
+    def _boss_profile(self):
+        if self._portrait_target:
+            mode, _, name, _ = self._portrait_target
+            return boss_picker.PROFILES.get(name, 'Other') if mode == boss_picker.FIELD else 'Other'
+        return self.config.get('Boss')
+
+    def _teleport_mode(self):
+        if self._portrait_target:
+            return self._portrait_target[0]
+        return self.config.get('Teleport to Boss', 'No')
+
+    _portrait_target = None
 
     def do_run(self, max_recovery_retries=3):
+        target = boss_picker.selected(self.config)
+        if target and self.game_lang != 'zh_CN':
+            raise RuntimeError('F2 portrait matching requires a Simplified Chinese game client')
+        self._portrait_target = target
+        try:
+            self.aim_boss = None
+            return self._farm_rounds(max_recovery_retries)
+        finally:
+            self._portrait_target = None
+
+    def _farm_rounds(self, max_recovery_retries):
         count = 0
         recovery_retries = 0
         self.realm_entry_at_heal_point = False
@@ -235,7 +379,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                         dropped = self.run_in_circle_to_find_echo(circle_count=2)
                         logger.info(f'farm echo walk_circle_find_echo {dropped}')
                     else:
-                        dropped = self.walk_find_echo()
+                        dropped = self._walk_for_farm_echo()
                         logger.info(f'farm echo walk_find_echo {dropped}')
                 self.incr_drop(dropped)
                 if not self.bypass_end_wait:
@@ -267,6 +411,60 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                     self.teleport_to_configured_boss_and_prepare()
                     continue
                 raise
+
+    def _walk_for_farm_echo(self):
+        if not self._in_realm or self._boss_profile() != 'Fenrico':
+            return self.walk_find_echo()
+        target = self.absorb_echo_text()
+        if target is None:
+            return self.walk_find_echo()
+
+        deadline = time.monotonic() + 10
+
+        def check():
+            if time.monotonic() >= deadline:
+                return 'timeout'
+            if self.in_combat():
+                return 'combat'
+            if self.find_f_with_text(target_text=target):
+                return 'absorb'
+
+        def wait(seconds):
+            # A zero timeout means the framework default, not an immediate return.
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return 'timeout'
+            return self.wait_until(check, time_out=min(seconds, remaining), settle_time=0)
+
+        # do_run has already checked for a nearby echo and centered the camera.
+        for key, seconds in (('w', 7), ('s', 2)):
+            state = check()
+            if not state and time.monotonic() < deadline:
+                logger.info(f'Fenrico: searching for Absorb, {key} for up to {seconds}s')
+                self.send_key_down(key)
+                try:
+                    state = wait(seconds)
+                finally:
+                    try:
+                        self.send_key_up(key)
+                    except TaskDisabledException:
+                        # The normal key-up path checks cancellation before sending.
+                        self.executor.interaction.send_key_up(key)
+                        raise
+            # Recheck after releasing the key, including at the end of each leg.
+            if state not in ('combat', 'timeout'):
+                state = wait(.5)
+            if state == 'combat':
+                logger.info('Fenrico: back in combat, stop searching')
+                return False
+            if state == 'timeout' or time.monotonic() >= deadline:
+                break
+            if state == 'absorb':
+                self.send_key('f')
+                if not self.handle_claim_button():
+                    return True
+        logger.info('Fenrico: no Echo collected within the search window')
+        return False
 
     def realm_restart_state(self, *, allow_realm=True):
         if self.ocr(0.25, 0.48, 0.75, 0.63, match=re.compile(
@@ -351,7 +549,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 self.log_info(self.tr('in_realm: {_in_realm}').format(_in_realm=self._in_realm))
 
     def teleport_to_boss_enabled(self):
-        return self.config.get('Teleport to Boss', 'No') != 'No'
+        return self._teleport_mode() != 'No'
 
     def should_reteleport_after_farm_exception(self):
         return self.teleport_to_boss_enabled() and self._teleport_walk_result == 'combat'
@@ -381,82 +579,41 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         self.init_parameters()
         self.log_info(self.tr('teleport_to_boss prepared as {walk_result}').format(walk_result=walk_result))
 
-    def _configured_boss_selection(self, teleport_to_boss):
-        """返回 (分类, 下拉显示值, 列表里要找的名字/空, 旧序号)。"""
-        category = BossBook.CATEGORY_OF_MODE[teleport_to_boss]
-        name_key, index_key = self.TELEPORT_KEYS[teleport_to_boss]
-        label = self.config.get(name_key) or ''
-        serial = self.config.get(index_key, 1)
-        if label:
-            option = BossBook.to_option(category, label)
-            if option != label:
-                logger.info(f'migrate {name_key}={label} -> {option}')
-                self.config[name_key] = option
-            label = option
-        by_name = self.game_lang == 'zh_CN'
-        if by_name and not label:
-            # 2026-12-24：旧版按序号选（列表带「限时提前开放」时会换位/重复）→ 按默认顺序
-            # 换算成 Boss 名（去掉后来新增的 Boss，和 coco-ww v2.0.10 迁移规则一致）
-            names = [n for n in BossBook.known_options(category)
-                     if BossBook.realm_of(n) not in BossBook.ADDED_AFTER_INDEX]
-            if isinstance(serial, int) and 1 <= serial <= len(names):
-                label = names[serial - 1]
-                self.config[name_key] = label
-                logger.info(f'migrate {index_key}={serial} -> {name_key}={label}')
-            else:
-                label = ''
-        target = BossBook.realm_of(label) if by_name else ''
-        return category, label, target, serial
-
     def _early_travel_confirm(self):
-        """识别「限时提前开放」首领的剧情提示，返回「确认」按钮框；不像/读不全返回 None。
-
-        必须同时满足：列表左「取消」按钮模板在、OCR 完整读到提示文案、左侧只有一个「取消」、
-        右侧只有一个「确认」。避免把结晶波片不足等其它双按钮弹窗当成它点掉。
-        """
         if not self.find_one('claim_cancel_button_hcenter_vcenter'):
             return None
-        message = ''.join(b.name for b in self.ocr(0.286, 0.438, 0.714, 0.527) or [])
-        if re.sub(r'[\s,，.。?？]', '', message) != EARLY_TRAVEL_TEXT:
+        message = ''.join(b.name for b in self.ocr(0.286, 0.438, 0.714, 0.527))
+        if re.sub(r'[\s,，?？]', '', message) != '提前到达目标位置可能影响剧情体验是否确认前往':
             return None
-        left = self.ocr(0.23, 0.59, 0.45, 0.67) or []
-        right = self.ocr(0.55, 0.59, 0.77, 0.67) or []
+        left = self.ocr(0.23, 0.59, 0.45, 0.67)
+        right = self.ocr(0.55, 0.59, 0.77, 0.67)
         if len(left) == len(right) == 1 and left[0].name.strip() == '取消' and right[0].name.strip() == '确认':
             return right[0]
-        return None
 
-    def _book_page_open(self):
-        # 素材获取列表还开着（弹窗/页面切换前）：boss_proceed 在列表页匹配度 ~0.99，而
-        # default_threshold=0.8 下 fast_travel_custom/remove_custom/team_close 会在列表页/弹窗误匹配。
-        return self.find_one('boss_proceed', threshold=0.9) is not None
+    def _wait_book_destination(self, serial_number, structure):
+        mode = self._teleport_mode()
+        if structure or serial_number != 1 or mode not in ('Weekly Challenge', 'Boss Challenge'):
+            return super()._wait_book_destination(serial_number, structure)
 
-    def wait_book_destination(self, hit):
-        """点完 Boss 行按钮后等目标界面；True/False 同 BookSelect，直达副本返回 DIRECT_REALM。
-
-        「限时提前开放」首领点「直接挑战」会先弹「提前到达目标位置可能影响剧情体验，是否确认前往？」；
-        确认后周本仍走选级/单人挑战/编队流程，讨伐强敌（如刻托）可能直接加载进副本、跳过地图和编队。
-        返回 None 表示不归这里管（交给 BookSelect 通用逻辑）。
-        """
-        mode = self.config.get('Teleport to Boss')
-        if mode not in ('Weekly Challenge', 'Boss Challenge'):
-            return None
+        # The first Boss Challenge can load straight into the arena,
+        # skipping both the map and the team selection screen.
         direct = mode == 'Boss Challenge'
-        features = (['team_start_challenge', 'team_close'] if hit.kind == 'challenge' else
-                    ['fast_travel_custom', 'gray_teleport', 'remove_custom', 'team_start_challenge', 'team_close'])
+        features = ['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREEN_FEATURES]
 
         def destination(check_story):
             if check_story and self._early_travel_confirm():
                 return 'story'
-            if direct and self.in_team()[0] and self.in_realm():
-                return DIRECT_REALM
-            if self._book_page_open():
-                return None
-            feature = self.find_one(features, threshold=0.88)
+            feature = self.find_one(features)
             if feature:
                 return feature.name
+            if direct and self.in_team()[0]:
+                if self.in_realm():
+                    return DIRECT_REALM
+                if self.in_world():
+                    return DIRECT_WORLD
 
         def wait(check_story):
-            return self.wait_until(lambda: destination(check_story), time_out=120 if direct else 20,
+            return self.wait_until(lambda: destination(check_story), time_out=120 if direct else 10,
                                    settle_time=0.5, raise_if_not_found=True)
 
         state = wait(check_story=True)
@@ -464,29 +621,68 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             self.next_frame()
             button = self._early_travel_confirm()
             if button:
-                self.log_info(self.tr('early access prompt: confirmed, heading to the boss'))
                 self.click(button, after_sleep=0.6)
             state = wait(check_story=False)
-        if state is DIRECT_REALM:
-            logger.info('boss book: loaded directly into the boss arena')
-            return DIRECT_REALM
-        return state in ('team_start_challenge', 'team_close')
+        if state is DIRECT_REALM or state is DIRECT_WORLD:
+            return state
+        return state in TEAM_SCREEN_FEATURES
+
+    def _teleport_special_nightmare_by_name(self):
+        """GB 保留：特异梦魇按名字选（上游无头像图鉴；名字为空或外文客户端按序号兜底）。"""
+        label, target, serial_number = self._configured_nightmare_selection()
+        self.info_set('Teleport to Boss', f'Special Nightmare {label if target else "#" + str(serial_number)}')
+        self.openF2Book('gray_book_boss')
+        self.open_boss_book('mengyan')
+        is_team = click_book_target_by_name(self, 'mengyan', target, serial_number)
+        if is_team:
+            self.click_team_challenge()
+        else:
+            self.realm_entry_at_heal_point = False  # 传送到 boss 附近再走进本, 退本不会回到信标
+            self.wait_click_travel()
+        self.wait_in_team_and_world(time_out=120)
+        self.sleep(2)
+        return is_team
 
     def teleport_to_configured_boss(self):
-        teleport_to_boss = self.config.get('Teleport to Boss', 'No')
-        if teleport_to_boss not in self.TELEPORT_KEYS:
-            raise RuntimeError(self.tr('Unknown Teleport to Boss config: {teleport_to_boss}').format(teleport_to_boss=teleport_to_boss))
+        teleport_to_boss = self._teleport_mode()
         self.ensure_main(time_out=180)
-        category, label, target, serial_number = self._configured_boss_selection(teleport_to_boss)
-        self.info_set('Teleport to Boss', f'{teleport_to_boss} {label if target else "#" + str(serial_number)}')
+        if teleport_to_boss == 'Special Nightmare' and not self._portrait_target:
+            return self._teleport_special_nightmare_by_name()
+        structure = None
+        if teleport_to_boss == 'Weekly Challenge':
+            feature = 'zhange'
+            serial_number = self.config.get('Which Weekly Boss to Teleport', 1)
+            total_number = self.total_weekly_number
+        elif teleport_to_boss == 'Boss Challenge':
+            feature = 'qiangdi'
+            serial_number = self.config.get('Which Boss Challenge to Teleport', 1)
+            total_number = self.total_boss_number
+        elif teleport_to_boss == 'Special Nightmare':
+            feature = 'mengyan'
+            serial_number = self.config.get('Which Special Nightmare to Teleport', 1)
+            structure = self.nightmare_structure
+            total_number = sum(structure)
+        else:
+            raise RuntimeError(self.tr('Unknown Teleport to Boss config: {teleport_to_boss}').format(teleport_to_boss=teleport_to_boss))
+
+        label = self._portrait_target[2] if self._portrait_target else serial_number
+        self.info_set('Teleport to Boss', f'{teleport_to_boss} {label}')
         self.openF2Book('gray_book_boss')
-        self.open_boss_book(category)
-        # 2026-12-24：按名字找那一行点它自己的「前往/直接挑战」。游戏「限时提前开放」会把
-        # 新/复刻材料首领放到最上面（按钮直接挑战），玩家解锁传送点后该分组消失、首领回到
-        # 默认顺序——按名字找才不受这种动态置顶/移回原地区影响；名字为空或外文客户端按实际行数。
-        is_team = click_book_target_by_name(self, category, target, serial_number)
+        self.open_boss_book(feature)
+        # special nightmares are listed after the nightmare nests
+        book_serial = serial_number + sum(structure[:-1]) if structure else serial_number
+        if self._portrait_target:
+            mode, code, name, sample = self._portrait_target
+            button = boss_picker.BossRows.select(self, mode, name, sample)
+            self.draw_boxes(boxes=button, color='red')
+            self.click(button, after_sleep=.8)
+            is_team = self._wait_book_destination(code, structure)
+        else:
+            is_team = self.click_on_book_target(book_serial, total_number, structure)
+        if is_team is DIRECT_WORLD:
+            self.realm_entry_at_heal_point = False
+            return False
         if is_team is DIRECT_REALM:
-            # 讨伐强敌「限时提前开放」首领（如刻托）确认剧情提示后直接加载进副本，跳过地图/编队界面
             return True
         if is_team:
             if teleport_to_boss == 'Weekly Challenge':
@@ -578,7 +774,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             self.scroll_and_click_buttons()
 
     def manage_boss_parameters(self):
-        boss = self.config.get('Boss')
+        boss = self._boss_profile()
         if boss in ('Sentry Construct', 'Lioness of Glory', 'Fallacy of No Return'):
             self.combat_wait_time = self.config.get("Combat Wait Time", 0) or 5
         elif boss in ('Hyvatia'):
@@ -598,7 +794,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
     def manage_boss_interactions(self):
         if self.in_combat():
             return
-        boss = self.config.get('Boss')
+        boss = self._boss_profile()
         if boss != 'Other':
             if boss in ('Lorelei'):
                 night_elapsed = time.time() - self.last_night_change
@@ -779,7 +975,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
             return
         self.send_key('m', after_sleep=2)
 
-        boss = self.config.get('Boss')
+        boss = self._boss_profile()
         if boss == 'Nameless Explorer':
             self.click(0.06, 0.50, after_sleep=0.5)  # 无铭探索者图标在上层地图，切换到上层
 
