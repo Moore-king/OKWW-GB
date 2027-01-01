@@ -1,3 +1,21 @@
+2027-01-02 00:10 插件 / 工坊 UI 补完（rev4；维护者 00:00 截图点名遗留四项「这些你不弄吗？认真点好吗？有原版 cocoww 给你做参考了」；待审核，未推送/未打 tag/未发 Release）：
+- **背景**：此前交付说明里列的「没做的（留下一轮）」——队伍列表头像/搜索/按主C分组、配队表整行拖动、EndgameTab 的定位/算力支援 UI。维护者要求照上游 coco-ww v4.0.18 补齐。
+- **ok_coco_battle v3.0.7 rev2（提交 `cc6b7a7`；文档 `cbf6e06`；内置随 OKWW `7ad206e`）**：
+  ① 新增插件自有适配版 `coco_src/TableRowDrag.py`（上游 gui/TableRowDrag.py 逐字）、`coco_src/MatrixAidDialog.py`（上游 gui/MatrixAidDialog.py 改 coco_src 导入；FlowLayout/head_pixmap/dimmed/screen_ratio 动态取插件 EndgameTab 模块同款函数）；`tools/sync_upstream.py` NOT_MIRRORED 注释更新。
+  ② EndgameTab：CellWidgetDelegate 按上游重写（drag.cards 卡片绘制、把手、悬停、updateEditorGeometry/sizeHint 卡片高度）；`_build_plan_card` 设 CARD_CELL_QSS + 建 TableRowDrag 并接 moved(QueuedConnection)；`_show_plan` 重建前 cancel/set_cards、每行 BUFF/TEAM/AXIS 控件 watch、末尾 refresh、SLOT 单元格悬停「按住这一行拖动换位置」；
+     新增 `_drag_rows`/`_on_row_moved`/`_place_rows`/`_pin_team`/`_save_aids`/`_drop_aid`/`_pick_aid`/`_ask_aid`；`_plan_options` 带 matrix_aids；`_on_team_chosen` 清 aid；`_on_team_removed` 移位 aids；`_clear_manual` 清 aids；
+     增幅列 `_buff_combo`/`_on_buff_changed` 按上游重写（奇点行末「算力支援…」/已选显示三人头像+提示/再点换人、取消退回 settled、全自动模式显示灰「自动」）；`_choice_tip` + `_details_tip`（带 details 的轴悬停配置卡片）+ 模块级 `details_card_text`（TeamDetails.card_html + team_details_i18n 中文词条）；`PICK_KIND_ORDER/LABELS` 并入定位（椰果/海墟上半），`_pick_choice.kind=style or kind`，`entry/own.char_modes`→`play_modes`，`_slot_text` 自动模式不标手选；`_toggle_matrix` 接 `ask_matrix_aid`。
+  ③ HomeTab：`_on_onetime_action` 开始前过 `_ask_before_start`（仅 page.key=='matrix' 时 ask_matrix_aid）。
+  ④ 新测 `tests/test_upstream_v4_0_18_ui.py` 6 项（定位标签/详情卡/矩阵卡片+拖动+算力支援+定位 kind/删队移位+全部改回自动/ask 门禁+HomeTab 放行/AidPickDialog 选三人）→ 插件 10 模块 **173 项**；插件文件 169→**171**。
+- **工坊 ok-team-workshop-GB v1.4.0 rev4（提交 `8675310`；文档 `781b621`）**：
+  ① TeamListDelegate 按上游重写：圆点 + 三头像（主C大一号）+ 主C粗体/队友小灰 + 换主C分隔线（TEAM_ORDER_ROLE/TEAM_NAMES_ROLE/TEAM_GROUP_START_ROLE；TEAM_SEARCH_ROLE 改 +5）；team_head_pixmap/team_head_uri（assets/char_heads，按 DPR 缓存）；ROLE_RANK/OVERRIDES/_char_roles/team_display_order（主C→副C→辅助；Rover 1.5、纯治疗 2.5、同档按代码文件大小再按名）；team_list_rows（按主C拼音/字母分组，cmp_to_key）；team_matches_search（空格/逗号多词全命中，角色中英文名+附加词）。
+  ② _refresh_team_list 按 team_list_rows 填 item（主C排序+名字、附加搜索词=定位/场景中英文）；_apply_team_filter 重算分隔线+scheduleDelayedItemsLayout+滚动定位；新增 `_team_row`；`_refresh_team_state_marker` 改 `_team_row`；`_team_selected` member_combo 用 team_display_order；搜索被挡住自动清 (选队换/无可见)；
+     工坊列表 `_team_classes`/`_team_strip`/`_team_icon`/`_code_tooltip`：队伍列三头像图标、第 0/2 列悬停配置卡片（heads=True，旧包原文）；`_team_display_text` 有 details 按号位/否则主C→辅助排序。
+  ③ 测试 `test_workshop_coco_ww418.py` 9→**11 项**（按主C分组/分隔线/头像绘制/多词与定位场景搜索；工坊表格图标+配置卡）→ 工坊 18+3+11=**32 项**。
+- **运行时探针**：① 插件矩阵页（4 支合成队伍）：plan.mode=matrix、6 行 cards=True、rowH 46、稳态行/奇点行 `_drag_rows`=(同子模式首,末)、奇点行 buff 末项 `算力支援… @aid`（稳态无）、选 aid 后 combo=算力支援/plan.aids/options.matrix_aids 正确、`_on_row_moved` 后两队手选换位、PickChoice.kind 用 style、EndgameTab 构造/详情卡(轮椅+图片+场景)/AidPickDialog 选三人/MatrixAidDialog 构造后台算建议/HomeTab._ask_before_start 非自动短路全部 PASS；② 工坊：CharacterCodeTab 4 队渲染列表行高 44/44/53/53 + 分隔线按主C切换 + 抓图非空 + 多词/中英文定位搜索命中；工坊表格图标非空、悬停含 table/Scene/ER/说明。
+- **验证**：宿主 65 + 插件 173 + 工坊 32 全过；check_version / sync_framework --check / check_runtime_deps / compileall 过；四套 E2E 全 PASS（isolated_host / switch_persist / updater_local / upgrade 归档 v4.0.3.00→v4.0.5.00 ranged+full hard_diffs=0 soft_diffs=5）；check_release_ready 干净树 40/40；zip 实测（share/update：MatrixAidDialog/TableRowDrag/EndgameTab/HomeTab/WorkshopTab sha==工作树，EndgameTab/WorkshopTab 新标记、HomeTab _ask_before_start、CHANGELOG rev2/rev4、index notes 含整行可拖动/头像、sidecar 95 B）。
+- **构建（同号重建）**：share `OKWW-GB_v4.0.5.00_share.zip` **322,864,809 B** sha256 `880d1de1171d1dd0d34c169e28c7184e9fa6b34ee574acbecae950592379534f` + sidecar 95 B；update **322,862,079 B** `cf6fc820b77411c093163363126cdd85273408a23f0454afe81f11bf050f2be6`；index **3,961 B** `d1b906f8618f60e91185fbcda31c5a3648190e35c44be27cca7042e847401844`；清单 7765 文件；dist 只留 .00 四文件。
+
 2027-01-01 23:55 工坊 v1.4.0 rev3 / v4.0.5.00 同号重建（维护者 23:41 反馈「我对你无语了，整个配置详情很长，我根本看不到下面的，你不会弄吗？」；仍待审核，未推送/未打 tag/未发 Release）：
 - 根因：rev2 只给导入/队伍信息/导出弹窗做了局部滚动，漏了双击工坊行打开的「配置详情」弹窗——它把 5–6 个字段 + 整张配置卡（几百字说明+三张角色卡）+ 180px 说明框直接摊进 Dialog.body，宿主 `Dialog._fit` 只 adjustSize + 垂直居中（top=max(24,…)），内容超高时面板底部越出窗口，既看不到下半截也没有滚动条。
 - 工坊提交 `ed802ea`（内置副本随 OKWW-GB `6263aeb`；文档 `d819652` / `b41539a`）：
