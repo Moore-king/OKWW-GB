@@ -16,7 +16,7 @@
 - **顺带修**：`docs/release-notes/v4.0.5.00.md` 全文由 2153 压缩到 **1999 字符**（≤2000），让更新索引 notes 完整显示到「版本确认」（此前新增条目被截断在半句「与 co」）。
 - **验证**：`test_about_links` 3 项过；宿主 68 + 插件 184 + 工坊 33 = **285 项**全过；`compileall` / `check_version` / `sync_framework --check` / `check_runtime_deps` 过；**五套 E2E** 全 PASS（isolated_host / switch_persist / updater_local / updater_window / upgrade 归档 v4.0.3.00→v4.0.5.00 ranged+full `hard_diffs=0 soft_diffs=5`）；zip 实测（share+update：`AboutTab.py` sha==工作树 且含两 URL 与「（上游）」标签、CHANGELOG rev8、index notes 1999 含 char-code URL、sidecar 95 B）；`check_release_ready` 干净树 **40/40**。
 - **构建（02:50 同号重建）**：share `OKWW-GB_v4.0.5.00_share.zip` **325,430,738 B** sha256 `1f60229dce8dc2719b2dea3ae709745920e7bca73724a0841b2f21cedba183e8` + sidecar 95 B；update **325,428,008 B** `d892d06bd5329ea90ac933dc61ba95b448185936b0c20cebf2a66231ca88c47c`；index **5,330 B** `352cdd65741cdbb30b9ea86346bc5661abc74ab7ae2795a294cbdfda9c653bb2`；zip 条目 share 7885 / update 7876。
-- **提交**：`275d31e`（AboutTab + host_patches 副本/manifest + 测试），`09b9b4c`（CHANGELOG + 发行说明）；本 DEVLOG 提交见后续。
+- **提交**：`275d31e`（AboutTab + host_patches 副本/manifest + 测试），`09b9b4c`（CHANGELOG + 发行说明）、`2c2cf22`（本 DEVLOG）。
 
 2027-01-02 02:30 软件内更新交互重做（rev7；维护者 02:05 认可「点更新→退出主程序→独立进度窗口→完成后自动打开」方案并问 `_update.zip` 是否增量；待审核，未推送/未打 tag/未发 Release）：
 - **维护者口径**：方案认可（截图回复「方案我认可了」「既然你 E2E 能测自动更新那就行」）；确认 `OKWW-GB_v<版本>_update.zip` 不是增量包（是给更新器的完整包），软件内「增量」= 用 HTTP Range 从该整包只取变化文件，索引 `deltas: []` 才是没有预生成增量包。
