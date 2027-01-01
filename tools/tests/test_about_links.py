@@ -3,7 +3,8 @@
 - config.py `links`：GitHub 指向本项目 Moore-king/OKWW-GB；无 discord；QQ群链接 qm.qq.com/q/k7bwyq5zpe；
 - AboutTab「相关项目」：只留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、
   ok-team-workshop-GB、okwwgb-plugin-guide，以及 v4.0.1.15 起内置的两个第三方插件上游 Ryshcyn/ok-cube-duel、
-  Ryshcyn/ok-cloud-pointer-lock），其它游戏全部移除；与当前 github 同 URL 的项目照旧过滤。
+  Ryshcyn/ok-cloud-pointer-lock；2027-01-02 起新增两插件跟随的上游 wk321425/coco-ww 与
+  wk321425/coco-ww-char-code），其它游戏全部移除；与当前 github 同 URL 的项目照旧过滤。
 
 运行（宿主内嵌 python，offscreen）：
     ok-ww\\data\\apps\\ok-ww\\python\\python.exe -m unittest discover -s tools\\tests -p "test_about_links.py" -v
@@ -27,6 +28,8 @@ EXPECTED_URLS = [
     "https://github.com/ok-oldking/ok-script-app",
     "https://github.com/ok-oldking/ok-wuthering-waves",
     "https://github.com/Moore-king/ok_coco_battle",
+    "https://github.com/wk321425/coco-ww",
+    "https://github.com/wk321425/coco-ww-char-code",
     "https://github.com/Moore-king/ok-team-workshop-GB",
     "https://github.com/Moore-king/okwwgb-plugin-guide",
     "https://github.com/Ryshcyn/ok-cube-duel",

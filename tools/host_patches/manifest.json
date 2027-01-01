@@ -95,8 +95,8 @@
     {
       "path": "ok/ui/qt/about/AboutTab.py",
       "base_sha1": "0864ec1d2f3553c78866e445ad979a0daa9cb4cd",
-      "patched_sha1": "dda405ca4a199fb50487a5841c8e912ef7003441",
-      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算"
+      "patched_sha1": "fd3e8a60342688ccd007d0b06549004c00d81141",
+      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.5.00 rev8: 「相关项目」新增 coco-ww 与 coco-ww-char-code（wk321425，两插件跟随的上游）两条地址，位于 ok_coco_battle 之后, files/ 副本同步, patched_sha1 重算"
     },
     {
       "path": "src/task/AutoPickTask.py",
