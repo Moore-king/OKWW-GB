@@ -4,12 +4,20 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.5.00 | 2027-01-02 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
+| v4.0.5.00 | 2027-01-02 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 02:50 关于页「相关项目」新增 coco-ww / coco-ww-char-code 两上游（rev8；维护者 02:35 截图要求；同号重建，待审核，未推送/未打 tag/未发 Release）：
+- **维护者要求**：关于页「相关项目」增加 https://github.com/wk321425/coco-ww 与 https://github.com/wk321425/coco-ww-char-code。
+- **改动**：`working/ok/ui/qt/about/AboutTab.py` 的 `_other_projects` 在 `ok_coco_battle` 之后新增 `coco-ww（上游）` 与 `coco-ww-char-code（上游）` 两条（顺序：ok-script / 应用模板 / ok-ww（原版）/ ok_coco_battle / coco-ww（上游）/ coco-ww-char-code（上游）/ ok-team-workshop-GB / okwwgb-plugin-guide / ok-cube-duel（上游）/ ok-cloud-pointer-lock（上游），共 10 项）；`tools/host_patches/files/ok/ui/qt/about/AboutTab.py` 副本同步、manifest `patched_sha1` 重算为 LF 口径 `fd3e8a60342688ccd007d0b06549004c00d81141` 并追加 note；`tools/tests/test_about_links.py` 的 `EXPECTED_URLS` 同步（仍 3 项，断言 10 项顺序）。
+- **顺带修**：`docs/release-notes/v4.0.5.00.md` 全文由 2153 压缩到 **1999 字符**（≤2000），让更新索引 notes 完整显示到「版本确认」（此前新增条目被截断在半句「与 co」）。
+- **验证**：`test_about_links` 3 项过；宿主 68 + 插件 184 + 工坊 33 = **285 项**全过；`compileall` / `check_version` / `sync_framework --check` / `check_runtime_deps` 过；**五套 E2E** 全 PASS（isolated_host / switch_persist / updater_local / updater_window / upgrade 归档 v4.0.3.00→v4.0.5.00 ranged+full `hard_diffs=0 soft_diffs=5`）；zip 实测（share+update：`AboutTab.py` sha==工作树 且含两 URL 与「（上游）」标签、CHANGELOG rev8、index notes 1999 含 char-code URL、sidecar 95 B）；`check_release_ready` 干净树 **40/40**。
+- **构建（02:50 同号重建）**：share `OKWW-GB_v4.0.5.00_share.zip` **325,430,738 B** sha256 `1f60229dce8dc2719b2dea3ae709745920e7bca73724a0841b2f21cedba183e8` + sidecar 95 B；update **325,428,008 B** `d892d06bd5329ea90ac933dc61ba95b448185936b0c20cebf2a66231ca88c47c`；index **5,330 B** `352cdd65741cdbb30b9ea86346bc5661abc74ab7ae2795a294cbdfda9c653bb2`；zip 条目 share 7885 / update 7876。
+- **提交**：`275d31e`（AboutTab + host_patches 副本/manifest + 测试），`09b9b4c`（CHANGELOG + 发行说明）；本 DEVLOG 提交见后续。
+
 2027-01-02 02:30 软件内更新交互重做（rev7；维护者 02:05 认可「点更新→退出主程序→独立进度窗口→完成后自动打开」方案并问 `_update.zip` 是否增量；待审核，未推送/未打 tag/未发 Release）：
 - **维护者口径**：方案认可（截图回复「方案我认可了」「既然你 E2E 能测自动更新那就行」）；确认 `OKWW-GB_v<版本>_update.zip` 不是增量包（是给更新器的完整包），软件内「增量」= 用 HTTP Range 从该整包只取变化文件，索引 `deltas: []` 才是没有预生成增量包。
 - **新增独立更新窗口**：`working/stealthfw/updater_core.py`（无界面核心：快照 `working/pyappify` 到 `.update/lib/pyappify`；规划 ranged→full；带取消/进度的自定义整包下载与 ranged `progress(fetched,total)`；调 `.update/package_apply.py` 并轮询 `.update/apply-progress.json`；成功后 `launch_installed_app` 走官方 `OKWW-GB 启动.cmd` 并带 `PYAPPIFY_RESTART_DIR/APP_VERSION/STARTING/UPDATE_NOTE`，测试可用 `OKWW_GB_UPDATER_LAUNCH_JSON` 替身；急修用 `get_version_list` 选最新；单实例互斥锁；诊断文件 `.update/updater-{status,result}.json`、`updater-events.jsonl`、`updater.log`）。
