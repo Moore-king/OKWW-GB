@@ -1,4 +1,4 @@
-2027-01-02 00:10 插件 / 工坊 UI 补完（rev4；维护者 00:00 截图点名遗留四项「这些你不弄吗？认真点好吗？有原版 cocoww 给你做参考了」；待审核，未推送/未打 tag/未发 Release）：
+2027-01-02 00:10 插件 v3.0.7 rev2 / 工坊 v1.4.0 rev4 / v4.0.5.00 同号重建（维护者 00:00 截图点名遗留四项「这些你不弄吗？认真点好吗？有原版 cocoww 给你做参考了」；待审核，未推送/未打 tag/未发 Release）：
 - **背景**：此前交付说明里列的「没做的（留下一轮）」——队伍列表头像/搜索/按主C分组、配队表整行拖动、EndgameTab 的定位/算力支援 UI。维护者要求照上游 coco-ww v4.0.18 补齐。
 - **ok_coco_battle v3.0.7 rev2（提交 `cc6b7a7`；文档 `cbf6e06`；内置随 OKWW `7ad206e`）**：
   ① 新增插件自有适配版 `coco_src/TableRowDrag.py`（上游 gui/TableRowDrag.py 逐字）、`coco_src/MatrixAidDialog.py`（上游 gui/MatrixAidDialog.py 改 coco_src 导入；FlowLayout/head_pixmap/dimmed/screen_ratio 动态取插件 EndgameTab 模块同款函数）；`tools/sync_upstream.py` NOT_MIRRORED 注释更新。
