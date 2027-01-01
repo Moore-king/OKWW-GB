@@ -511,8 +511,8 @@ def main() -> int:
               f"plugin_updater module still loaded: {report.get('updater_modules')}")
         check(not report.get("plugin_errors"), f"plugin errors: {report.get('plugin_errors')}")
         check(not report.get("tab_errors"), f"tab errors: {report.get('tab_errors')}")
-        check(report.get("coco_tasks") == ["AutoCombatTask", "AxisRecorderTask", "FarmEchoTask",
-                                           "MatrixTask", "TowerTask", "WastesTask"],
+        check(report.get("coco_tasks") == ["AutoCombatTask", "AxisRecorderTask", "FStartCombatTask",
+                                           "FarmEchoTask", "MatrixTask", "TowerTask", "WastesTask"],
               f"coco tasks: {report.get('coco_tasks')}")
         cp = report.get("combat_provider") or {}
         check(cp.get("auto_count") == 1 and cp.get("auto_module") == "coco_src.combat_tasks",
