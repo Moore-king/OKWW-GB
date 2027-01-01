@@ -910,28 +910,41 @@ def _details_card_html(details):
 def _add_details_card(dialog, manifest):
     """manifest 带 details 时在对话框里加一张「队伍配置」卡片；没有就不加。
 
-    卡片内容可能很长（说明几百字+三张角色卡），放固定高度的滚动区里，弹窗不会被撑出屏幕；
-    调用方此时不再重复显示说明文本框。"""
+    卡片内容可能很长（说明几百字+三张角色卡）。v1.4.0 起内容型弹窗的整个正文都在
+    整页滚动区里（TranslatedDialog(scroll_body=True)），卡片直接平铺进正文、不再设
+    内层小滚动框——否则内外两层滚动条，滚轮会先被内层框吃掉。调用方此时不再重复
+    显示说明文本框。"""
     details = read_details(manifest)
     if details is None:
         return None
     dialog.body.addWidget(QLabel(translate_ui("Team Setup"), dialog.panel))
-    scroll = QScrollArea(dialog.panel)
-    scroll.setWidgetResizable(True)
-    scroll.setFrameShape(QFrame.NoFrame)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-    card = QLabel()
+    card = QLabel(dialog.panel)
     card.setTextFormat(Qt.RichText)
     card.setWordWrap(True)
     card.setAlignment(Qt.AlignLeft | Qt.AlignTop)
     card.setText(_details_card_html(details))
-    scroll.setWidget(card)
-    scroll.setMinimumHeight(140)
-    scroll.setMaximumHeight(230)
-    dialog.body.addWidget(scroll)
+    dialog.body.addWidget(card)
     dialog.details_card = card
-    dialog.details_scroll = scroll
-    return scroll
+    dialog.details_scroll = None
+    return card
+
+
+class _DialogBodyScroll(QScrollArea):
+    """对话框正文整页滚动区。
+
+    sizeHint 跟随内容高度（短内容弹窗按内容定高，长内容才出现滚动条）；
+    minimumSizeHint 归零，让 _fit 先把高度压到 0 来量出固定部分（标题/按钮/边距）。
+    """
+
+    def sizeHint(self):
+        widget = self.widget()
+        if widget is not None:
+            hint = widget.sizeHint()
+            return QSize(hint.width(), hint.height())
+        return super().sizeHint()
+
+    def minimumSizeHint(self):
+        return QSize(0, 0)
 
 
 class TranslatedDialog(Dialog):
@@ -939,10 +952,62 @@ class TranslatedDialog(Dialog):
 
     width 必须交给 Dialog.__init__（Dialog._fit 打开时按 self._width 重设面板宽度：
     只调 panel.setFixedWidth 会被 _fit 重置回默认 440，弹窗变窄、表格列被挤出滚动条）。
+
+    scroll_body=True：把整个正文（self.body 里的全部内容）放进一个滚动区——标题和
+    按钮固定，正文过长时出竖向滚动条；_fit 按所在窗口的可用高度动态限高，无论内容
+    多长、窗口多矮，弹窗都不会超出屏幕被截断（旧做法是把内容直接摊进面板，长配置
+    详情一屏放不下，下半截连同按钮一起看不到）。
     """
 
-    def __init__(self, parent, width=440):
+    def __init__(self, parent, width=440, scroll_body=False):
         super().__init__(parent, "", width=width)
+        self._body_scroll = None
+        if scroll_body:
+            self._install_body_scroll()
+
+    def _install_body_scroll(self):
+        layout = self.panel.layout()
+        layout.removeItem(self.body)
+        self.body.deleteLater()
+        scroll = _DialogBodyScroll(self.panel)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        content = QWidget(scroll)
+        self.body = QVBoxLayout(content)
+        self.body.setContentsMargins(0, 4, 0, 0)
+        self.body.setSpacing(10)
+        scroll.setWidget(content)
+        # 原布局顺序：标题(0) → 消息(1) → 正文(2) → 间距 → 按钮行；把正文换成滚动区
+        layout.insertWidget(2, scroll, 1)
+        self._body_scroll = scroll
+
+    def _fit(self):
+        super()._fit()
+        scroll = self._body_scroll
+        if scroll is None:
+            return
+        margin = 24
+        available = max(160, self.height() - 2 * margin)
+        # 先把滚动区压到 0，量出标题+按钮+边距这些固定部分占多高
+        scroll.setMaximumHeight(0)
+        self.panel.adjustSize()
+        fixed = self.panel.height()
+        content = scroll.widget()
+        body_width = max(200, self.panel.width() - 48)
+        content_height = 0
+        if content is not None:
+            if content.hasHeightForWidth():
+                content_height = max(0, content.heightForWidth(body_width))
+            else:
+                content_height = content.sizeHint().height()
+        # 弹窗最高不超过窗口可用高度，也不超过窗口高度的 78%（长内容滚动看，不占满整屏）
+        max_panel = min(available, max(320, int(self.height() * 0.78)))
+        limit = max(0, max_panel - fixed)
+        scroll.setFixedHeight(min(max(content_height + 4, 80), limit))
+        self.panel.adjustSize()
+        self.panel.move((self.width() - self.panel.width()) // 2,
+                        max(margin, (self.height() - self.panel.height()) // 2))
 
     def tr(self, message):
         return translate_ui(message)
@@ -1126,8 +1191,7 @@ def format_workshop_local_time(code, date_only=False):
 
 class TeamSelectionDialog(TranslatedDialog):
     def __init__(self, characters, defaults, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(440)
+        super().__init__(parent, width=440, scroll_body=True)
         self.set_dialog_title(self.tr("Create Team"))
         self.body.addWidget(QLabel(self.tr("Select 3 different characters"), self.panel))
         self.combos = []
@@ -1157,7 +1221,7 @@ class VariantDeleteDialog(TranslatedDialog):
     """删除不要的存档（生效中的那份不在列表里，删不到）。"""
 
     def __init__(self, variants, parent=None):
-        super().__init__(parent, width=460)
+        super().__init__(parent, width=460, scroll_body=True)
         self.set_dialog_title(translate_ui("Delete Archive"))
         self.body.addWidget(QLabel(translate_ui("Tick the archives to delete. The active code is not listed."), self.panel))
         self.boxes = []
@@ -1182,18 +1246,9 @@ class ExportTeamDialog(TranslatedDialog):
     """
 
     def __init__(self, default_name, team=None, parent=None):
-        super().__init__(parent, width=520)
-        # 配置卡片+三个角色行比较长：内容放滚动区（上限 620），按钮始终留在屏幕内
-        self.scroll = QScrollArea(self.panel)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.NoFrame)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.form_host = QWidget(self.scroll)
-        self.form_layout = QVBoxLayout(self.form_host)
-        self.form_layout.setContentsMargins(0, 0, 0, 0)
-        self.form_layout.setSpacing(8)
-        self.scroll.setWidget(self.form_host)
-        self.body.addWidget(self.scroll)
+        # 整个正文在滚动区里：老式 240px 说明框+三张卡+成员行，小窗口也不会把按钮顶出屏幕
+        super().__init__(parent, width=520, scroll_body=True)
+        self.form_layout = self.body
         self.team = normalize_team(team) if team else ()
         self._details = None
         self._prefill = None
@@ -1223,11 +1278,6 @@ class ExportTeamDialog(TranslatedDialog):
         self.form_layout.addWidget(QLabel(self.tr("Description"), self.panel))
         self.form_layout.addWidget(self.description_edit)
         self._build_details_form()
-        self.scroll.setMaximumHeight(620)
-        if self.member_rows:
-            self.scroll.setMinimumHeight(380)
-        else:
-            self.scroll.setMinimumHeight(280)
         self.ok_button.setText(self.tr("Export"))
         self.cancel_button.setText(self.tr("Cancel"))
 
@@ -1411,7 +1461,7 @@ class ExportTeamDialog(TranslatedDialog):
 
 class ImportTeamDialog(TranslatedDialog):
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent, width=560)
+        super().__init__(parent, width=560, scroll_body=True)
         self.set_dialog_title(self.tr("Import Team"))
         self.add_field(self.tr("Name"), manifest["name"])
         detail_card = _add_details_card(self, manifest)
@@ -1442,7 +1492,7 @@ class TeamInfoDialog(TranslatedDialog):
     """The team.json an import keeps, so the author's notes stay readable after importing."""
 
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent, width=560)
+        super().__init__(parent, width=560, scroll_body=True)
         self.set_dialog_title(self.tr("Team Info"))
         self.add_field(self.tr("Name"), manifest.get("name", ""))
         self.add_field(self.tr("Author"), manifest.get("author", ""))
@@ -1686,38 +1736,41 @@ class WorkshopDialog(TranslatedDialog):
 
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
-            code = self.filtered_codes[row]
-            dialog = TranslatedDialog(self.window(), width=560)
-            dialog.set_dialog_title(self.tr("Configuration Details"))
-            dialog.add_field(self.tr("Team"), self._team_display_text(code))
-            dialog.add_field(self.tr("Name"), code.get("name", ""))
-            dialog.add_field(self.tr("Author"), code.get("author", ""))
-            dialog.add_field(self.tr("Version"), code.get("version", ""))
-            dialog.add_field(self.tr("Modified"), format_workshop_local_time(code))
-            rotation = self._rotation_text(code)
-            if rotation:
-                dialog.add_field(self.tr("Rotation type"), rotation)
-            details = read_details(code)
-            if details is not None:
-                dialog.body.addWidget(QLabel(self.tr("Team Setup"), dialog.panel))
-                card = QLabel(dialog.panel)
-                card.setTextFormat(Qt.RichText)
-                card.setWordWrap(True)
-                card.setText(_details_card_html(details))
-                dialog.body.addWidget(card)
-
-            desc_label = QLabel(self.tr("Description"), dialog.panel)
-            desc_edit = QTextEdit(dialog.panel)
-            desc_edit.setPlainText(code.get("description", ""))
-            desc_edit.setReadOnly(True)
-            desc_edit.setFixedHeight(180)
-            dialog.body.addWidget(desc_label)
-            dialog.body.addWidget(desc_edit)
-
-            dialog.ok_button.setText(self.tr("Import"))
-            dialog.cancel_button.setText(self.tr("Close"))
+            dialog = self._build_details_dialog(self.filtered_codes[row], self.window())
             if dialog.exec():
-                self.import_requested.emit(code)
+                self.import_requested.emit(dialog._code)
+
+    def _build_details_dialog(self, code, parent):
+        """双击工坊行的「配置详情」弹窗。
+
+        字段 + 队伍配置卡 + 说明可能非常长（截图里的整屏都装不下）：整个正文放进
+        整页滚动区（scroll_body=True），由 _fit 按窗口可用高度限高并出滚动条，
+        底部按钮固定在屏幕内；旧实现直接摊进面板，下半截看不到也没法滚。
+        """
+        dialog = TranslatedDialog(parent, width=560, scroll_body=True)
+        dialog._code = code
+        dialog.set_dialog_title(self.tr("Configuration Details"))
+        dialog.add_field(self.tr("Team"), self._team_display_text(code))
+        dialog.add_field(self.tr("Name"), code.get("name", ""))
+        dialog.add_field(self.tr("Author"), code.get("author", ""))
+        dialog.add_field(self.tr("Version"), code.get("version", ""))
+        dialog.add_field(self.tr("Modified"), format_workshop_local_time(code))
+        rotation = self._rotation_text(code)
+        if rotation:
+            dialog.add_field(self.tr("Rotation type"), rotation)
+        _add_details_card(dialog, code)
+
+        dialog.body.addWidget(QLabel(self.tr("Description"), dialog.panel))
+        desc_edit = QTextEdit(dialog.panel)
+        desc_edit.setPlainText(code.get("description", "") or "")
+        desc_edit.setReadOnly(True)
+        desc_edit.setFixedHeight(180)
+        dialog.body.addWidget(desc_edit)
+        dialog.description_text = desc_edit
+
+        dialog.ok_button.setText(self.tr("Import"))
+        dialog.cancel_button.setText(self.tr("Close"))
+        return dialog
 
 
 class CharacterCodeTab(CustomTab):
