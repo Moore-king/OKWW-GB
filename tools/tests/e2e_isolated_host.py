@@ -165,10 +165,14 @@ def run_probe(app):
         farm_defaults = getattr(farm_tasks[0], "default_config", {}) if farm_tasks else {}
         serial_keys = ("Which Weekly Boss to Teleport", "Which Boss Challenge to Teleport",
                        "Which Special Nightmare to Teleport")
+        name_keys = ("Weekly Boss Name", "Boss Challenge Name")
         report["plugin_task_page"] = {
             "filters": list(task_tab.filter_tabs.keys()) if task_tab is not None else None,
             "hidden_serial_keys": {k: bool((farm_cfg_type.get(k) or {}).get("hidden")) for k in serial_keys},
+            "hidden_name_keys": {k: bool((farm_cfg_type.get(k) or {}).get("hidden")) for k in name_keys},
             "serial_keys_retained": all(k in farm_defaults for k in serial_keys),
+            "portrait_keys_retained": all(k in farm_defaults for k in ("_weekly_portrait", "_field_portrait", "Cloud Error Restarts")),
+            "portrait_editor": bool((farm_cfg_type.get("Which Boss Challenge to Teleport") or {}).get("editor_factory") is not None),
             "section_max_heights": [task_tab.onetime_section.maximumHeight(),
                                     task_tab.trigger_section.maximumHeight()] if task_tab is not None else None,
         }
@@ -533,9 +537,18 @@ def main() -> int:
         ptp = report.get("plugin_task_page") or {}
         check(ptp.get("filters") == ["all", "onetime", "trigger"],
               f"plugin task page filters should not repeat plugin name: {ptp.get('filters')}")
+        # v3.0.7 起刷 4C 战歌重奏/讨伐强敌改用宿主头像图鉴（两个旧序号键变回可见、由 boss_picker 装选择器编辑器），
+        # 旧按名字的键隐藏保留供迁移；特异梦魇仍按名字选（旧序号键隐藏）。
         hidden = ptp.get("hidden_serial_keys") or {}
-        check(len(hidden) == 3 and all(hidden.values()) and ptp.get("serial_keys_retained") is True,
-              f"legacy serial settings should be hidden from UI but kept in defaults: {ptp}")
+        hidden_names = ptp.get("hidden_name_keys") or {}
+        check(hidden.get("Which Special Nightmare to Teleport") is True
+              and hidden.get("Which Weekly Boss to Teleport") is False
+              and hidden.get("Which Boss Challenge to Teleport") is False
+              and len(hidden_names) == 2 and all(hidden_names.values())
+              and ptp.get("serial_keys_retained") is True and ptp.get("portrait_keys_retained") is True,
+              f"4C boss selection: portrait picker keys visible, legacy name/serial keys hidden & kept: {ptp}")
+        check(ptp.get("portrait_editor") is True,
+              f"boss_picker portrait editor not installed on FarmEchoTask: {ptp}")
         heights = ptp.get("section_max_heights") or []
         check(len(heights) == 2 and all(0 < h <= 400 for h in heights),
               f"plugin task page sections should hug content instead of filling height: {heights}")
