@@ -2,6 +2,17 @@
 
 Release history starts at v3.0.0.
 
+## v4.0.5 (2027-01-01)
+- Fixed Garden stopping with a recognition error when tiny decorative text was read below the weekly points on the guide page (#2008).
+- Auto Combat no longer crashes when the current character is briefly not recognized (#2016).
+- Added experimental foreground support for the global client on Apple Silicon Macs, run from source: entering the game, reading daily status and a guarded Daily Task. It needs Simplified Chinese, the Asia server, a 1920×1080 full-screen main display and an existing login. There is no Mac installer, and the game must stay in front. See docs/development/mac-foreground.md.
+- Removed thin gaps in the borders of buttons, option cards and task rows.
+
+## v4.0.4 (2026-12-31)
+- Fixed the cloud game browser closing right after launch in v4.0.3 (#2005).
+- When the reward chest in a domain cannot be reached after two tries, the run now leaves the domain and retries within the existing limit instead of ending the task with an error (#2001).
+- When Cultivation Target cannot run, the notification now says whether Simplified Chinese was not detected from the game window title or the task was not loaded. Daily Task still farms Tacet Suppression instead.
+
 ## v4.0.3 (2026-12-30)
 - Auto Main Quest alerts you and hands over control when it gets stuck. Once you clear the obstacle, it resumes automatically and notifies you once.
 - On the Simplified Chinese game client, you can pick 4-Cost bosses by portrait. Your selection survives restarts. The Simplified Chinese app also lets you choose multiple nests or one Tacet Field by icon and name.

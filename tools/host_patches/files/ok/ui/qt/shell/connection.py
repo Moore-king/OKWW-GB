@@ -42,6 +42,8 @@ def split_label(label: str):
 def device_label(device: dict) -> str:
     if device['device'] == "windows":
         kind = _t("StartTab", "PC")
+    elif device['device'] == "macos":
+        kind = "macOS"
     elif device.get('emulator'):
         kind = _t("StartTab", "Emulator")
     elif device['device'] == "browser":
@@ -74,6 +76,22 @@ def capture_options(device_manager, device: dict):
         current = device_manager.get_preferred_capture()
         index = names.index(current) if current in names else 0
         return [(title, description, None) for title, description in options], index, names
+    if device['device'] == "macos":
+        names = device_manager.available_capture_methods(device)
+        labels = {
+            "ScreenCaptureKit": (
+                _t("SelectCaptureListView", "ScreenCaptureKit"),
+                _t("SelectCaptureListView", "Captures the game window in the current macOS session"),
+            ),
+            "ChildSession": (
+                _t("SelectCaptureListView", "ChildSession"),
+                _t("SelectCaptureListView", "Captures the game window inside an isolated macOS child session"),
+            ),
+        }
+        options = [(*labels.get(name, (name, "")), None) for name in names]
+        current = device_manager.get_preferred_capture()
+        index = names.index(current) if current in names else 0
+        return options, index, names
     if device['device'] == "browser":
         options = [split_label(_t("SelectCaptureListView",
                                   "浏览器串流抓帧(WebRTC) - 直抽串流页面视频帧, 窗口遮挡/最小化不影响, Win10 可用"))]
@@ -106,6 +124,24 @@ def interaction_options(device_manager, device: dict):
                    else device_manager.config.get("interaction"))
         index = names.index(current) if current in names else 0
         return [(title, description, None) for title, description in options], index, names
+    if device['device'] == "macos":
+        names = device_manager.available_interaction_methods(device)
+        labels = {
+            "QuartzForegroundInteraction": (
+                _t("SelectInteractionListView", "Quartz Foreground"),
+                _t("SelectInteractionListView", "Controls the game window in the current macOS session"),
+            ),
+            "ChildSession": (
+                _t("SelectInteractionListView", "ChildSession"),
+                _t("SelectInteractionListView", "Forwards input to the isolated macOS child session"),
+            ),
+        }
+        options = [(*labels.get(name, (name, "")), None) for name in names]
+        current = (device_manager.get_preferred_interaction()
+                   if hasattr(device_manager, 'get_preferred_interaction')
+                   else device_manager.config.get("interaction"))
+        index = names.index(current) if current in names else 0
+        return options, index, names
     if device['device'] == "adb":
         return [(_t("SelectInteractionListView", "ADBInteraction"), "", None)], 0, [None]
     if device['device'] == "browser":

@@ -1,6 +1,6 @@
 {
   "_readme": "OKWW-GB 对上游 ok-ww 原文件的改动登记表(用户红线: 同步上游绝不能丢失这些改动)。upgrade_from_zip.py 每次同步后自动重打; base_sha1 = 打补丁时官方文件内容哈希, 上游若改了同文件脚本会报错拒绝静默覆盖, 此时人工移植后更新本表(base_sha1/patched_sha1/files 副本)。",
-  "base_upstream": "ok-ww v4.0.3 (2026-12-30 同步；19 条中 13 条自动重打、6 条人工三方合并：config.py/ok.po/ok.mo/start_controller.py/FarmEchoTask.py/DailyTask.py，行尾已归一 LF)",
+  "base_upstream": "ok-ww v4.0.5 (2027-01-01 同步；19 条中 12 条自动重打、7 条人工三方合并：config.py / ok.po / ok.mo / start_controller.py / connection.py / tasks_page.py / DailyTask.py，行尾已归一 LF)",
   "patches": [
     {
       "path": "ok/core/plugins.py",
@@ -22,21 +22,21 @@
     },
     {
       "path": "ok/core/start_controller.py",
-      "base_sha1": "a36069547da2689e0b2a381ff9a1c8f593acd89a",
-      "patched_sha1": "30de533bec5ac4a716f607861664af676d5d69e4",
-      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 移植到上游重启宽限(_windows_target_present/_game_running)重构版之上, base 复核 sha1 吻合 | 2026-12-30 v4.0.3 同步：上游改 _start_child_session（已连接子会话重试超时 AGENT_TIMEOUT_SECONDS）三方合并，保留 GB _may_launch_game 自动启动游戏门禁"
+      "base_sha1": "66c71a8c00b5db13d9abe011f15ff7ea9f44ffeb",
+      "patched_sha1": "ecb84edc443c3492ecc9e449ff340894dda81249",
+      "note": "自动启动游戏门禁: _may_launch_game 读 Basic Options 开关, 关闭时游戏未运行则 _do_start 不代启游戏, 提示手动启动(任务运行中直接调 start_device 的重启路径不受影响)。v3.8.31 同步: 已移植到上游 resize 新功能版之上 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 移植到上游重启宽限(_windows_target_present/_game_running)重构版之上, base 复核 sha1 吻合 | 2026-12-30 v4.0.3 同步：上游改 _start_child_session（已连接子会话重试超时 AGENT_TIMEOUT_SECONDS）三方合并，保留 GB _may_launch_game 自动启动游戏门禁 | 2027-01-01 v4.0.5 同步：上游新增 macOS 分支 _start_macos / start_device macos（不经过 Windows 门禁），保留 GB _may_launch_game 自动启动游戏门禁"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
-      "base_sha1": "4470972c2fffb146fc07cc9262f4aa92bab705ff",
-      "patched_sha1": "34cdf9debea614acb717591ac296599202c48b41",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释 | 2026-12-25 v4.0.1.11: 新增提前开放提示已确认译文（713 条） | 2026-12-30 v4.0.3 同步：并入上游新增 100+ 条（主线任务/鼠标锁定/云重启/手动融合/4C 头像选择等）与 5 条文案修订，保留 GB 15 条（游戏未运行提示/BossBook 文案/角色名）"
+      "base_sha1": "06c772805a93116254351d73b8b919d031de2522",
+      "patched_sha1": "b28caaf657910186b0e14de2bf4c58af41933b57",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释 | 2026-12-25 v4.0.1.11: 新增提前开放提示已确认译文（713 条） | 2026-12-30 v4.0.3 同步：并入上游新增 100+ 条（主线任务/鼠标锁定/云重启/手动融合/4C 头像选择等）与 5 条文案修订，保留 GB 15 条（游戏未运行提示/BossBook 文案/角色名） | 2027-01-01 v4.0.5 同步：并入上游 v4.0.5 新增/修订条目（培养目标提示等），去掉已废弃的 Cultivation Target requires Simplified Chinese 旧条；保留 GB 15 条"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
-      "base_sha1": "61ca1443eec8d7d32591a071d2122d6f0c0eb562",
-      "patched_sha1": "77790e36a9f56cb5f8a2a42b555324cb1c648f16",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条) | 2026-12-25 v4.0.1.11: 从 ok.po 重编(713 条) | 2026-12-30 v4.0.3 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，742 条，gettext 回读校验 PASS）"
+      "base_sha1": "75ace167dce7d6c4977b102041e7d58dd0ed0e23",
+      "patched_sha1": "5dd484c9d3f5816553f13b35a02db283db3883ac",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条) | 2026-12-25 v4.0.1.11: 从 ok.po 重编(713 条) | 2026-12-30 v4.0.3 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，742 条，gettext 回读校验 PASS） | 2027-01-01 v4.0.5 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，743 条，gettext 回读校验 PASS）"
     },
     {
       "path": "ok/util/GlobalConfig.py",
@@ -58,15 +58,15 @@
     },
     {
       "path": "config.py",
-      "base_sha1": "3274bdd534bddea156764a77710d8fd2bf5b2837",
-      "patched_sha1": "f9f10eb23b7202947fede7eb81d13102f760490c",
-      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.13 版本行 v4.0.1.12->v4.0.1.13（files/ 同步、sha 重算） | 2026-12-26 v4.0.1.14 修订位: 仅版本行 v4.0.1.13->v4.0.1.14, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.14: About 页 links 改为本项目——github→Moore-king/OKWW-GB、去掉 discord、加 qq_group(qm.qq.com/q/k7bwyq5zpe) | 2026-12-26 v4.0.1.15 修订位: 仅版本行 v4.0.1.14->v4.0.1.15, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.16 修订位: 仅版本行 v4.0.1.15->v4.0.1.16, files/ 副本同步, patched_sha1 重算 | 2026-12-27 v4.0.2 同步: 官方仅版本行 v4.0.1->v4.0.2, GB 段全保留, 发行态版本 v4.0.2.00, files/ 副本同步, patched_sha1 重算 | 2026-12-27 v4.0.2.01 修订位: 版本行 v4.0.2.00->v4.0.2.01 + browser 云游戏 nick 文案去 Win11 限(上游旧文案「云游戏(需要Win11并安装Chrome或Edge)」; 默认 capture=webrtc 不依赖 WGC, Win10/11 均可用), files/ 副本同步, patched_sha1 重算 | 2026-12-28 v4.0.2.02 修订位: 版本行 v4.0.2.01->v4.0.2.02, files/ 副本同步, patched_sha1 重算 (同轮内置 ok_cube_duel 升 v1.2.5) | 2026-12-28 v4.0.2.03 修订位: 版本行 v4.0.2.02->v4.0.2.03, files/ 副本同步, patched_sha1 重算 (同轮内置 ok_coco_battle 升 v3.0.5 刷4C声骸拾取提速) | 2026-12-30 v4.0.3 同步：并入上游 Mouse Lock Mode（云游戏锁定鼠标模式，默认 Fake Lock 旧行为）+ onetime_tasks 新增 MainQuestTask（自动主线任务），保留 GB Moonlight/浏览器串流/MainQuest+GalGameTask/links 等全部改动 | v4.0.3.00 发行态：patch_config 写入 version = \"v4.0.3.00\"、plugin=True（patched_sha1 按发行态重算）"
+      "base_sha1": "03e8a38110b3f5f7bd1473c1bbc16a882f07dbf4",
+      "patched_sha1": "a2ec0001c5229365f7da41230e1ff959c36be880",
+      "note": "app 配置组扩展: 版本号跟踪(v3.8.31.59)+Moonlight 串流组(页面已标注默认停用)+浏览器串流(云玩加) GUI 配置页(共享链接/页面加载超时)+browser 云游戏组+moonlight 串流模式捕获/启动切换; base=v3.8.31 官方发行 zip working/config.py(LF 归一 b3f5a377...; 2026-12-19 修正: 原误用 GitHub 仓库根 config.py 且未归一) | 2026-12-20 v3.8.36 同步: base 重建反向剥离验证 sha1 吻合(b3f5a377); 移植=上游版+Moonlight段+浏览器串流段+global_configs+windows三元分支; 上游新增 Enable Cloud Game 两行已并入; py_compile PASS | patched_sha1 终算=发行态(version v3.8.36.00+plugin True), files/ 副本同步 | 2026-12-20 停用轮: browser 配置组标注【已停用(2026-12-20)】+两字段【当前无效】, moonlight 交叉引用更新; patched_sha1 终算 | 2026-12-21 v3.8.37 同步: 上游对 config 仅改版本行(5 块全差分析证实), GB 段全保留, 版本 v3.8.37.00; 2026-12-21 v3.8.37.01 修订位: 仅版本行 v3.8.37.00->v3.8.37.01, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.02 修订位: 仅版本行, files/ 副本同步, patched_sha1 重算; 2026-12-21 v3.8.37.03 修订位: 仅版本行 v3.8.37.02->v3.8.37.03, files/ 副本同步, patched_sha1 重算 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.11 修订位: 仅版本行 v4.0.1.10->v4.0.1.11, files/ 副本同步, patched_sha1 重算 | 2026-12-25 v4.0.1.12 修订位: 仅版本行 v4.0.1.11->v4.0.1.12, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.13 版本行 v4.0.1.12->v4.0.1.13（files/ 同步、sha 重算） | 2026-12-26 v4.0.1.14 修订位: 仅版本行 v4.0.1.13->v4.0.1.14, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.14: About 页 links 改为本项目——github→Moore-king/OKWW-GB、去掉 discord、加 qq_group(qm.qq.com/q/k7bwyq5zpe) | 2026-12-26 v4.0.1.15 修订位: 仅版本行 v4.0.1.14->v4.0.1.15, files/ 副本同步, patched_sha1 重算 | 2026-12-26 v4.0.1.16 修订位: 仅版本行 v4.0.1.15->v4.0.1.16, files/ 副本同步, patched_sha1 重算 | 2026-12-27 v4.0.2 同步: 官方仅版本行 v4.0.1->v4.0.2, GB 段全保留, 发行态版本 v4.0.2.00, files/ 副本同步, patched_sha1 重算 | 2026-12-27 v4.0.2.01 修订位: 版本行 v4.0.2.00->v4.0.2.01 + browser 云游戏 nick 文案去 Win11 限(上游旧文案「云游戏(需要Win11并安装Chrome或Edge)」; 默认 capture=webrtc 不依赖 WGC, Win10/11 均可用), files/ 副本同步, patched_sha1 重算 | 2026-12-28 v4.0.2.02 修订位: 版本行 v4.0.2.01->v4.0.2.02, files/ 副本同步, patched_sha1 重算 (同轮内置 ok_cube_duel 升 v1.2.5) | 2026-12-28 v4.0.2.03 修订位: 版本行 v4.0.2.02->v4.0.2.03, files/ 副本同步, patched_sha1 重算 (同轮内置 ok_coco_battle 升 v3.0.5 刷4C声骸拾取提速) | 2026-12-30 v4.0.3 同步：并入上游 Mouse Lock Mode（云游戏锁定鼠标模式，默认 Fake Lock 旧行为）+ onetime_tasks 新增 MainQuestTask（自动主线任务），保留 GB Moonlight/浏览器串流/MainQuest+GalGameTask/links 等全部改动 | v4.0.3.00 发行态：patch_config 写入 version = \"v4.0.3.00\"、plugin=True（patched_sha1 按发行态重算） | 2027-01-01 v4.0.5 同步：上游 config.py 无结构变化（仍为版本行+新任务/提示），重放 GB 全部改动；发行态 version v4.0.5.00"
     },
     {
       "path": "ok/ui/qt/shell/connection.py",
-      "base_sha1": "34c93363d4146b30af69c19d97ebbba3acd7b3f4",
-      "patched_sha1": "a4ccefab5fb43a45cbe9bfca0fec78a781fd381d",
-      "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的Browser Capture/BrowserInteraction; base=官方发行 zip 同名文件(LF 归一, 与改动前内容一致已验证); 哈希 2026-12-19 修正为 LF 归一口径"
+      "base_sha1": "77fc58dc884fb0a56ef5f92a8afe3c738c275935",
+      "patched_sha1": "3b5800b8a5ef855cb11c06fa42f4dbc2ecb72bd3",
+      "note": "browser 设备的截图/交互选项显示中文友好标签(WebRTC/CDP 说明), 原为生硬的Browser Capture/BrowserInteraction; base=官方发行 zip 同名文件(LF 归一, 与改动前内容一致已验证); 哈希 2026-12-19 修正为 LF 归一口径 | 2027-01-01 v4.0.5 同步：并入上游 macOS 设备标签/抓帧/交互选项分支；保留 GB 浏览器设备中文友好标签（WebRTC/CDP 说明）"
     },
     {
       "path": "src/task/GalGameTask.py",
@@ -88,9 +88,9 @@
     },
     {
       "path": "ok/ui/qt/tasks/tasks_page.py",
-      "base_sha1": "001ae3922ed27b080d62eb508257aa156ad599e3",
-      "patched_sha1": "50847c35e04d4c03723fdd0a06536e6a13ac8208",
-      "note": "2026-12-26 v4.0.1.13: 插件任务页（ImportedTaskTab）不列 group_name 分组页签（TasksPage._build_filters 对带 imported_file_name 的页面清空 groups——导入任务 group_name==插件 script_name，会与页签标题重复）；_layout_sections 对插件任务页按内容高度收紧分区（不再拉伸填满整列留大片空白，主任务页维持原布局）；base=官方 v4.0.1 同名文件 LF 归一口径，吻合"
+      "base_sha1": "be576261c6d37dcd46f25505ac6349abc7104e76",
+      "patched_sha1": "2323e28c79d902c18bcebcf958f702b1c209cf39",
+      "note": "2026-12-26 v4.0.1.13: 插件任务页（ImportedTaskTab）不列 group_name 分组页签（TasksPage._build_filters 对带 imported_file_name 的页面清空 groups——导入任务 group_name==插件 script_name，会与页签标题重复）；_layout_sections 对插件任务页按内容高度收紧分区（不再拉伸填满整列留大片空白，主任务页维持原布局）；base=官方 v4.0.1 同名文件 LF 归一口径，吻合 | 2027-01-01 v4.0.5 同步：并入上游选中任务卡圆角描边 paint_rounded_border；保留 GB 插件任务页不列分组页签 + 分区按内容收紧"
     },
     {
       "path": "ok/ui/qt/about/AboutTab.py",
@@ -112,9 +112,9 @@
     },
     {
       "path": "src/task/DailyTask.py",
-      "base_sha1": "db23c548ea81edbf0f31a98d8edf630940cefba1",
-      "patched_sha1": "824ef01cca7283dc51d7477c99a700abe2e0601e",
-      "note": "2026-12-26 v4.0.1.14(增补): DailyTask 附加任务「Teleport and Farm 4C Echo」在 coco 提供者接管后 get_task_by_class(宿主 FarmEchoTask) 返回 None → .config/run_task_by_class 抛 AttributeError；新增 farm_echo_task()（按类找不到退回 executor.get_task_by_class_name('FarmEchoTask')）与 run_farm_echo_task()（用解析到的实例跑、info 共享/还原同 run_task_by_class）；validate 对 None 容错；run_additional_tasks 改走 run_farm_echo_task；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-27 v4.0.2 同步: 上游 每日任务签到/月卡/礼包领取改动 改动三方合并保留 GB 补丁, files/ 副本同步, patched_sha1 重算 | 2026-12-30 v4.0.3 同步：并入上游 post_init guide.install_target_editor 与 game_lang 判断（CultivationTask 按游戏语言而非界面语言），保留 GB farm_echo_task()/run_farm_echo_task() COCO 接管兜底"
+      "base_sha1": "a674bbf573a3df90cd70ab23bee82945ffa1dcda",
+      "patched_sha1": "24aaad07d4241a85ce2690f6a873bd84663153df",
+      "note": "2026-12-26 v4.0.1.14(增补): DailyTask 附加任务「Teleport and Farm 4C Echo」在 coco 提供者接管后 get_task_by_class(宿主 FarmEchoTask) 返回 None → .config/run_task_by_class 抛 AttributeError；新增 farm_echo_task()（按类找不到退回 executor.get_task_by_class_name('FarmEchoTask')）与 run_farm_echo_task()（用解析到的实例跑、info 共享/还原同 run_task_by_class）；validate 对 None 容错；run_additional_tasks 改走 run_farm_echo_task；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-27 v4.0.2 同步: 上游 每日任务签到/月卡/礼包领取改动 改动三方合并保留 GB 补丁, files/ 副本同步, patched_sha1 重算 | 2026-12-30 v4.0.3 同步：并入上游 post_init guide.install_target_editor 与 game_lang 判断（CultivationTask 按游戏语言而非界面语言），保留 GB farm_echo_task()/run_farm_echo_task() COCO 接管兜底 | 2027-01-01 v4.0.5 同步：并入上游 mac_foreground 入口分支与培养目标提示区分（未加载/非简中）；保留 GB farm_echo_task()/run_farm_echo_task() COCO 接管兜底"
     }
   ]
 }
