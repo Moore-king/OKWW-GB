@@ -52,7 +52,7 @@
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.4.0，17 文件；vendor/ 内含 coco-ww v4.0.18 的
    CustomCharLoader/TeamDetails/TeamVariants/MacroKit/team_details_i18n 与 builtin_code_history，AGPL-3.0）、
-   `ok_import/ok_coco_battle/`（v3.0.7，169 文件），与各自独立仓库逐文件一致（工坊与 coco-ww v4.0.18 同源数据层：
+   `ok_import/ok_coco_battle/`（v3.0.7，171 文件），与各自独立仓库逐文件一致（工坊与 coco-ww v4.0.18 同源数据层：
    队伍配置 details/定位、存档库 custom_team_variants）；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.5，42 文件，命运博弈自动对局，默认关）、
