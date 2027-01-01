@@ -4,12 +4,20 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.5.00 | 2027-01-02 03:05（审核通过发布轮）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
+| v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 03:15 OKWW-GB v4.0.5.00 发布轮（维护者 03:09「okwwgb 攒够了可以发布了，我审核已经通过了」；正式发 GitHub Release + CNB/AtomGit 镜像）：
+- **发布**：tag `v4.0.5.00` → `7d13d1e`（构建包与 HEAD 树一致，7d13d1e 仅多 docs/DEVLOG.md 不在包内）；`tools/publish_release.py --tag v4.0.5.00 --zip dist/OKWW-GB_v4.0.5.00_share.zip --yes` 成功 → https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.5.00
+  四资产：share **325,431,121 B** sha256 `48dae9224096f3ff639e9e954af59644f8c94cf390965901e8adbe76c2dec538`；update **325,428,391 B** `37102e8002ed10ee1abe20d7f949b6d23a352a58f4b124dbd447ad882214c10f`；sidecar 95 B `4fb691db…`；index **5,330 B** `843c520ab8deb899eb009a27e119f484e8f1cd732e04f8eb397c7a29adaee243`；正文=release-notes（3001 字符含 tips）无内部词。
+- **镜像**：`tools/sync_mirrors.py` 全 `[OK]`——CNB / AtomGit 推 master 与 tag `v4.0.5.00`、两镜像 stable Release 四资产上传（152.7s）。
+- **三源独立复核**（不依赖脚本自报，全 PASS）：GitHub latest=`v4.0.5.00`、四资产 size+digest 与本地相等、master/tag=`7d13d1e`；CNB stable 四资产 size+`hash_value` sha256 全对、index/sidecar 下载逐字节等于本地、master/tag refs=`7d13d1e`；AtomGit stable 四资产 size 全对、四文件全量流式 sha256 与本地相等（share 15.9s / update 13.9s）、master/tag refs=`7d13d1e`。
+- **docs**：`docs/OKWWGB-vs-upstream.md` 标已发布；本 DEVLOG；工作流程/历史复盘 §51/改动总账索引/记忆同步；文档提交推 master。
+- **状态**：v4.0.5.00 已发布（GitHub+CNB+AtomGit）；清理候选未动（等维护者确认）；四仓干净。
+
 2027-01-02 03:05 审核通过发布轮（维护者 02:54「整理下开发者工作流程，审核通过」；两插件发 GitHub Release；OKWW-GB 按攒版政策只推 master，不 tag / 不发 Release / 不动镜像）：
 - **插件发布**：
   - `ok_coco_battle` v3.0.7：发布状态文档 `dbfb122`（CHANGELOG 加发布状态、总账头部标已发布）→ 推 main；轻量 tag `v3.0.7` → `dbfb122`；GitHub Release「ok_coco_battle v3.0.7」（正文累计自 v3.0.5：矩阵算力支援 / 定位 / 实拍卡面 / 配队表整行拖动 / 开打前询问 / 读怪缓存 / 4C 头像图鉴·云重启·名字过滤 / 开跑切前台 / F 键设置）；资产 `ok_coco_battle-3.0.7.zip` 172 文件 1,054,555 B sha256 `4649a3110d61957b3fcd43fa4fee67c7ebd83eb2f3d69a43ba99752bae27cd60` + sidecar 93 B；API latest=v3.0.7，两资产 size+digest 与本地相等。
