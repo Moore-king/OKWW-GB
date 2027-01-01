@@ -1,3 +1,11 @@
+2027-01-01 23:40 工坊 v1.4.0 rev2 / v4.0.5.00 同号重建（维护者 23:22 反馈：导入弹窗文字太长划不下去；「目前没看出什么改变，继续更新」；仍待审核，未推送/未打 tag/未发 Release）：
+- 工坊提交 `321cb3f`（内置副本随 OKWW-GB 本次提交）：
+  ① 弹窗高度修复：_add_details_card 的配置卡片放进固定高度滚动区（140–230px）；导入/队伍信息弹窗有配置卡时不再重复显示说明文本框（旧包无 details 才显示，220/260px 内部滚动）；导出对话框全部表单放进 QScrollArea（上限 620px、最小 280/380px），按钮始终在屏幕内。实测面板高度：导入 574 / 队伍信息 567 / 导出 510（原长说明约 900+ 超出 800 高窗口）。注意修复时把 self.body.addWidget(self.scroll) 误批量替换成 form_layout.addWidget(self.scroll) 造成 Qt 循环卡死，已发现并改回。
+  ② 可见更新：工坊弹窗第二行加「定位」「场景」筛选下拉（全部/椰果/进阶/轮椅/海墟上半；矩阵/深塔/海墟/刷4C/通用），可与角色/搜索组合；队伍工坊左侧队伍列表加搜索框（队名/角色/定位/场景），本队 team.json 带定位时队名后显示「· 轮椅」等。
+  ③ 新增 2 条测试断言（筛选 + 弹窗高度上限/不重复说明），`test_workshop_coco_ww418.py` 6→7 项，工坊 27→28 项。
+- 验证：工坊 28 项全过；重建包四套 E2E 全 PASS（isolated_host / switch_persist / updater_local / upgrade `.00→.05.00` ranged+full hard_diffs=0 soft_diffs=5）；zip 实测 rev2 标记（style_filter_combo/scene_filter_combo/team_search_edit/details_scroll/form_layout）与 CHANGELOG 文案；manifest 7765。
+- 构建（同号重建）：share 322,839,460 B sha256 `4992948a…` + sidecar 95 B；update 322,836,730 B `22e2245f…`；index 3,184 B `cd6256cd…`。
+
 2027-01-01 23:15 工坊 ok-team-workshop-GB v1.4.0（折入 v4.0.5.00 / ok_coco_battle v3.0.7 同号重建；待维护者审核，未推送/未打 tag/未发 Release/未动镜像）：
 - 维护者 22:42 指明工坊主源连接乐山的 coco-ww / coco-ww-char-code，要求把 coco-ww 的更新并入工坊以适配 ok_coco_battle，并做好 OKWW-GB 与两个插件的交互。
 - 分析结论（22:58 汇报）：数据源已是 coco-ww-char-code，但工坊代码/界面停在旧 CharacterCodeTab，与 ok_coco_battle v3.0.7（coco-ww v4.0.18 数据层）错位：① 工坊 vendor 加载器为早期版本（不认 team.json details/存档库 custom_team_variants/MacroKit 内联折叠/builtin_code_history 新语义）；② 导入直接覆盖旧代码、删队不清存档状态；③ 导出不带 details（自动矩阵定位选轴认不到工坊导出的轴）；④ 数据源自 v4.0.16 起已带 style（定位）/scenes/details 但工坊界面未用。决策：A 数据与状态对齐 + B 界面用上新字段（头像列表/搜索/主组分组留下一轮）。
