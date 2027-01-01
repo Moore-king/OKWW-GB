@@ -47,6 +47,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   - `pyappify/package_apply.py` 增加可选 progress 回调 / job `progress_file`（stopping/apply done·total/verify/rollback/failed/done 结果、rolled_back、`no_close_delay`）；`package_range.py` 的 ranged 下载增加 `progress(fetched,total)`（有总量后显示确定百分比）；`adapters.patch_update_flow` 接管 `UpdateCard.update_to_selected_version`（确认框 → `updater_core.prepare_update` → 退出；`updater_running` 防重复窗口）；`shadow._launcher_env` 保留 `PYAPPIFY_RESTART_DIR/APP_VERSION/STARTING/UPDATE_NOTE`；根 `OKWW-GB一键更新.cmd` 接同一窗口（`OKWW_GB_UPDATER_CONSOLE=1` 退回旧控制台）。
   - 测试：新增 `tools/tests/e2e_updater_window.py`（解压 share 包改旧版→本地 HTTP→真实 `prepare_update`/`--headless` 更新窗口→launcher 替身记录环境；覆盖正常、更新源不可达失败、急修 `--emergency` 三场景；断言进度事件阶段/overall 单调、文件/清单/app.json/用户数据、更新日志与临时包清理）；`test_stealthfw.py` 29→32 项（launcher 环境保留、启动器环境变量传递、请求/单实例锁），宿主 65→68；原四套 E2E 回归通过。
   - 口径说明：`OKWW-GB_v<版本>_update.zip` 是给更新器的**完整更新包**（不是增量包）；更新索引 `deltas: []` 表示没有预生成增量包；软件内“增量”是 `package_range` 用 HTTP Range 从 `_update.zip` 只取变化文件，服务器不支持 Range 或变化过多才回退下载整包。
+- **关于页「相关项目」补两插件跟随的上游**（2027-01-02 rev8）：在 `ok_coco_battle` 之后新增 `coco-ww（上游）`（https://github.com/wk321425/coco-ww）与 `coco-ww-char-code（上游）`（https://github.com/wk321425/coco-ww-char-code）两条地址；`test_about_links.py` 预期列表同步（10 项，3 项测试）。
 - 版本号 `v4.0.5.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`、E2E 默认包名同步；NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.5.00.md 同步。
 
 ## v4.0.3.00 — 2026-12-30
