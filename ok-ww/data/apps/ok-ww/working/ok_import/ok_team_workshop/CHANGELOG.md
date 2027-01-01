@@ -1,4 +1,6 @@
 ## 1.4.0 — 2027-01-01
+
+> **发布状态**：维护者 **2027-01-02 审核通过**；rev1–rev6 汇总为 **1.4.0** 包发布（GitHub Release v1.4.0，17 文件）；随 OKWW-GB v4.0.5.00 源码内置（该宿主版本按攒版政策尚未发 Release）。
 - **rev6（2027-01-02，待审核同号重建）——角色特性参考图/头像照上游补全**：
   - `_update_char_image` 改为先取 `_get_char_head_image`（`assets/char_heads/<类名>.png` 52px 游戏内头像），没有再退回 `_get_char_feature_image`（特性参考图），与上游 `CharacterCodeTab` 一致；
   - 宿主 `assets/images/` 补入上游 coco-ww 的 **51 张**特性参考图（`coco_annotations.json` 引用的 `images/0..50.png` 全部到位，3.6MB；此前缺目录导致特性图区空白）；

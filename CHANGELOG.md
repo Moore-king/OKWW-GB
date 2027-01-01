@@ -49,6 +49,7 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   - 口径说明：`OKWW-GB_v<版本>_update.zip` 是给更新器的**完整更新包**（不是增量包）；更新索引 `deltas: []` 表示没有预生成增量包；软件内“增量”是 `package_range` 用 HTTP Range 从 `_update.zip` 只取变化文件，服务器不支持 Range 或变化过多才回退下载整包。
 - **关于页「相关项目」补两插件跟随的上游**（2027-01-02 rev8）：在 `ok_coco_battle` 之后新增 `coco-ww（上游）`（https://github.com/wk321425/coco-ww）与 `coco-ww-char-code（上游）`（https://github.com/wk321425/coco-ww-char-code）两条地址；`test_about_links.py` 预期列表同步（10 项，3 项测试）。
 - 版本号 `v4.0.5.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`、E2E 默认包名同步；NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.5.00.md 同步。
+- **审核通过（2027-01-02 02:54）**：维护者审核通过本轮；`ok_coco_battle` v3.0.7 与 `ok-team-workshop-GB` v1.4.0 已发 GitHub Release（tag `v3.0.7`→`dbfb122`、`v1.4.0`→`225c5be`）；OKWW-GB v4.0.5.00 按攒版政策只推源码 GitHub master，不 tag / 不发 Release / 不动镜像。
 
 ## v4.0.3.00 — 2026-12-30
 
