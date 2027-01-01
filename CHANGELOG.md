@@ -42,6 +42,11 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
   工坊界面照上游重做——工坊弹窗 8 列（队伍/场景/定位/描述/作者/版本/修改时间/操作）+「只看当前队伍」/场景（含未标注）筛选、导出队伍卡片式（角色头像/号位/命座/武器/共效下拉 + 场景/定位按钮 + 说明与预览）、
   顶部存档下拉 +「拉取同队」、列表圆点区分自定义代码；工坊 32 项测试、插件 174 项测试。
 - 继续对齐上游 coco-ww v4.0.18（rev6）：**自动打本开跑切前台**（镜像上游新版 `WWOneTimeTask`：深塔/矩阵/海墟开跑把游戏窗口切前台，已在最前不动、Windows 不让切日志提示，刷 4C 不切）；注册隐藏兼容壳 `FStartCombatTask`（旧队伍/工坊代码按类名读「按 F 开始战斗」设置，此前没注册退化成默认）；工坊补上游 51 张角色特性参考图（`working/assets/images/`，3.6MB）+ 头像兜底 `_get_char_head_image`；插件 172 文件、184 项测试，工坊 33 项测试。
+- **软件内自动更新交互重做（2027-01-02 维护者认可方案）**：点「更新」并确认后主程序退出，弹出独立的「OKWW-GB 更新」窗口全程显示进度（准备 → 下载百分比/速度/来源 → 校验 → 替换文件 n/m → 启动），完成后用官方 `OKWW-GB 启动.cmd` 自动重新打开（保留 seed 轮换/影子对账，并把 `PYAPPIFY_RESTART_*` 传给新进程显示更新成功说明）；下载中可取消，失败自动回滚旧版本并留在窗口，可重试/查看日志目录/启动当前版本；应用/校验阶段禁止关闭窗口。
+  - 新增 `working/stealthfw/updater_core.py`、`updater_gui.py`（Tk，标准库；状态/事件写 `.update/updater-*.json/jsonl`，`.update/lib/pyappify` 快照隔离，更新替换 `python/` 时不依赖 PySide6 或主程序代码）；`stealthfw` 23→25 个 py。
+  - `pyappify/package_apply.py` 增加可选 progress 回调 / job `progress_file`（stopping/apply done·total/verify/rollback/failed/done 结果、rolled_back、`no_close_delay`）；`package_range.py` 的 ranged 下载增加 `progress(fetched,total)`（有总量后显示确定百分比）；`adapters.patch_update_flow` 接管 `UpdateCard.update_to_selected_version`（确认框 → `updater_core.prepare_update` → 退出；`updater_running` 防重复窗口）；`shadow._launcher_env` 保留 `PYAPPIFY_RESTART_DIR/APP_VERSION/STARTING/UPDATE_NOTE`；根 `OKWW-GB一键更新.cmd` 接同一窗口（`OKWW_GB_UPDATER_CONSOLE=1` 退回旧控制台）。
+  - 测试：新增 `tools/tests/e2e_updater_window.py`（解压 share 包改旧版→本地 HTTP→真实 `prepare_update`/`--headless` 更新窗口→launcher 替身记录环境；覆盖正常、更新源不可达失败、急修 `--emergency` 三场景；断言进度事件阶段/overall 单调、文件/清单/app.json/用户数据、更新日志与临时包清理）；`test_stealthfw.py` 29→32 项（launcher 环境保留、启动器环境变量传递、请求/单实例锁），宿主 65→68；原四套 E2E 回归通过。
+  - 口径说明：`OKWW-GB_v<版本>_update.zip` 是给更新器的**完整更新包**（不是增量包）；更新索引 `deltas: []` 表示没有预生成增量包；软件内“增量”是 `package_range` 用 HTTP Range 从 `_update.zip` 只取变化文件，服务器不支持 Range 或变化过多才回退下载整包。
 - 版本号 `v4.0.5.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`、E2E 默认包名同步；NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.5.00.md 同步。
 
 ## v4.0.3.00 — 2026-12-30

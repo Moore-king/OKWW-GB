@@ -64,6 +64,7 @@ class RemoteFile:
         self.position = 0
         self.requests = 0
         self.fetched = 0
+        self.total = None  # 预计要下载的总字节（知道后回调 progress(fetched, total)）
         self._spans = []  # (start, end, offset in cache), sorted by start
         self._cache = tempfile.TemporaryFile()
         self._resolved = None
@@ -163,7 +164,7 @@ class RemoteFile:
                 with self._lock:
                     self.fetched += len(chunk)
                     if self.progress:
-                        self.progress(self.fetched)
+                        self.progress(self.fetched, self.total)
             part.seek(0)
             with self._lock:
                 self._cache.seek(0, os.SEEK_END)
@@ -227,16 +228,17 @@ def diff_files(old_files, new_files):
 
 
 def build_incremental(url, size, old_package, version, target, timeout, user_agent,
-                      exit_event=None, log=None, max_ratio=0.7):
+                      exit_event=None, log=None, max_ratio=0.7, progress=None):
     """Write the incremental package from ``old_package`` to ``version`` at ``target``,
     reading the full package at ``url`` (``size`` bytes) with range requests.
 
     Returns ``{"changes", "requests", "fetched"}``. Raises RangesUnsupported,
     TooLarge or RangeError when the full package should be downloaded instead.
+    ``progress(fetched, total)``（可选）在下载过程中回调；total 未知时为 None。
     """
     if not size:
         raise RangeError("the full package's size is unknown")
-    remote = RemoteFile(url, size, timeout, user_agent, exit_event)
+    remote = RemoteFile(url, size, timeout, user_agent, exit_event, progress=progress)
     try:
         remote.prefetch([(max(0, remote.size - TAIL_BYTES), remote.size)])
         try:
@@ -284,6 +286,10 @@ def build_incremental(url, size, old_package, version, target, timeout, user_age
         if log:
             log.info("pyappify fetching %d changed files (%.1f MB) from the full package in %d requests",
                      len(writes), needed / 1024 ** 2, len(spans))
+        # 把还没缓存的部分算进总量，界面可显示确定百分比（之前只报已下载字节）
+        pending = sum(end - start for start, end in spans
+                      if remote._covering(start, end) is None)
+        remote.total = remote.fetched + pending
         remote.prefetch(spans, WORKERS)
         os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
         partial = target + ".part"

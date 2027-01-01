@@ -39,7 +39,8 @@
    - `ok/ui/qt/tasks/tasks_page.py`：插件任务页不列重复的插件名分组页签；
    - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；
    - `ok/core/start_controller.py`、`ok/util/GlobalConfig.py`：自动启动游戏门禁与默认值；
-   - `pyappify/package_apply.py`、`pyappify/package_range.py`：更新器适配多层外壳/根级文件；
+   - `pyappify/package_apply.py`、`pyappify/package_range.py`：更新器适配多层外壳/根级文件、
+     向独立更新窗口报告阶段/文件进度与失败回滚结果、增量下载进度回调；
    - `ok/ui/qt/shell/connection.py`：浏览器串流设备选项中文标签；
    - `src/task/FarmEchoTask.py`、`src/task/GalGameTask.py`：按 Boss 名选择与「限时提前开放」
      提示确认/直达副本修复、游戏后任务保留；
@@ -48,7 +49,7 @@
    - `ok/util/GlobalConfig.py`：启动建 Basic Options 时保留已保存的插件键（悬浮按键框/位置等重启不再被重置）；
    - `ok/ui/qt/about/AboutTab.py`、`config.py` 等：关于页链接与相关项目、版本行等。
 2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
-   `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
+   `working/stealthfw/`（隐蔽层与独立更新窗口，25 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
 3. 内置插件：`ok_import/ok_team_workshop/`（v1.4.0，17 文件；vendor/ 内含 coco-ww v4.0.18 的
    CustomCharLoader/TeamDetails/TeamVariants/MacroKit/team_details_i18n 与 builtin_code_history，AGPL-3.0）、

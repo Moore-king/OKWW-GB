@@ -4,9 +4,9 @@
 > 本项目版本：**v4.0.5.00**（版本规则：`<官方三段>.<两位修订位>`；2027-01-01 实施轮，待维护者审核；v4.0.3.00 构建未发布即被本版取代；上一已发布 v4.0.2.03：tag `v4.0.2.03`→`8a39669`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测（2027-01-01，复核后口径）：**上游改动文件 18 个；自有新增/替换文件 313 个（`git ls-files working/`
-> 中官方 zip 无同名路径者：内置插件 235 个 = coco 172 + 工坊 17 + ok_cube_duel 42 + ok_cloud_pointer_lock 4、stealthfw 23 个、其它 6 个、`assets/images/` 51 张角色特性参考图）+
-> `assets/char_heads/` 121 张（随包且受保护；含 2026-12-24 补的 Anna.png、2026-12-30 补的 `circles/Baizhi.png`、2027-01-01 补的 `cards/` 46 张实拍卡面；合计 434 个跟踪文件）；上游缺失 0 个**
+> 本次实测（2027-01-01，复核后口径；2027-01-02 更新窗口轮后自有文件 +2）：**上游改动文件 18 个；自有新增/替换文件 315 个（`git ls-files working/`
+> 中官方 zip 无同名路径者：内置插件 235 个 = coco 172 + 工坊 17 + ok_cube_duel 42 + ok_cloud_pointer_lock 4、stealthfw 25 个、其它 6 个、`assets/images/` 51 张角色特性参考图）+
+> `assets/char_heads/` 121 张（随包且受保护；含 2026-12-24 补的 Anna.png、2026-12-30 补的 `circles/Baizhi.png`、2027-01-01 补的 `cards/` 46 张实拍卡面；合计 436 个跟踪文件）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
@@ -20,14 +20,14 @@
 |---|---|---|---|
 | 上游原文件改动（已登记） | 18 | `tools/host_patches/manifest.json`（19 条，含 1 条仅保留文件） | `upgrade_from_zip` 自动重打；官方动同文件则 exit(3) 人工移植 |
 | 自有替换/保留文件 | 3 | `working/src/task/{BossBook,BookSelect,GalGameTask}.py` | `PROTECTED_SUBPATHS` 前缀保护（防「官方没有就删」）；`BossBook`/`BookSelect` 另列 `OURS_ONLY_SUBPATHS`（防官方同名文件重铺覆盖，2026-12-25 补）；`GalGameTask` 另有 host_patches 登记 |
-| stealthfw 自有层 | 23 个 py | `working/stealthfw/` + `stealth/files/`（部署源） | `PRESERVE`；改后跑 `sync_framework.py` |
+| stealthfw 自有层 | 25 个 py | `working/stealthfw/` + `stealth/files/`（部署源；2027-01-02 新增 `updater_core.py`/`updater_gui.py` 独立更新窗口） | `PRESERVE`；改后跑 `sync_framework.py` |
 | 启动器/隐蔽根文件 | 2 | `working/stealth.json`、`working/stealth_main.py` | `PRESERVE`（seed 不入库） |
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 121 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + circles 1 张 `Baizhi.png` + cards/variants 61 张含 2027-01-01 自 coco-ww v4.0.18 补的 46 张实拍卡面） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 工坊特性参考图 | 51 png | `working/assets/images/`（coco-ww 角色特性参考图，`coco_annotations.json` 引用） | `PROTECTED_SUBPATHS`（2027-01-02 rev6 补，随包发布） |
 | 内置插件 | 4 个插件 | `working/ok_import/ok_coco_battle`（v3.0.7，内置 172 文件与插件仓一致）；`ok_team_workshop`（v1.4.0，17 文件）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.5 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后两个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 12 py、`docs/release-notes` 42 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 13 py、`docs/release-notes` 42 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（18 个，全部已登记 host_patches）
 
@@ -74,12 +74,13 @@
   确认 + 讨伐强敌直达副本 `DIRECT_REALM`）。**受保护**。
 - `working/src/task/GalGameTask.py`：上游 v3.8.39 删除，按维护者要求保留；含自有排程兜底补丁
   （主候选落空按休息优先扫三标签页、全落空保存空日程继续推进）；**受保护**。
-- `working/stealthfw/` 23 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
+- `working/stealthfw/` 25 个 py（`__init__`、`__main__`、`adapters`、`artifact_guard`、`backends`、
   `behavior_stats`、`browser_stream`、`capture_guard`、`cli`、`identity`、`input_guard`、`launch_prep`、
   `maintenance`、`moonlight_stream`、`naming`、`native`、`proc_guard`、`rhythm`、`selfcheck`、`shadow`、
-  `verres`、`watchdog`、`win_guard`）：
-  启动/影子运行时/进程窗口输入痕迹处理/任务等待与输入拟人化/资源守卫等；`moonlight_stream`、
-  `browser_stream` 两套补丁默认停用（代码保留）。部署源 `stealth/files/` 由 `tools/sync_framework.py`
+  `updater_core`、`updater_gui`、`verres`、`watchdog`、`win_guard`）：
+  启动/影子运行时/进程窗口输入痕迹处理/任务等待与输入拟人化/资源守卫等；`updater_core`/`updater_gui`
+  为 2027-01-02 新增的独立更新窗口（点更新→主程序退出→Tk 进度窗全程下载/校验/替换→官方启动器重启）；
+  `moonlight_stream`、`browser_stream` 两套补丁默认停用（代码保留）。部署源 `stealth/files/` 由 `tools/sync_framework.py`
   同步到 `stealth/files/data/...`。
   - 2026-12-24 备注：`CustomCharLoader` 不再需要宿主加密回退；stealthfw P0/P1 改动后已运行 `sync_framework.py` 同步部署源（`--check` 通过）。
 - `working/stealth.json`、`working/stealth_main.py`：隐蔽层配置与入口（`seed` 由 `.gitignore`
@@ -149,7 +150,7 @@
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
-5. 按 §二–§五 逐类核对：18 个上游文件改动（manifest 19 条含 GalGame 保护）+ 3 个自有 task 文件 + 23 stealthfw +
+5. 按 §二–§五 逐类核对：18 个上游文件改动（manifest 19 条含 GalGame 保护）+ 3 个自有 task 文件 + 25 stealthfw +
    char_heads 121 张 + assets/images 51 张 + home_background + ok_import 四插件（235 文件）逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。

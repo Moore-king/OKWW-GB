@@ -525,5 +525,83 @@ class TestInputGap(unittest.TestCase):
                 behavior_stats._transport.update({"enabled": False, "installed": False})
 
 
+
+class TestUpdaterWindowHelpers(unittest.TestCase):
+    def test_launcher_env_preserves_restart_values(self):
+        from stealthfw import shadow
+        with tempfile.TemporaryDirectory() as tmp:
+            working = os.path.join(tmp, "ok-ww", "data", "apps", "ok-ww", "working")
+            os.makedirs(working)
+            app_dir = os.path.dirname(working)
+            with open(os.path.join(app_dir, "app.json"), "w", encoding="utf-8") as handle:
+                json.dump({"current_version": "v9.9.9", "current_profile": "GB"}, handle)
+            generated = shadow._launcher_env({"app_dir": working})
+            # 必须和 PYAPPIFY_RESTART_DIR（app 目录，不是 working）比较，否则更新后重启的
+            # 「更新成功」页/注释环境变量永远被覆盖
+            expected = 'if /i not "%PYAPPIFY_RESTART_DIR%"=="' + os.path.normpath(app_dir) + '" ('
+            self.assertIn(expected, generated)
+            self.assertIn('set "PYAPPIFY_RESTART_DIR="', generated)
+            self.assertIn('set "PYAPPIFY_APP_VERSION=v9.9.9"', generated)
+            self.assertIn('set "PYAPPIFY_APP_PROFILE=GB"', generated)
+
+    def test_launch_installed_app_env_override(self):
+        from stealthfw import updater_core as uc
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "OKWW-GB" / "ok-ww" / "data" / "apps" / "ok-ww"
+            (app / "working" / "stealthfw").mkdir(parents=True)
+            (app / "pyappify-package.json").write_text("{}", encoding="utf-8")
+            launcher = app.parents[3] / "OKWW-GB 启动.cmd"
+            launcher.write_text("@echo off\r\n", encoding="utf-8")
+            self.assertEqual(uc.find_install_root(str(app)), app.parents[3])
+            stub = Path(tmp) / "stub.py"
+            marker = Path(tmp) / "marker.json"
+            stub.write_text(
+                "import json, os, sys\n"
+                "keys = ('PYAPPIFY_APP_VERSION', 'PYAPPIFY_APP_STARTING_VERSION',\n"
+                "        'PYAPPIFY_RESTART_DIR', 'PYAPPIFY_UPDATE_NOTE')\n"
+                "json.dump({k: os.environ.get(k) for k in keys}, open(sys.argv[1], 'w'))\n",
+                encoding="utf-8")
+            old = os.environ.get("OKWW_GB_UPDATER_LAUNCH_JSON")
+            os.environ["OKWW_GB_UPDATER_LAUNCH_JSON"] = json.dumps(
+                [sys.executable, str(stub), str(marker)])
+            try:
+                proc = uc.launch_installed_app(str(app), version="v9.9.9",
+                                               previous_version="v9.9.8", notes=["note"])
+                proc.wait(timeout=15)
+            finally:
+                if old is None:
+                    os.environ.pop("OKWW_GB_UPDATER_LAUNCH_JSON", None)
+                else:
+                    os.environ["OKWW_GB_UPDATER_LAUNCH_JSON"] = old
+            data = json.loads(marker.read_text(encoding="utf-8"))
+            self.assertEqual(data["PYAPPIFY_APP_VERSION"], "v9.9.9")
+            self.assertEqual(data["PYAPPIFY_APP_STARTING_VERSION"], "v9.9.8")
+            self.assertEqual(os.path.normcase(data["PYAPPIFY_RESTART_DIR"]),
+                             os.path.normcase(str(app)))
+            self.assertIn("note", data["PYAPPIFY_UPDATE_NOTE"])
+
+    def test_updater_files_request_and_lock(self):
+        from stealthfw import updater_core as uc
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "ok-ww" / "data" / "apps" / "ok-ww"
+            (app / "working" / "stealthfw").mkdir(parents=True)
+            (app / "pyappify-package.json").write_text("{}", encoding="utf-8")
+            update_dir, gui = uc.prepare_updater_files(str(app))
+            self.assertTrue((update_dir / "updater_gui.py").is_file())
+            self.assertTrue((update_dir / "updater_core.py").is_file())
+            request = uc.build_request(str(app), "v9.9.9", "v9.9.8", pid=4321)
+            self.assertEqual(request["target_version"], "v9.9.9")
+            self.assertEqual(request["previous_version"], "v9.9.8")
+            self.assertEqual(request["pid"], 4321)
+            self.assertIn("argv", request["relaunch"])
+            if os.name == "nt":
+                lock = uc.acquire_updater_lock(str(app))
+                self.assertIsNotNone(lock)
+                try:
+                    self.assertTrue(uc.updater_running(str(app)))
+                finally:
+                    uc.release_updater_lock(lock)
+                self.assertFalse(uc.updater_running(str(app)))
+
 if __name__ == "__main__":
     unittest.main()

@@ -571,9 +571,19 @@ def _launcher_env(layout: dict) -> str:
         profile = document.get("current_profile") or profile
     except (OSError, ValueError):
         pass
+    # layout["app_dir"] 是 working 目录；PYAPPIFY_RESTART_DIR 按官方约定指向它的上一级 app 目录
+    package_dir = os.path.normpath(os.path.dirname(os.path.normpath(layout["app_dir"])))
+    # 独立更新窗口走官方启动器重启时，会预先设置 PYAPPIFY_RESTART_DIR /
+    # PYAPPIFY_APP_VERSION / PYAPPIFY_APP_STARTING_VERSION / PYAPPIFY_UPDATE_NOTE：
+    # 与官方 ok-ww.cmd 同一判断——同目录重启保留这四个值（「更新成功」页/注释能出来），
+    # 用户手动双击启动器时清掉旧值、版本从 app.json 读。
     return (
-        f'set "PYAPPIFY_APP_VERSION={version}"\r\n'
-        f'set "PYAPPIFY_APP_STARTING_VERSION={version}"\r\n'
+        f'if /i not "%PYAPPIFY_RESTART_DIR%"=="{package_dir}" (\r\n'
+        f'  set "PYAPPIFY_APP_VERSION={version}"\r\n'
+        f'  set "PYAPPIFY_APP_STARTING_VERSION={version}"\r\n'
+        f'  set "PYAPPIFY_UPDATE_NOTE="\r\n'
+        ')\r\n'
+        'set "PYAPPIFY_RESTART_DIR="\r\n'
         f'set "PYAPPIFY_APP_PROFILE={profile}"\r\n'
         f'set "PYAPPIFY_APP_JSON_PATH={app_json}"\r\n'
         'set "PYAPPIFY_UPGRADEABLE=0"\r\n'

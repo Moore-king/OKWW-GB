@@ -39,6 +39,15 @@ set /p "SRC=Your choice (1/2/3): "
 if "%SRC%"=="1" set "PYAPPIFY_UPDATE_SOURCE=github"
 if "%SRC%"=="2" set "PYAPPIFY_UPDATE_SOURCE=http"
 
+rem GUI updater window first (same window as the in-app update); console engine
+rem remains as fallback when updater_gui.py/pythonw is missing or
+rem OKWW_GB_UPDATER_CONSOLE=1 is set (for troubleshooting).
+set "UPDATER=%APPDIR%\working\stealthfw\updater_gui.py"
+if exist "%UPDATER%" if exist "%APPDIR%\python\pythonw.exe" if not defined OKWW_GB_UPDATER_CONSOLE (
+    start "" "%APPDIR%\python\pythonw.exe" -I "%UPDATER%" --emergency
+    exit /b 0
+)
+
 cd /d "%APPDIR%\working"
 "%APPDIR%\python\python.exe" -m pyappify.package_update --run-cmd "%~dp0OKWW-GB 启动.cmd" %*
 set "RC=%ERRORLEVEL%"

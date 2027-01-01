@@ -845,6 +845,115 @@ def patch_source_selector() -> str:
     return "added"
 
 
+def patch_update_flow() -> str:
+    """zip 安装：点「更新」改为退出主程序 → 独立更新窗口全程显示进度 → 自动重启。
+
+    官方 UpdateCard.update_to_selected_version 会在主程序里静默下载、再交给后台
+    package_apply 应用（影子运行时下没有可见窗口）。这里整体替换成：
+      确认对话框 → updater_core.prepare_update() 写请求/拉起独立窗口进程 →
+      通知主窗口正常退出（communicate.quit）；更新窗口负责下载/校验/替换/启动新版本。
+    只对 zip 安装启用（开发机源码三处更新入口已全断，不会走到这里）。
+    """
+    try:
+        from ok.ui.qt.about.UpdateCard import UpdateCard  # noqa: PLC0415
+    except Exception as error:  # noqa: BLE001
+        return "missing(%s)" % type(error).__name__
+    current = getattr(UpdateCard, "update_to_selected_version", None)
+    if not callable(current):
+        return "missing"
+    if getattr(current, "_sfw_flow", False):
+        return "already"
+
+    def update_to_selected_version(self):
+        if getattr(self, "_busy", False):
+            return
+        index = self.version_combo.currentIndex()
+        if index < 0 or index >= len(self.versions):
+            return
+        selected = self.versions[index]
+        version = str(selected.get("version") or "")
+        if not version:
+            return
+        direction = self._direction(selected)
+        if direction == 0:
+            return
+        app_dir = os.environ.get("PYAPPIFY_PACKAGE_DIR") or _package_install_dir()
+        if not app_dir:
+            self._set_busy(False)
+            self._set_status("找不到安装目录，无法启动更新窗口。", error=True)
+            return
+        try:
+            from PySide6.QtWidgets import QMessageBox  # noqa: PLC0415
+
+            box = QMessageBox(self)
+            box.setWindowTitle("应用更新")
+            box.setIcon(QMessageBox.Icon.Question)
+            action_word = "降级" if (direction or 0) < 0 else "更新"
+            box.setText("确定%s到 %s 吗？" % (action_word, version))
+            box.setInformativeText(
+                "%s期间 OKWW-GB 会退出并显示更新进度窗口，完成后自动重新打开。\n"
+                "正在运行的任务会停止；你的配置、配队和日志不会被改动。" % action_word
+            )
+            accept = box.addButton("开始%s" % action_word, QMessageBox.ButtonRole.AcceptRole)
+            reject = box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(accept)
+            box.setEscapeButton(reject)
+            box.exec()
+            clicked = box.clickedButton()
+            box.deleteLater()
+            if clicked is not accept:
+                return
+        except Exception as error:  # noqa: BLE001
+            logger.warning("stealthfw: update confirm dialog failed: %s", error)
+            return
+
+        try:
+            previous = None
+            try:
+                from pyappify import package_update  # noqa: PLC0415
+                previous = package_update.read_package(app_dir).get("version")
+            except Exception:
+                previous = getattr(self, "current_version", None)
+            from stealthfw import updater_core  # noqa: PLC0415
+
+            if updater_core.updater_running(app_dir):
+                self._set_busy(False)
+                self._set_status("已经有一个更新窗口在运行，请先完成或关闭它。", error=True)
+                return
+            self._set_busy(True)
+            self._set_status("正在启动更新窗口…")
+            updater_core.prepare_update(
+                app_dir, version,
+                previous_version=previous or getattr(self, "current_version", None),
+                mode="in-app", pid=os.getpid(),
+            )
+            logger.info("stealthfw: updater window started for %s (from %s), quitting app",
+                        version, previous)
+        except Exception as error:  # noqa: BLE001
+            logger.error("stealthfw: could not start updater window: %s", error, exc_info=True)
+            self._set_busy(False)
+            self._set_status("无法启动更新窗口：%s" % error, error=True)
+            return
+        self._set_status("更新窗口已打开，程序即将退出…")
+        try:
+            from PySide6.QtCore import QTimer  # noqa: PLC0415
+            from ok.core.events import communicate  # noqa: PLC0415
+
+            QTimer.singleShot(300, communicate.quit.emit)
+        except Exception:  # noqa: BLE001
+            try:
+                from ok.core.events import communicate  # noqa: PLC0415
+                communicate.quit.emit()
+            except Exception:
+                pass
+
+    update_to_selected_version._sfw = True
+    update_to_selected_version._sfw_flow = True
+    update_to_selected_version._sfw_original = current
+    UpdateCard.update_to_selected_version = update_to_selected_version
+    return "update-window-flow"
+
+
 def _package_install_dir() -> str | None:
     """zip 安装的 app 目录（含 ``pyappify-package.json``），不是 zip 安装返回 None。
 
@@ -936,7 +1045,8 @@ def patch_update_check() -> str:
             patch_note_trim()
             patch_auto_notify()
             patch_root_heal()
-            return "zip-update-card-on(startup-15s)"
+            patch_update_flow()
+            return "zip-update-window-flow(startup-15s)"
         except Exception as error:  # noqa: BLE001
             return f"zip-partial({type(error).__name__})"
 

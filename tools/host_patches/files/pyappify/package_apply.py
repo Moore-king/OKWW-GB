@@ -548,8 +548,13 @@ def _remove_cache_only_dirs(app_dir, rels, log):
                 log.warning("Could not remove folder %s: %s", rel, error)
 
 
-def apply_package(app_dir, package_path, log, check_incremental_base=True, expected_version=None, repair=False):
-    """Apply the package at ``package_path``; return the new package metadata."""
+def apply_package(app_dir, package_path, log, check_incremental_base=True, expected_version=None, repair=False,
+                  progress=None):
+    """Apply the package at ``package_path``; return the new package metadata.
+
+    ``progress(stage, done, total, message)``（可选）用于向独立更新窗口报告
+    备份/替换/校验进度；缺省不回调。
+    """
     app_dir = os.path.normpath(app_dir)   # 尾反斜杠会让安装根少爬一级(.14 实测群友踩坑)
     old_package = read_json(os.path.join(app_dir, PACKAGE_FILE))
     backup_dir = os.path.join(app_dir, UPDATE_DIR, "backup-{}".format(int(time.time() * 1000)))
@@ -572,11 +577,38 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True, expec
         prefix = app_prefix(raw_names)
         transaction = Transaction(app_dir, backup_dir, log)
         root_writes = _root_writes(zip_file, raw_names, prefix, new_package, old_package)
+        total_steps = max(1, len(deletes) + len(writes) + len(root_writes))
+        progress_state = {"done": 0, "last": 0.0}
+
+        def advance(message):
+            progress_state["done"] += 1
+            if progress is None:
+                return
+            now = time.monotonic()
+            if progress_state["done"] >= total_steps or now - progress_state["last"] >= 0.1:
+                progress_state["last"] = now
+                try:
+                    progress("apply", progress_state["done"], total_steps, message)
+                except Exception:
+                    pass
+
+        if progress is not None:
+            try:
+                progress("apply", 0, total_steps, "Preparing files")
+            except Exception:
+                pass
         try:
             for rel in deletes:
                 transaction.move_aside(rel)
+                advance("Removing old files")
             for rel in writes:
                 transaction.write(rel, zip_file, members[rel])
+                advance("Replacing files")
+            if progress is not None:
+                try:
+                    progress("verify", None, None, "Verifying files")
+                except Exception:
+                    pass
             verify(app_dir, new_package, writes)
             # 根级文件：写到安装根（app 目录外，独立于事务；先校验 sha 再原子替换）
             import hashlib as _hashlib
@@ -588,6 +620,7 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True, expec
                 meta = (new_package.get("root_files") or {}).get(name) or {}
                 if meta.get("sha256") and _hashlib.sha256(data).hexdigest() != meta["sha256"]:
                     log.info("root file %s sha mismatch; skipped", name)
+                    advance("Updating launcher files")
                     continue
                 target = os.path.join(install_root, name)
                 os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
@@ -596,6 +629,7 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True, expec
                     handle.write(data)
                 os.replace(tmp, target)
                 log.info("root file updated: %s", name)
+                advance("Updating launcher files")
             # 旧清单里有、新清单没有的根级文件 = 上游删除 → 同步删除
             # （仅当本地字节与旧 sha 一致才删，防止误删用户改过的同名文件）
             old_rf = (old_package or {}).get("root_files") or {}
@@ -631,6 +665,11 @@ def apply_package(app_dir, package_path, log, check_incremental_base=True, expec
             if old_hash != new_hash or (repair and new_hash):
                 sync_launcher(app_dir, new_package, (old_hash,) if old_hash else ())
         except Exception:
+            if progress is not None:
+                try:
+                    progress("rollback", None, None, "Restoring previous files")
+                except Exception:
+                    pass
             log.info("Restoring the previous version's files...")
             if not transaction.rollback():
                 raise RecoveryRequired("Restore failed. Recovery files retained at {}".format(backup_dir))
@@ -694,21 +733,57 @@ def relaunch(job, log, env_updates):
     return process
 
 
+def _report(job, stage, done=None, total=None, message=None, result=None, rolled_back=None):
+    """Write job progress for the independent updater window (best effort)."""
+    path = job.get("progress_file") if isinstance(job, dict) else None
+    if not path:
+        return
+    data = {
+        "stage": stage,
+        "done": done,
+        "total": total,
+        "message": message or "",
+        "version": job.get("version"),
+        "previous_version": job.get("previous_version"),
+        "updated_at": time.time(),
+    }
+    if result is not None:
+        data["result"] = result
+    if rolled_back is not None:
+        data["rolled_back"] = bool(rolled_back)
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def run_job(job, log):
     """Apply ``job``; return whether the app is now on the new version."""
     app_dir = job["app_dir"]
     version = job["version"]
     log.info("Updating %s from %s to %s", app_dir, job.get("previous_version"), version)
+    _report(job, "stopping", message="Waiting for the app to exit")
     remove_leftovers(app_dir)
     if not stop_app(job.get("pid"), job.get("exit_timeout", 10), log):
+        _report(job, "failed", result="failed", rolled_back=True, message="The app did not exit")
         return False
 
+    def _apply_progress(stage, done=None, total=None, message=None):
+        _report(job, stage, done=done, total=total, message=message)
+
     updated = False
+    rolled_back = True
     try:
-        apply_package(app_dir, job["package_path"], log, expected_version=version, repair=job.get("repair", False))
+        apply_package(app_dir, job["package_path"], log, expected_version=version,
+                      repair=job.get("repair", False), progress=_apply_progress)
         updated = True
     except RecoveryRequired as error:
         log.error("%s", error)
+        rolled_back = False
+        _report(job, "failed", result="failed", rolled_back=False, message=str(error))
         return False
     except Exception as error:
         log.error("Update failed: %s", error)
@@ -720,13 +795,19 @@ def run_job(job, log):
                 if not path or not os.path.isfile(path):
                     path = download(fallback["url"], os.path.join(
                         os.path.dirname(job["package_path"]), "full.zip"), fallback.get("sha256"), log)
-                apply_package(app_dir, path, log, expected_version=version, repair=job.get("repair", False))
+                apply_package(app_dir, path, log, expected_version=version,
+                              repair=job.get("repair", False), progress=_apply_progress)
                 updated = True
             except RecoveryRequired as error:
                 log.error("%s", error)
+                rolled_back = False
+                _report(job, "failed", result="failed", rolled_back=False, message=str(error))
                 return False
             except Exception as full_error:
                 log.error("The full package failed too: %s", full_error)
+                rolled_back = True
+        else:
+            rolled_back = True
 
     if updated:
         notes = job.get("update_note") or []
@@ -767,6 +848,11 @@ def run_job(job, log):
             os.remove(path)
         except OSError:
             pass
+    if updated:
+        _report(job, "done", result="success", rolled_back=False, message="Updated")
+    else:
+        _report(job, "failed", result="failed", rolled_back=rolled_back,
+                message="Update failed" if not rolled_back else "Update failed, previous version restored")
     relaunch(job, log, env)
     return updated
 
@@ -803,8 +889,12 @@ def main(argv=None):
             pass
     try:
         succeeded = run_job(job, log)
-    except Exception:
+    except Exception as error:
         log.exception("Update failed unexpectedly.")
+        try:
+            _report(job, "failed", result="failed", rolled_back=False, message=str(error))
+        except Exception:
+            pass
         succeeded = False
     finally:
         try:
@@ -812,7 +902,8 @@ def main(argv=None):
         except OSError:
             pass
     if succeeded:
-        time.sleep(SUCCESS_CLOSE_DELAY_SECONDS)
+        if not job.get("no_close_delay"):
+            time.sleep(SUCCESS_CLOSE_DELAY_SECONDS)
         return 0
     if sys.stdin and sys.stdin.isatty():
         try:
