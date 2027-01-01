@@ -19,8 +19,8 @@ from PySide6.QtGui import (
     QColor, QDesktopServices, QFontMetricsF, QPainter, QPixmap, QTextCursor, QTextFormat, QTextLayout,
 )
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFileDialog, QAbstractItemView, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSplitter, QStyle,
+    QApplication, QCheckBox, QFileDialog, QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QScrollArea, QSplitter, QStyle,
     QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit,
     QVBoxLayout, QWidget,
 )
@@ -123,6 +123,7 @@ STATE_DOT_SIZE = 14
 STATE_DOT_CORE_SIZE = 8
 STATE_DOT_HALO_ALPHA = 60
 TEAM_CODE_STATE_ROLE = Qt.UserRole + 1
+TEAM_SEARCH_ROLE = Qt.UserRole + 2
 
 
 def _state_colors(state):
@@ -374,6 +375,8 @@ def translate_ui(message):
             "Importing will replace the local code for this team; the previous code is kept in the archive.": "导入会替换本队当前的本地代码；原来的代码会先存进存档。",
             "No archive selected.": "没有勾选任何存档。",
             "Tick the archives to delete. The active code is not listed.": "勾选要删除的存档（生效中的这份不会列出来）。",
+            "All rotations": "全部定位",
+            "Search teams...": "搜索队伍或角色...",
         },
         "zh_TW": {
             "Search by team, character, author or description...": "搜尋隊伍、角色、作者或說明...",
@@ -496,6 +499,8 @@ def translate_ui(message):
             "Importing will replace the local code for this team; the previous code is kept in the archive.": "匯入會替換本隊目前的本地代碼；原本的代碼會先存進存檔。",
             "No archive selected.": "沒有勾選任何存檔。",
             "Tick the archives to delete. The active code is not listed.": "勾選要刪除的存檔（生效中的這份不會列出）。",
+            "All rotations": "全部定位",
+            "Search teams...": "搜尋隊伍或角色...",
         },
         "ja_JP": {
             "Search by team, character, author or description...": "チーム、キャラクター、作者、説明を検索...",
@@ -613,6 +618,8 @@ def translate_ui(message):
             "Importing will replace the local code for this team; the previous code is kept in the archive.": "インポートするとこのチームのローカルコードが置き換わります。元のコードはアーカイブに保存されます。",
             "No archive selected.": "アーカイブが選択されていません。",
             "Tick the archives to delete. The active code is not listed.": "削除するアーカイブにチェックを入れてください（使用中のコードは一覧にありません）。",
+            "All rotations": "すべての定位",
+            "Search teams...": "チームまたはキャラクターを検索...",
         },
         "ko_KR": {
             "Search by team, character, author or description...": "파티, 캐릭터, 제작자 또는 설명 검색...",
@@ -730,6 +737,8 @@ def translate_ui(message):
             "Importing will replace the local code for this team; the previous code is kept in the archive.": "가져오면 이 팀의 로컬 코드가 교체됩니다. 원래 코드는 보관함에 저장됩니다.",
             "No archive selected.": "선택한 보관함이 없습니다.",
             "Tick the archives to delete. The active code is not listed.": "삭제할 보관함을 선택하세요. 적용 중인 코드는 목록에 없습니다.",
+            "All rotations": "전체 포지션",
+            "Search teams...": "팀 또는 캐릭터 검색...",
         },
         "es_ES": {
             "Search by team, character, author or description...": "Buscar por equipo, personaje, autor o descripción...",
@@ -847,6 +856,8 @@ def translate_ui(message):
             "Importing will replace the local code for this team; the previous code is kept in the archive.": "Importar reemplazará el código local de este equipo; el código anterior se guarda en el archivo.",
             "No archive selected.": "No hay ningún archivo seleccionado.",
             "Tick the archives to delete. The active code is not listed.": "Marque los archivos que quiera eliminar. El código activo no aparece en la lista.",
+            "All rotations": "Todas las posiciones",
+            "Search teams...": "Buscar equipos o personajes...",
         },
     }
 
@@ -897,17 +908,30 @@ def _details_card_html(details):
 
 
 def _add_details_card(dialog, manifest):
-    """manifest 带 details 时在对话框里加一张「队伍配置」卡片；没有就不加。"""
+    """manifest 带 details 时在对话框里加一张「队伍配置」卡片；没有就不加。
+
+    卡片内容可能很长（说明几百字+三张角色卡），放固定高度的滚动区里，弹窗不会被撑出屏幕；
+    调用方此时不再重复显示说明文本框。"""
     details = read_details(manifest)
     if details is None:
         return None
     dialog.body.addWidget(QLabel(translate_ui("Team Setup"), dialog.panel))
-    card = QLabel(dialog.panel)
+    scroll = QScrollArea(dialog.panel)
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.NoFrame)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    card = QLabel()
     card.setTextFormat(Qt.RichText)
     card.setWordWrap(True)
+    card.setAlignment(Qt.AlignLeft | Qt.AlignTop)
     card.setText(_details_card_html(details))
-    dialog.body.addWidget(card)
-    return card
+    scroll.setWidget(card)
+    scroll.setMinimumHeight(140)
+    scroll.setMaximumHeight(230)
+    dialog.body.addWidget(scroll)
+    dialog.details_card = card
+    dialog.details_scroll = scroll
+    return scroll
 
 
 class TranslatedDialog(Dialog):
@@ -1159,6 +1183,17 @@ class ExportTeamDialog(TranslatedDialog):
 
     def __init__(self, default_name, team=None, parent=None):
         super().__init__(parent, width=520)
+        # 配置卡片+三个角色行比较长：内容放滚动区（上限 620），按钮始终留在屏幕内
+        self.scroll = QScrollArea(self.panel)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.form_host = QWidget(self.scroll)
+        self.form_layout = QVBoxLayout(self.form_host)
+        self.form_layout.setContentsMargins(0, 0, 0, 0)
+        self.form_layout.setSpacing(8)
+        self.scroll.setWidget(self.form_host)
+        self.body.addWidget(self.scroll)
         self.team = normalize_team(team) if team else ()
         self._details = None
         self._prefill = None
@@ -1183,11 +1218,16 @@ class ExportTeamDialog(TranslatedDialog):
             (self.tr("Name"), self.name_edit), (self.tr("Author"), self.author_edit),
             (self.tr("Version"), self.version_edit),
         ):
-            self.body.addWidget(QLabel(label, self.panel))
-            self.body.addWidget(field)
-        self.body.addWidget(QLabel(self.tr("Description"), self.panel))
-        self.body.addWidget(self.description_edit)
+            self.form_layout.addWidget(QLabel(label, self.panel))
+            self.form_layout.addWidget(field)
+        self.form_layout.addWidget(QLabel(self.tr("Description"), self.panel))
+        self.form_layout.addWidget(self.description_edit)
         self._build_details_form()
+        self.scroll.setMaximumHeight(620)
+        if self.member_rows:
+            self.scroll.setMinimumHeight(380)
+        else:
+            self.scroll.setMinimumHeight(280)
         self.ok_button.setText(self.tr("Export"))
         self.cancel_button.setText(self.tr("Cancel"))
 
@@ -1195,7 +1235,7 @@ class ExportTeamDialog(TranslatedDialog):
         if not self.team:
             return
         prefill = self._prefill or {}
-        self.body.addWidget(QLabel(self.tr("Team Setup"), self.panel))
+        self.form_layout.addWidget(QLabel(self.tr("Team Setup"), self.panel))
         scenes_widget = QWidget(self.panel)
         scenes_layout = QGridLayout(scenes_widget)
         scenes_layout.setContentsMargins(0, 0, 0, 0)
@@ -1206,7 +1246,7 @@ class ExportTeamDialog(TranslatedDialog):
             box.setChecked(scene in chosen)
             self.scene_checks[scene] = box
             scenes_layout.addWidget(box, 0, index)
-        self.body.addWidget(scenes_widget)
+        self.form_layout.addWidget(scenes_widget)
         style_row = QHBoxLayout()
         style_row.addWidget(QLabel(self.tr("Rotation type"), self.panel))
         self.style_combo = ComboBox(parent=self.panel)
@@ -1216,7 +1256,7 @@ class ExportTeamDialog(TranslatedDialog):
         if prefill.get("style") in STYLES:
             self.style_combo.setCurrentIndex(1 + STYLES.index(prefill["style"]))
         style_row.addWidget(self.style_combo, 1)
-        self.body.addLayout(style_row)
+        self.form_layout.addLayout(style_row)
         prefill_members = {}
         order = []
         for member in prefill.get("members") or ():
@@ -1228,7 +1268,7 @@ class ExportTeamDialog(TranslatedDialog):
             self.member_rows.append(self._build_member_row(class_name, prefill_members.get(class_name) or {}, default_slot))
         self.any_slot_check = QCheckBox(translate_ui("Any slot order"), self.panel)
         self.any_slot_check.setChecked(bool(prefill.get("any_slot")) if self._prefill else True)
-        self.body.addWidget(self.any_slot_check)
+        self.form_layout.addWidget(self.any_slot_check)
 
     def _build_member_row(self, class_name, prefill_member, default_slot):
         box = QWidget(self.panel)
@@ -1304,7 +1344,7 @@ class ExportTeamDialog(TranslatedDialog):
         }
         weapon_combo.currentIndexChanged.connect(lambda _index=0, row=data: self._sync_member_row(row))
         self._sync_member_row(data)
-        self.body.addWidget(box)
+        self.form_layout.addWidget(box)
         return data
 
     def _sync_member_row(self, row):
@@ -1374,17 +1414,20 @@ class ImportTeamDialog(TranslatedDialog):
         super().__init__(parent, width=560)
         self.set_dialog_title(self.tr("Import Team"))
         self.add_field(self.tr("Name"), manifest["name"])
-        _add_details_card(self, manifest)
-        # Description: 固定高度的只读滚动区域，避免长说明撑开导入对话框。
-        self.body.addWidget(QLabel(self.tr("Description"), self.panel))
-        self.description_text = QTextEdit(self.panel)
-        self.description_text.setPlainText(str(manifest["description"]))
-        self.description_text.setReadOnly(True)
-        self.description_text.setLineWrapMode(QTextEdit.WidgetWidth)
-        self.description_text.setFixedHeight(220)
-        self.description_text.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.description_text.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.body.addWidget(self.description_text)
+        detail_card = _add_details_card(self, manifest)
+        # 有配置卡时说明文字已在卡里，不再重复一份（原来两份叠一起把弹窗撑出屏幕）；
+        # 旧包没有 details 时显示说明：固定高度的只读滚动区域，避免长说明撑开导入对话框。
+        self.description_text = None
+        if detail_card is None:
+            self.body.addWidget(QLabel(self.tr("Description"), self.panel))
+            self.description_text = QTextEdit(self.panel)
+            self.description_text.setPlainText(str(manifest.get("description", "")))
+            self.description_text.setReadOnly(True)
+            self.description_text.setLineWrapMode(QTextEdit.WidgetWidth)
+            self.description_text.setFixedHeight(220)
+            self.description_text.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            self.description_text.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            self.body.addWidget(self.description_text)
         self.add_field(self.tr("Team"), translated_team)
         self.add_field(self.tr("Version"), manifest["version"])
         warning = QLabel(self.tr("Importing will replace the local code for this team; the previous code is kept in the archive."), self.panel)
@@ -1405,16 +1448,18 @@ class TeamInfoDialog(TranslatedDialog):
         self.add_field(self.tr("Author"), manifest.get("author", ""))
         self.add_field(self.tr("Version"), manifest.get("version", ""))
         self.add_field(self.tr("Team"), translated_team)
-        _add_details_card(self, manifest)
-        self.body.addWidget(QLabel(self.tr("Description"), self.panel))
-        self.description_text = QTextEdit(self.panel)
-        self.description_text.setPlainText(str(manifest.get("description", "")))
-        self.description_text.setReadOnly(True)
-        self.description_text.setLineWrapMode(QTextEdit.WidgetWidth)
-        self.description_text.setFixedHeight(260)
-        self.description_text.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.description_text.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.body.addWidget(self.description_text)
+        detail_card = _add_details_card(self, manifest)
+        self.description_text = None
+        if detail_card is None:
+            self.body.addWidget(QLabel(self.tr("Description"), self.panel))
+            self.description_text = QTextEdit(self.panel)
+            self.description_text.setPlainText(str(manifest.get("description", "")))
+            self.description_text.setReadOnly(True)
+            self.description_text.setLineWrapMode(QTextEdit.WidgetWidth)
+            self.description_text.setFixedHeight(260)
+            self.description_text.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            self.description_text.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            self.body.addWidget(self.description_text)
         self.ok_button.setText(self.tr("Close"))
         self.set_cancel_visible(False)
 
@@ -1469,6 +1514,26 @@ class WorkshopDialog(TranslatedDialog):
         filter_layout.addWidget(self.char_filter_combo)
         filter_layout.addWidget(self.count_label)
         self.body.addLayout(filter_layout)
+
+        filter_layout2 = QHBoxLayout()
+        filter_layout2.addWidget(QLabel(self.tr("Rotation type"), self.panel))
+        self.style_filter_combo = ComboBox(parent=self.panel)
+        self.style_filter_combo.setMinimumWidth(130)
+        self.style_filter_combo.addItem(translate_ui("All rotations"), userData="")
+        for style in STYLES:
+            self.style_filter_combo.addItem(translate_ui(STYLE_TEXT[style]), userData=style)
+        self.style_filter_combo.currentIndexChanged.connect(self._apply_filter)
+        filter_layout2.addWidget(self.style_filter_combo)
+        filter_layout2.addWidget(QLabel(self.tr("Scene"), self.panel))
+        self.scene_filter_combo = ComboBox(parent=self.panel)
+        self.scene_filter_combo.setMinimumWidth(140)
+        self.scene_filter_combo.addItem(translate_ui("All Scenes"), userData="")
+        for scene in SCENES:
+            self.scene_filter_combo.addItem(translate_ui(SCENE_TEXT[scene]), userData=scene)
+        self.scene_filter_combo.currentIndexChanged.connect(self._apply_filter)
+        filter_layout2.addWidget(self.scene_filter_combo)
+        filter_layout2.addStretch(1)
+        self.body.addLayout(filter_layout2)
 
         self.table = QTableWidget(self.panel)
         self.table.setColumnCount(7)
@@ -1533,12 +1598,21 @@ class WorkshopDialog(TranslatedDialog):
     def _apply_filter(self):
         query = self.search_edit.text().strip().lower()
         selected_char = self.char_filter_combo.currentData()
+        selected_style = self.style_filter_combo.currentData()
+        selected_scene = self.scene_filter_combo.currentData()
 
         matched = []
         for code in self.all_codes:
             if selected_char:
                 members = [str(m).casefold() for m in code.get("members", [])]
                 if selected_char.casefold() not in members:
+                    continue
+            if selected_style and code_style(code) != selected_style:
+                continue
+            if selected_scene:
+                details = read_details(code)
+                scenes = details["scenes"] if details is not None else (code.get("scenes") or [])
+                if selected_scene not in scenes:
                     continue
 
             if query:
@@ -1685,6 +1759,11 @@ class CharacterCodeTab(CustomTab):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 8, 0)
         left_layout.addWidget(QLabel(self.tr("Teams")))
+        self.team_search_edit = QLineEdit(left)
+        self.team_search_edit.setPlaceholderText(self.tr("Search teams..."))
+        self.team_search_edit.setClearButtonEnabled(True)
+        self.team_search_edit.textChanged.connect(self._apply_team_filter)
+        left_layout.addWidget(self.team_search_edit)
         self.team_list = QListWidget(left)
         self.team_list.setMinimumWidth(210)
         self.team_list.setMaximumWidth(300)
@@ -1829,13 +1908,25 @@ class CharacterCodeTab(CustomTab):
         for row, team in enumerate(teams):
             display_team = sorted(team, key=lambda name: get_english_char_name(name).casefold())
             label = ", ".join(self.tr(get_english_char_name(name)) for name in display_team)
-            item = QListWidgetItem(label)
+            details = None
+            try:
+                details = read_details(read_team_manifest(team))
+            except Exception:  # noqa: BLE001 旧队伍/读不了也照常列出
+                details = None
+            style = details.get("style") if details else None
+            rotation = translate_ui(STYLE_TEXT[style]) if style in STYLE_TEXT else ""
+            item = QListWidgetItem(label + (f" · {rotation}" if rotation else ""))
             item.setData(Qt.UserRole, list(team))
+            search_words = [label, " ".join(team), style or "", STYLE_TEXT.get(style, "") if style else ""]
+            if details:
+                search_words.append(" ".join(translate_ui(SCENE_TEXT[scene]) for scene in details["scenes"]))
+            item.setData(TEAM_SEARCH_ROLE, " ".join(word for word in search_words if word).lower())
             self._mark_team_state(item, states[team])
             self.team_list.addItem(item)
             if team == selected_team:
                 selected_row = row
         self.team_list.blockSignals(False)
+        self._apply_team_filter(self.team_search_edit.text())
         if selected_row < 0 and teams:
             selected_row = 0
         if selected_row >= 0:
@@ -1849,6 +1940,14 @@ class CharacterCodeTab(CustomTab):
             self._refresh_variants()
         self._update_switch_all_button(states)
         self._update_code_mode_button()
+
+    def _apply_team_filter(self, query):
+        """按搜索词只显示匹配的队伍（队名/角色中英文名/定位/场景都能搜）。"""
+        query = str(query or "").strip().lower()
+        for row in range(self.team_list.count()):
+            item = self.team_list.item(row)
+            haystack = str(item.data(TEAM_SEARCH_ROLE) or item.text()).lower()
+            item.setHidden(bool(query) and query not in haystack)
 
     @staticmethod
     def _mark_team_state(item, state):
