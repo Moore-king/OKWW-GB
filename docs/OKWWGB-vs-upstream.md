@@ -63,7 +63,7 @@
 旧补丁内容可从 git 提交 `cae43e0` 恢复，步骤见 `docs/加密发行方案存档-2026-12-24.md`。
 `ok/core/task_manager.py` 曾在 v4.0.1.00 因 `base==patched` 清理（manifest 14→13 条），v4.0.1.05 因插件停用过滤重新登记（→14 条）。
 
-## 三、自有新增/替换文件（不在官方 zip 中：261 个 git 跟踪 + char_heads 121 张）
+## 三、自有新增/替换文件（不在官方 zip 中：313 个 git 跟踪 + char_heads 121 张 + assets/images 51 张）
 
 - `working/src/task/BossBook.py`：F2 素材获取列表名字工具（分类名表、模糊匹配、提示条过滤、
   变更迁移；来自 coco-ww v2.0.10）。**受保护**（`PROTECTED_SUBPATHS`）。
@@ -95,7 +95,7 @@
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
-  `首次使用.txt`、以及仓库侧 `tools/`（18 py + `tools/tests/` 10 py，不进包）、`docs/`、`.github/workflows/checks.yml` 等。
+  `首次使用.txt`、以及仓库侧 `tools/`（18 py + `tools/tests/` 12 py，不进包）、`docs/`、`.github/workflows/checks.yml` 等。
 
 ### 上游已删除、本项目跟随删除
 - `working/src/task/RahaiBlocksTask.py`、`working/src/task/rahai_blocks.py`（官方 v3.8.39 移除
@@ -150,7 +150,7 @@
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
 5. 按 §二–§五 逐类核对：18 个上游文件改动（manifest 19 条含 GalGame 保护）+ 3 个自有 task 文件 + 23 stealthfw +
-   char_heads 74 张 + home_background + ok_import 四插件（225 文件）逐文件一致 + config/root_files；
+   char_heads 121 张 + assets/images 51 张 + home_background + ok_import 四插件（235 文件）逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
 

@@ -3,6 +3,7 @@
   - `_update_char_image` 改为先取 `_get_char_head_image`（`assets/char_heads/<类名>.png` 52px 游戏内头像），没有再退回 `_get_char_feature_image`（特性参考图），与上游 `CharacterCodeTab` 一致；
   - 宿主 `assets/images/` 补入上游 coco-ww 的 **51 张**特性参考图（`coco_annotations.json` 引用的 `images/0..50.png` 全部到位，3.6MB；此前缺目录导致特性图区空白）；
   - 测试 `test_workshop_coco_ww418.py` 11→12 项（51 张图/标注索引取图/头像兜底/无图不显示）→ 工坊 **33 项**。
+  - 文档：新增仓库 `docs/对上游coco-ww的改动总账.md`（文件映射/vendor 差异/GB 改动/资源依赖/测试）；包内 `NOTICE.md` 补 coco-ww v4.0.18 来源与 vendor 改动说明；README 加总账入口。
 - **rev5（2027-01-02，待审核同号重建）——界面整体照 coco-ww v4.0.18 CharacterCodeTab 对齐（按原版截图逐块核对）**：
   - **队伍工坊弹窗**照上游：8 列（队伍[三头像]/场景/定位/描述/作者/版本/修改时间/操作）；筛选行＝搜索 +「只看当前队伍(N)」勾选（有本队代码时默认勾上）+ 角色 + 场景（含「未标注」）+ 数量；
     场景筛选支持「通用」通配；悬停配置卡片带头像（`details_card_text`）。

@@ -1,3 +1,13 @@
+<!-- 版本索引（最新在上；详细逐轮见 开发者工作流程-历史复盘.md；发布说明见 docs/release-notes/）
+
+| 版本 | 轮次（时间） | 主题 |
+|---|---|---|
+| v4.0.5.00 | 2027-01-02 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件（coco v3.0.7 / 工坊 v1.4.0）对齐上游 coco-ww v4.0.18、界面重做、切前台与兼容壳、特性参考图（待审核） |
+| v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
+| v4.0.2.03 | 2026-12-28 | 已发布 |
+| v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
+
+-->
 2027-01-02 01:36 插件 v3.0.7 rev4 / 工坊 v1.4.0 rev6 / v4.0.5.00 同号重建（维护者 01:16「没看懂」→ 01:20「这三项开动吧，看看还有啥原版 cocoww 没合并进插件里的」；待审核，未推送/未打 tag/未发 Release）：
 - **日志导出核对**（回答维护者）：宿主 `ok/ui/qt/shell/diagnostics.py` `export_logs`（日志页与连接弹窗的「导出日志」）打包 `working/logs` 整目录（rglob，最近 24h、≤20MB、大日志留尾）；插件跑在宿主进程、用同一 logger 写同一 `logs/`（`ok-script.log` 等）→ **能导出插件日志**（仅最近 24h 内文件）。抽卡记录、coco 精细版 `log_export.py` 按维护者口径不合并（宿主导出已覆盖）。
 - **剩余未合并复查**：预检 198/145 = clean 108 / adapted 23 / 已知不镜像 67 / upstream-new 0 / mirror-only 0；22 个 adapted 逐文件 diff（CombatCheck 锁定键等待 0.8s、FKeyStart 间隔 0.8s、planner 快速路径、Workshop 三源并集、globals 去 keybar/map/shortcut 由宿主接管等）均为有意适配；95 个 `Labels` 引用宿主全覆盖；`process_feature`/`WWScene`/`task_icons` 与宿主兜底一致；`MouseResetTask` 宿主已有注册；剩两项运行期缺口即本轮修的切前台与 `FStartCombatTask`。
