@@ -58,7 +58,7 @@ TEAM_SCREENS = ('team_start_challenge', 'team_close')
 
 
 def _new_book_scan(keep=None):
-    scan = {'seen': [], 'nests': set(), 'reads': {}, 'no_button': set(), 'fixed_y': [],
+    scan = {'seen': [], 'nests': set(), 'reads': {}, 'screens': {}, 'no_button': set(), 'fixed_y': [],
             'prev': None, 'scroll_xs': list(BOOK_SCROLL_XS)}
     if keep:
         scan['no_button'] |= keep['no_button']
@@ -168,6 +168,7 @@ def _scan_book_page(task, scan, category, target='', frames=1):
             if row.nest:
                 scan['nests'].add(key)
             scan['reads'][key] = scan['reads'].get(key, 0) + 1
+            scan['screens'].setdefault(key, set()).add(page.sig[0] if page.sig else ())
             if not any(BossBook.same_name(row.name, s) for s in scan['seen']):
                 scan['seen'].append(row.name)
         if target:
@@ -279,8 +280,15 @@ def _pick_book_row(rows, category, target, serial, scan):
 def _learn_book_names(task, category, scan):
     if task.game_lang != 'zh_CN':
         return
-    stable = [s for s in scan['seen']
-              if scan['reads'].get(BossBook.norm(s), 0) >= 2 and BossBook.norm(s) not in scan['nests']]
+    # 学新名字：同一滚动位置连读两帧只算同一屏；要跨不同滚动位置都读到才学；2 字名要多屏才认（防「日日」这类误读）。
+    stable = []
+    for s in scan['seen']:
+        key = BossBook.norm(s)
+        if not key or key in scan['nests']:
+            continue
+        need = 2 if len(key) >= 3 else 3
+        if len(scan.get('screens', {}).get(key, ())) >= need:
+            stable.append(s)
     new_names = BossBook.learn_names(category, stable)
     if new_names:
         logger.info(f'boss book: new bosses found {new_names}, restart to pick them')
@@ -356,6 +364,8 @@ def click_book_target_by_name(task, category, target='', serial=0, max_pages=30)
         raise Exception(task.tr('boss book: {wanted} is in the list but has no Go/Challenge button').format(
             wanted=wanted))
     names = '、'.join(BossBook.option_label(category, BossBook.display_name(s)) for s in scan['seen'])
+    if target and BossBook.forget_name(category, BossBook.realm_of(target)):
+        logger.info(f'boss book: forgot learned name {BossBook.realm_of(target)!r}, not in the list')
     raise Exception(task.tr('boss book: {wanted} not found, list has: {names}').format(
         wanted=wanted, names=names or '-'))
 
