@@ -1,3 +1,16 @@
+2027-01-01 23:15 工坊 ok-team-workshop-GB v1.4.0（折入 v4.0.5.00 / ok_coco_battle v3.0.7 同号重建；待维护者审核，未推送/未打 tag/未发 Release/未动镜像）：
+- 维护者 22:42 指明工坊主源连接乐山的 coco-ww / coco-ww-char-code，要求把 coco-ww 的更新并入工坊以适配 ok_coco_battle，并做好 OKWW-GB 与两个插件的交互。
+- 分析结论（22:58 汇报）：数据源已是 coco-ww-char-code，但工坊代码/界面停在旧 CharacterCodeTab，与 ok_coco_battle v3.0.7（coco-ww v4.0.18 数据层）错位：① 工坊 vendor 加载器为早期版本（不认 team.json details/存档库 custom_team_variants/MacroKit 内联折叠/builtin_code_history 新语义）；② 导入直接覆盖旧代码、删队不清存档状态；③ 导出不带 details（自动矩阵定位选轴认不到工坊导出的轴）；④ 数据源自 v4.0.16 起已带 style（定位）/scenes/details 但工坊界面未用。决策：A 数据与状态对齐 + B 界面用上新字段（头像列表/搜索/主组分组留下一轮）。
+- 工坊 v1.4.0（提交 `cd72154`；内置副本随 OKWW-GB `a08b5d4`）：
+  vendor 升级/新增 CustomCharLoader（coco-ww v4.0.18，SHARED_TEAM_MODULES 指向 vendor/MacroKit.py）、TeamDetails（内联宿主缺的角色常量/中文名）、TeamVariants、MacroKit（上游原件）、builtin_code_history.json（mirror 超集，含宿主内置摘要）、team_details_i18n.py（五语言词条）；
+  TeamCodeCompat 依次装 src.char.TeamDetails / CustomCharLoader / TeamVariants（宿主没有时用内置副本）并校验 v4.0.18 API；
+  WorkshopTab：导入改 import_archive_as_active（旧代码进存档）、删队 forget_active、编辑区上方新增「存档」下拉（activated 即切换，当前代码自动收进存档）+ VariantDeleteDialog 批量删非生效存档；导出对话框新增队伍配置（场景/定位/三张角色卡/位置不限，本队已有 details 预填）→ clean_details + compose_description 写 details/description；详情/导入/队伍信息显示配置卡；工坊列表加「定位」列（7 列）、搜索支持定位/场景、双击详情显示配置；translate_ui 并入 TeamDetails 五语言词条。
+  测试新增 tests/test_workshop_coco_ww418.py 6 项（模块 API / 带 details 导出与切模式保留 / MacroKit 内联折叠往返 / 导入存档+切存档+删存档+forget_active / 导出对话框收集与校验 / 工坊定位列与筛选）；test_workshop_dialog_width 列数 6→7；工坊 21→27 项。
+- OKWW-GB（`a08b5d4` + 本 DEVLOG）：内置 ok_team_workshop 同步 v1.4.0（12→17 文件，5 个新 vendor 文件 git add -f）；README/NOTICE/PACKAGE/CHANGELOG/release-notes/vs-upstream/E2E 文档同步；自有跟踪 382（261 + 头像 121）、内置插件 232（coco 169 + 工坊 17 + cube 42 + cpl 4）。
+- 验证：工坊 27 + 宿主 65 + 插件 167 全过；compileall/sync_framework --check/check_runtime_deps/check_version 过；19 条补丁副本/哈希一致；四套 E2E（重建包）全 PASS：isolated_host / switch_persist / updater_local / upgrade `.00→.05.00` ranged+full（hard_diffs=0 soft_diffs=5）；zip 实测工坊 1.4.0（15 文件：无 .cache/docs 图）、WorkshopTab/TeamCodeCompat/vendor 标记、manifest 7765；check_release_ready 40/40（干净树）。
+- 构建（同号重建）：share `OKWW-GB_v4.0.5.00_share.zip` 322,837,693 B sha256 `bb73bdaab8082cc6…` + sidecar 95 B；update 322,834,963 B `77b18a0e…`；index 2,936 B `b5d8b4e4…`；清单 7765 文件。
+- 未实机验证：工坊定位列/详情卡、导出带配置、导入存档/切换在实机界面走查；自动矩阵认工坊导出轴的定位需实机。遗留：工坊未跟头像列表/搜索/按主C分组 UI；插件 EndgameTab 新 UI 未跟。
+
 2027-01-01 21:55 v4.0.5.00 / ok_coco_battle v3.0.7 实施轮（待维护者审核；未推送/未打 tag/未发 Release/未动镜像）：
 - 维护者 21:20 指令：两个上游都更新了（coco-ww v4.0.18、ok-ww v4.0.5），「你自己深思熟虑根据 okwwgb 整体做决定怎么弄」——一般人不会停用 ok_coco_battle 插件。
 - 插件 v3.0.7（提交 `4e606d7` + `4fa026f` EndgameTab 兼容；内置副本 `b325042`/`1caec01`）：同步 coco-ww v4.0.18（198/144：clean 109 / adapted 21 / 已知不镜像 68 / new 0 / mirror-only 0）：
