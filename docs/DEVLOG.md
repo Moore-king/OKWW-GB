@@ -1,3 +1,14 @@
+2027-01-01 23:55 工坊 v1.4.0 rev3 / v4.0.5.00 同号重建（维护者 23:41 反馈「我对你无语了，整个配置详情很长，我根本看不到下面的，你不会弄吗？」；仍待审核，未推送/未打 tag/未发 Release）：
+- 根因：rev2 只给导入/队伍信息/导出弹窗做了局部滚动，漏了双击工坊行打开的「配置详情」弹窗——它把 5–6 个字段 + 整张配置卡（几百字说明+三张角色卡）+ 180px 说明框直接摊进 Dialog.body，宿主 `Dialog._fit` 只 adjustSize + 垂直居中（top=max(24,…)），内容超高时面板底部越出窗口，既看不到下半截也没有滚动条。
+- 工坊提交 `ed802ea`（内置副本随 OKWW-GB `6263aeb`；文档 `d819652` / `b41539a`）：
+  ① `TranslatedDialog(scroll_body=True)`：整个正文（self.body）搬进 `_DialogBodyScroll`（QScrollArea，sizeHint 跟随内容、minimumSizeHint 归零），标题与按钮固定在滚动区外；`_fit` 先把滚动区压到 0 量固定高度，再按窗口可用高度且 ≤78% 窗口高度限高（`scroll.setFixedHeight`）。配置详情/导入/队伍信息/导出/删除存档/建队统一启用（WorkshopDialog 表格弹窗不动）。
+  ② 配置详情弹窗抽成 `WorkshopDialog._build_details_dialog(code, parent)`（可不阻塞在 exec 下单测）；有 details 时走 `_add_details_card`，`_add_details_card` 不再建内层小滚动框（`details_scroll=None`）；ExportTeamDialog 去掉自建 scroll/form_host，`form_layout = self.body`。
+  ③ 测试：`test_workshop_coco_ww418.py` 7→9 项（新增：配置详情 1100x620 小窗口可滚到底、面板不越界、窗口 620→480 重新限高；导入/队伍信息/导出 1280x720 均不超出窗口），工坊 28→30 项。
+- 探针（工作树 + 从 share zip 解出的工坊模块各跑一遍）：932px 长配置 1080p 面板 560x842（78% 上限，可滚）/720p 561/620p 483/480p 374；各尺寸 panel.y≥24、bottom≤H-24、确定/关闭按钮可见；滚到底后描述框底边贴视口底（620p：desc top 1067+180=1247，contentH 1247，barMax 890，max 滚动后底边 357=viewportH）。探针初版把 desc 底边多算了一个 height（`bottomLeft().y + height`），复核已更正，产品代码无问题。
+- 验证：宿主 **65** + 插件 **167** + 工坊 **30** 全过；`check_version` / `sync_framework --check`（应同步 25 文件、缺失 0） / `check_runtime_deps` / `compileall` 过；四套 E2E 全 PASS（isolated_host / switch_persist / updater_local / upgrade `归档/OKWW-GB_v4.0.3.00_本地旧构建` → `.05.00` ranged+full `hard_diffs=0 soft_diffs=5`）；`check_release_ready` 干净树 40/40（内置插件与插件仓一致 162 文件）。
+- zip 实测（share + update 均查）：`WorkshopTab.py` sha256 == 工作树（`_DialogBodyScroll` / `_build_details_dialog` / `scroll_body=True` ×9、旧 `dialog.details_scroll = scroll` 已无）；内置工坊 CHANGELOG 含 rev3 整页滚动与「30 项」；根 CHANGELOG 含 rev3；index version `v4.0.5.00`、full==update（sha256/size 一致）、notes 含「配置详情/整页滚动」；sidecar 95 B CRLF 且 sha 对应新 share；testzip 两个包均 None。
+- 构建（同号重建）：share `OKWW-GB_v4.0.5.00_share.zip` **322,841,220 B** sha256 `56c7b44432d1e415521058f93305fd3e087bbedf2988204d296dd5be72554c92` + sidecar 95 B；update **322,838,490 B** `51b4db495656808e786619e1eaae4db858cd8c646a6b8067df6ad2a733b572dc`；index **3,234 B** `db598f97c0c868e1ef398313eef5ae68fc6880a6de23b147c4f1d4ac28eb127b`；清单 7765 文件；dist 只留 `.00` 四文件。
+
 2027-01-01 23:40 工坊 v1.4.0 rev2 / v4.0.5.00 同号重建（维护者 23:22 反馈：导入弹窗文字太长划不下去；「目前没看出什么改变，继续更新」；仍待审核，未推送/未打 tag/未发 Release）：
 - 工坊提交 `321cb3f`（内置副本随 OKWW-GB 本次提交）：
   ① 弹窗高度修复：_add_details_card 的配置卡片放进固定高度滚动区（140–230px）；导入/队伍信息弹窗有配置卡时不再重复显示说明文本框（旧包无 details 才显示，220/260px 内部滚动）；导出对话框全部表单放进 QScrollArea（上限 620px、最小 280/380px），按钮始终在屏幕内。实测面板高度：导入 574 / 队伍信息 567 / 导出 510（原长说明约 900+ 超出 800 高窗口）。注意修复时把 self.body.addWidget(self.scroll) 误批量替换成 form_layout.addWidget(self.scroll) 造成 Qt 循环卡死，已发现并改回。
