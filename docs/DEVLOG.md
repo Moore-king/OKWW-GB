@@ -1,3 +1,19 @@
+2027-01-01 21:55 v4.0.5.00 / ok_coco_battle v3.0.7 实施轮（待维护者审核；未推送/未打 tag/未发 Release/未动镜像）：
+- 维护者 21:20 指令：两个上游都更新了（coco-ww v4.0.18、ok-ww v4.0.5），「你自己深思熟虑根据 okwwgb 整体做决定怎么弄」——一般人不会停用 ok_coco_battle 插件。
+- 插件 v3.0.7（提交 `4e606d7` + `4fa026f` EndgameTab 兼容；内置副本 `b325042`/`1caec01`）：同步 coco-ww v4.0.18（198/144：clean 109 / adapted 21 / 已知不镜像 68 / new 0 / mirror-only 0）：
+  新增镜像 `endgame/matrix_aid.py`、`endgame/workshop_sync.py`；`gui/MatrixAidDialog.py`/`TableRowDrag.py` 上游 GUI 不镜像；9 个 clean 文件整文件采纳（formation 实拍卡面 CARD_BACK/1080p 疲劳放大/金箭头掩码、matrix_cards AID、matrix_model/matrix_run、settings matrix_aids、MatrixTask、TeamDetails、TeamVariants、team_details_i18n）；
+  7 个 adapted 三方合并（TowerTask/WastesTask/team_code/axis_catalog/planner/CustomCharLoader/Workshop 保留 GB 适配）；
+  宿主头像 +46 张实拍卡面 `assets/char_heads/cards/`（75→121）；
+  **刷 4C 对齐宿主**（桥接层 `coco_src/combat_tasks.py`）：头像图鉴选 Boss（复用宿主 `src.task.boss_picker`，`_weekly_portrait`/`_field_portrait`、旧名字配置 post_init 自动迁移、特异梦魇仍按名字）、云游戏出错重启 `Cloud Error Restarts`（复用宿主 `src.cloud_restart`，默认 0 关）、名字学习过滤修复（`BossBook.forget_name` + 跨滚动位置才学 + 2 字名 3 屏，宿主 `BookSelect`/`BossBook` 同改）；
+  插件 `EndgameTab.py` 兼容 v4.0.18 删掉的 `MatrixTask.CONFIG_RETRY/LUCK/COCO`（旧控件保留，本地回退键名）；`tests/test_upstream_v4_0_18.py` 13 项；插件 9 模块 167 项（keybar LayerTest 2 项本会话环境限制）；宿主新测 `test_boss_book_learning.py` 6 项（宿主 59→65）。
+- OKWW-GB v4.0.5.00（`9b6ed5d` upgrade + `b325042` 内容 + `1caec01` rev2 + 本 DEVLOG 提交）：`upgrade_from_zip --apply` 同步 ok-ww v4.0.5（新增 25 / 变更 70 / 删除 443=仅未跟踪 __pycache__）；
+  7 条 host_patches 三方合并（config.py、start_controller.py、connection.py、tasks_page.py、DailyTask.py、ok.po/ok.mo 743 条 gettext PASS），其余 12 条自动重打，manifest 19 条重算（config patched_sha1 `e59e3cf5…`）；
+  `stealth/restore/` 14 文件按官方 v4.0.5 重建；v4.0.3.00 未发布即被取代（构建移入 `归档/OKWW-GB_v4.0.3.00_本地旧构建/`）。
+- 验证：宿主 65（29+6+5+5+6+3+5+6）+ 工坊 21 + 插件 167；compileall/sync_framework --check/check_runtime_deps/check_version 过；19 补丁副本/哈希一致；
+  四套 E2E（重建后 pack）全 PASS：isolated_host / switch_persist / updater_local / upgrade `.00→.05.00` ranged+full hard_diffs=0 soft_diffs=5；zip 内实测 v4.0.5.00 / 插件 3.0.7 / EndgameTab 修复 / 桥接标记 / cards / restore 官方原版 / 根文档；check_release_ready 40/40。
+- 构建（重建后）：share `OKWW-GB_v4.0.5.00_share.zip` 322,773,664 B sha256 `cdfd6d23…` + sidecar 95 B；update 322,770,934 B `8aa872e2…`；index 2,264 B `f0170e09…`；清单 7760 文件。
+- 清理候选（未动）：`归档/OKWW-GB_v4.0.2.01_本地旧构建/`（归档现 .01/.02/.03/.00 四个旧构建）、`OKWW-GB_backup_20261230_232500_v4.0.2.03/`、`OKWW-GB_backup_20261230_232726_v4.0.2.03/`（12-30 轮 backup，未动）。
+
 2026-12-30 23:45 v4.0.3.00 / ok_coco_battle v3.0.6 实施轮（待维护者审核；未推送/未打 tag/未发 Release/未动镜像）：
 - 维护者 23:09 指令：coco-ww 更新到 v4.0.15、ok_coco_battle 同步上游并适配 OKWW-GB（悬浮大地图不合并进插件——有更成熟的项目）；ok-ww 更新到 v4.0.3、OKWW-GB 同步上游，与自有改动冲突处权衡并明确汇报。
 - ok_coco_battle v3.0.6（插件仓提交 `7860c43`；内置副本 `96c95e2`）：同步 coco-ww v4.0.11→v4.0.15（上游 194 / 镜像 142：clean 107 / adapted 21 / 已知不镜像 66 / upstream-new 0 / mirror-only 0）。
