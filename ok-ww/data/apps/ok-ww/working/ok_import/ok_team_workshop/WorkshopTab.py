@@ -21,16 +21,19 @@ from PySide6.QtGui import (
     QTextCursor, QTextFormat, QTextLayout,
 )
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFileDialog, QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QScrollArea, QSplitter, QStyle,
-    QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit,
+    QApplication, QButtonGroup, QCheckBox, QFileDialog, QAbstractItemView, QFrame, QGridLayout, QHBoxLayout,
+    QComboBox, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QScrollArea,
+    QSizePolicy,
+    QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit,
     QVBoxLayout, QWidget,
 )
 from ok.ui.qt.kit.buttons import Button
+from ok.ui.qt.kit.cards import Card
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.feedback import show_toast
 from ok.ui.qt.kit.icons import icon
 from ok.ui.qt.kit.inputs import ComboBox
+from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from ok import Logger, og
@@ -74,21 +77,23 @@ from src.char.CharFactory import apply_team_char_classes, char_dict
 from src.char.CustomCharLoader import (
     TEAM_CODE_MODE_BUILTIN, TEAM_CODE_MODE_IMPORT, TEAM_CODE_STATE_NONE,
     changed_import_members, create_custom_team, delete_custom_team, drifted_team_members,
-    export_custom_team, get_custom_team_folder, get_english_char_name,
-    import_custom_team, inspect_team_archive, list_custom_teams, normalize_custom_teams,
-    normalize_team, read_builtin_char_code, read_team_char_code, read_team_manifest,
-    save_team_code_as_import, switch_all_teams_code_mode, switch_team_code_mode, team_code_state,
+    export_custom_team, get_custom_team_folder, get_english_char_name, get_team_key,
+    import_custom_team, inspect_team_archive, keep_drifted_code_as_import, list_custom_teams,
+    normalize_custom_teams, normalize_team, normalize_team_code, read_builtin_char_code,
+    read_team_char_code, read_team_manifest, save_team_code_as_import, switch_all_teams_code_mode,
+    switch_team_code_mode, team_code_state, team_runs_custom_code,
 )
 # coco-ww v4.0.18 队伍数据模型（v1.4.0）：定位/场景/号位 details + 同一队多份代码的存档库
 from src.char.TeamDetails import (
-    DETAILS_KEY, ROVER, ROVER_FORMS, ROVER_FORM_ZH, SCENES, SCENE_TEXT, SCENE_ZH, STYLES, STYLE_TEXT, STYLE_ZH,
-    WEAPON_ANY, WEAPON_OTHER,
-    WEAPON_SIGNATURE, DetailsError, card_html, clean_details as clean_team_details, code_style,
-    compose_description, guess_rover_form, has_signature, read_details,
-    rover_form_element,
+    DETAILS_KEY, MAX_CHAIN, MAX_REFINE, MAX_WEAPON_NAME, ROVER, ROVER_FORMS, ROVER_FORM_TEXT, ROVER_FORM_ZH,
+    SCENES, SCENE_GENERAL, SCENE_TEXT, SCENE_ZH, STYLES, STYLE_TEXT, STYLE_ZH, WEAPON_ANY, WEAPON_OTHER,
+    WEAPON_SIGNATURE, DetailsError, bump_version, card_html, clean_details as clean_team_details, code_style,
+    compose_description, guess_rover_form, has_signature, load_export_drafts, parse_legacy_description,
+    read_details, rover_form_element, save_export_draft,
 )
 from src.char.TeamVariants import (
-    activate_variant, delete_variant, forget_active, import_archive_as_active, list_variants,
+    activate_variant, add_variant_from_archive, delete_variant, forget_active, import_archive_as_active,
+    list_variants,
 )
 
 BASE_CHAR_URL = "https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/refs/heads/master/src/char/BaseChar.py"
@@ -164,8 +169,22 @@ def _screen_ratio(widget=None):
     return 1.0
 
 
+def resolve_class_name(name):
+    """工坊索引里写的是英文显示名(如 Lynae), 头像/角色类名是 Linnai: 转回类名; 认不出就原样返回。"""
+    text = str(name or "").strip()
+    if not text:
+        return text
+    key = text.casefold()
+    for info in char_dict.values():
+        cls_name = info["cls"].__name__
+        if cls_name.casefold() == key or get_english_char_name(cls_name).casefold() == key:
+            return cls_name
+    return text
+
+
 def team_head_pixmap(class_name, size, form=None, widget=None):
     """assets/char_heads/<类名>.png 的头像(和自动打本页同一套); 没这张图返回空图。"""
+    class_name = resolve_class_name(class_name)
     ratio = _screen_ratio(widget)
     key = (class_name, int(size), round(ratio, 3))
     cached = _HEAD_PIXMAP_CACHE.get(key)
@@ -359,12 +378,40 @@ class TeamListDelegate(QStyledItemDelegate):
             y += height
 
 
+TEAM_DOT_CUSTOM = "custom"
+TEAM_DOT_EDITED = "edited"
+
+
+def team_dot_state(team, state):
+    """圆点按实际在跑的代码画: 导入的、或者直接写在队伍目录里和内置不一样的, 都算自定义(蓝);
+    只有真在跑内置代码才红。state 仍是 team_code_state 的结果, 切换按钮照旧只认它。
+
+    内置模式下的内置代码副本比现在的内置代码旧了也跑现在的内置代码, 照样红; 副本被手改过、跑的是改过的代码才蓝。"""
+    if state == TEAM_CODE_MODE_IMPORT:
+        return state
+    if state == TEAM_CODE_MODE_BUILTIN:
+        return TEAM_DOT_EDITED if team_runs_custom_code(team) else state
+    return TEAM_DOT_CUSTOM if team_runs_custom_code(team) else TEAM_CODE_MODE_BUILTIN
+
+
 def team_state_tooltip(state):
+    if state == TEAM_DOT_CUSTOM:
+        return "自定义代码生效中（直接写在队伍目录里，没有导入副本）"
+    if state == TEAM_DOT_EDITED:
+        return "内置模式下改过的代码生效中"
     if state == TEAM_CODE_MODE_IMPORT:
         return translate_ui("Imported code is in effect")
     if state == TEAM_CODE_MODE_BUILTIN:
         return translate_ui("Built in code is in effect")
     return translate_ui("Never imported code, skipped by Switch All")
+
+
+def run_dialog(dialog):
+    """开着弹窗等它关, 返回点没点确定, 关了就销毁(和上游 CharacterCodeTab.run_dialog 同款)。"""
+    try:
+        return dialog.exec()
+    finally:
+        dialog.deleteLater()
 
 
 _TRADITIONAL_CHINESE_LOCALES = {"zh_HK", "zh_MO", "zh_TW"}
@@ -425,6 +472,13 @@ def translate_ui(message):
     _locale_fallbacks = {
         "zh_CN": {
             "Search by team, character, author or description...": "搜索队伍、角色、作者或描述...",
+            "Search characters, e.g. {name}": "搜索角色名, 比如 {name}",
+            "Untagged": "未标注",
+            "Pick": "选择",
+            "Notes": "说明",
+            "The first line shows in the workshop list": "第一行显示在工坊列表里",
+            "Preview": "预览",
+            "Workshop Preview": "工坊预览",
             "All Characters": "全部角色",
             "Character:": "角色:",
             # 角色名兜底（宿主 ok-ww 翻译表缺新角色名时不再显示英文/拼音；与 coco-ww 官方译名一致）
@@ -1172,8 +1226,8 @@ class TranslatedDialog(Dialog):
                 content_height = max(0, content.heightForWidth(body_width))
             else:
                 content_height = content.sizeHint().height()
-        # 弹窗最高不超过窗口可用高度，也不超过窗口高度的 78%（长内容滚动看，不占满整屏）
-        max_panel = min(available, max(320, int(self.height() * 0.78)))
+        # 弹窗最高不超过窗口可用高度（上下各留 24px）: 内容放得下就按内容高, 放不下就滚动看
+        max_panel = max(320, available)
         limit = max(0, max_panel - fixed)
         scroll.setFixedHeight(min(max(content_height + 4, 80), limit))
         self.panel.adjustSize()
@@ -1407,226 +1461,415 @@ class VariantDeleteDialog(TranslatedDialog):
         return [variant["id"] for variant, box in self.boxes if box.isChecked()]
 
 
-class ExportTeamDialog(TranslatedDialog):
-    """导出队伍：名称/作者/版本/说明 + 队伍配置（场景/定位/三张角色卡）。
+CARD_HEAD_SIZE = 52
+CARD_COMBO_STYLE = "QComboBox { padding: 0 4px 0 8px; min-height: 30px; }"
 
-    team 给了（3 个类名）就按 coco-ww v4.0.18 的 TeamDetails 收配置，写进 team.json 的
-    ``details`` 并把配置拼进 description（旧版 coco-ww / 工坊网页仍能读）；
-    没给（调试用「Export Current」）或旧队伍读不到配置时退回旧格式（只有名称/描述/作者/版本）。
-    本队 team.json 里已有 details 时预填。
-    """
 
-    def __init__(self, default_name, team=None, parent=None):
-        # 整个正文在滚动区里：老式 240px 说明框+三张卡+成员行，小窗口也不会把按钮顶出屏幕
-        super().__init__(parent, width=520, scroll_body=True)
-        self.form_layout = self.body
-        self.team = normalize_team(team) if team else ()
-        self._details = None
-        self._prefill = None
-        self.scene_checks = {}
-        self.member_rows = []
-        if self.team:
-            try:
-                self._prefill = read_details(read_team_manifest(self.team), self.team)
-            except Exception as error:  # noqa: BLE001 旧队伍没有 team.json 等，照样能导出
-                logger.warning(f"read team details for export prefill failed: {error}")
-        self.set_dialog_title(self.tr("Export Team"))
-        self.name_edit = QLineEdit(self.panel)
-        self.name_edit.setText(default_name)
-        self.author_edit = QLineEdit(self.panel)
-        self.version_edit = QLineEdit(self.panel)
-        self.version_edit.setText("1.0.0")
-        self.description_edit = QTextEdit(self.panel)
-        self.description_edit.setFixedHeight(84)
-        self.description_edit.setPlaceholderText(
-            translate_ui("One line about this rotation\nTested: …\nReminder: …"))
-        for label, field in (
-            (self.tr("Name"), self.name_edit), (self.tr("Author"), self.author_edit),
-            (self.tr("Version"), self.version_edit),
-        ):
-            self.form_layout.addWidget(QLabel(label, self.panel))
-            self.form_layout.addWidget(field)
-        self.form_layout.addWidget(QLabel(self.tr("Description"), self.panel))
-        self.form_layout.addWidget(self.description_edit)
-        self._build_details_form()
-        self.ok_button.setText(self.tr("Export"))
-        self.cancel_button.setText(self.tr("Cancel"))
+def details_card_text(details, notes_limit=None):
+    return _details_card_html(details, heads=True)
 
-    def _build_details_form(self):
-        if not self.team:
-            return
-        prefill = self._prefill or {}
-        self.form_layout.addWidget(QLabel(self.tr("Team Setup"), self.panel))
-        scenes_widget = QWidget(self.panel)
-        scenes_layout = QGridLayout(scenes_widget)
-        scenes_layout.setContentsMargins(0, 0, 0, 0)
-        scenes_layout.setHorizontalSpacing(8)
-        chosen = set(prefill.get("scenes") or ())
-        for index, scene in enumerate(SCENES):
-            box = QCheckBox(translate_ui(SCENE_TEXT[scene]), scenes_widget)
-            box.setChecked(scene in chosen)
-            self.scene_checks[scene] = box
-            scenes_layout.addWidget(box, 0, index)
-        self.form_layout.addWidget(scenes_widget)
-        style_row = QHBoxLayout()
-        style_row.addWidget(QLabel(self.tr("Rotation type"), self.panel))
-        self.style_combo = ComboBox(parent=self.panel)
-        self.style_combo.addItem(translate_ui("Pick a rotation type"), userData=None)
-        for style in STYLES:
-            self.style_combo.addItem(translate_ui(STYLE_TEXT[style]), userData=style)
-        if prefill.get("style") in STYLES:
-            self.style_combo.setCurrentIndex(1 + STYLES.index(prefill["style"]))
-        style_row.addWidget(self.style_combo, 1)
-        self.form_layout.addLayout(style_row)
-        prefill_members = {}
-        order = []
-        for member in prefill.get("members") or ():
-            if isinstance(member, dict) and member.get("char"):
-                prefill_members[member["char"]] = member
-                order.append(member["char"])
-        for row_index, class_name in enumerate(self.team):
-            default_slot = order.index(class_name) + 1 if class_name in order else row_index + 1
-            self.member_rows.append(self._build_member_row(class_name, prefill_members.get(class_name) or {}, default_slot))
-        self.any_slot_check = QCheckBox(translate_ui("Any slot order"), self.panel)
-        self.any_slot_check.setChecked(bool(prefill.get("any_slot")) if self._prefill else True)
-        self.form_layout.addWidget(self.any_slot_check)
 
-    def _build_member_row(self, class_name, prefill_member, default_slot):
-        box = QWidget(self.panel)
-        grid = QGridLayout(box)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(5)
-        grid.setVerticalSpacing(3)
-        col = 0
-        slot_combo = ComboBox(parent=box)
-        for slot in (1, 2, 3):
-            slot_combo.addItem(translate_ui("Slot {slot}").format(slot=slot), userData=slot)
-        slot_combo.setCurrentIndex(max(0, min(2, default_slot - 1)))
-        grid.addWidget(slot_combo, 0, col)
-        col += 1
-        name_label = QLabel(self.tr(get_english_char_name(class_name)), box)
-        name_label.setMinimumWidth(46)
-        grid.addWidget(name_label, 0, col)
-        col += 1
-        form_combo = None
-        if class_name == ROVER:
-            form_combo = ComboBox(parent=box)
+def details_description(details):
+    return compose_description(details, translate_ui, _details_member_name)
+
+
+def details_card_label(details, parent):
+    label = QLabel(parent)
+    label.setTextFormat(Qt.RichText)
+    label.setWordWrap(True)
+    label.setText(details_card_text(details))
+    return label
+
+
+def details_error_text(error, team_names=None):
+    message = translate_ui(error.args[0] if error.args else "")
+    if error.member:
+        name = (team_names or {}).get(error.member) or translate_ui(get_english_char_name(error.member))
+        message = translate_ui("{name}: {message}").format(name=name, message=message)
+    return message
+
+
+def rover_form_button_text(form):
+    """形态按钮上的字: 中文界面「光主」取「光」, 别的语言用英文首字母(悬停看全名)。"""
+    full = translate_ui(ROVER_FORM_TEXT[form])
+    return full[0] if full.endswith("主") else ROVER_FORM_TEXT[form][0]
+
+
+class MemberCard(Card):
+    """一个角色: 号位、头像、名字(漂泊者多一排形态)、命座、武器+精炼、武器名(选「其他」才有)、共效。"""
+
+    slot_picked = Signal(object, int)
+
+    def __init__(self, class_name, slot, prefill, parent=None):
+        super().__init__(parent, look="inset")
+        # 三张卡一样宽: 宽度只按布局里的份数分, 不看里面控件想要多宽
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.class_name = class_name
+        self.form = prefill.get("form") if prefill.get("form") in ROVER_FORMS else None
+        tr = translate_ui
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 12)
+        layout.setSpacing(6)
+
+        self.slot_combo = ComboBox(parent=self)
+        self.slot_combo.setStyleSheet(CARD_COMBO_STYLE)
+        for index in range(3):
+            self.slot_combo.addItem(tr("Slot {slot}").format(slot=index + 1), userData=index)
+        self.slot_combo.setCurrentIndex(slot)
+        self.slot_combo.currentIndexChanged.connect(lambda index: self.slot_picked.emit(self, index))
+        self.slot_label = Label(tr("Any order"), "caption", self)
+        self.slot_label.hide()
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.addWidget(self.slot_combo)
+        top.addWidget(self.slot_label)
+        top.addStretch(1)
+        layout.addLayout(top)
+
+        self.head = QLabel(self)
+        self.head.setFixedSize(CARD_HEAD_SIZE, CARD_HEAD_SIZE)
+        layout.addWidget(self.head, 0, Qt.AlignHCenter)
+        self.name_label = Label(tr(get_english_char_name(class_name)), "strong", self)
+        self.name_label.setAlignment(Qt.AlignHCenter)
+        layout.addWidget(self.name_label)
+
+        self.form_buttons = {}
+        if class_name == "Rover":
+            forms = QHBoxLayout()
+            forms.setSpacing(4)
+            forms.addStretch(1)
+            group = QButtonGroup(self)
+            group.setExclusive(True)
             for form in ROVER_FORMS:
-                form_combo.addItem(translate_ui(_ROVER_FORM_TEXT_KEYS[form]), userData=form)
-            default_form = prefill_member.get("form")
-            if default_form not in ROVER_FORMS:
-                default_form = guess_rover_form(self.team) or ROVER_FORMS[0]
-            form_combo.setCurrentIndex(ROVER_FORMS.index(default_form))
-            grid.addWidget(form_combo, 0, col)
-            col += 1
-        chain_combo = ComboBox(parent=box)
-        for chain in range(7):
-            chain_combo.addItem(str(chain), userData=chain)
-        chain_combo.setToolTip(translate_ui("Chain"))
-        chain_combo.setCurrentIndex(max(0, min(6, int(prefill_member.get("chain") or 0))))
-        grid.addWidget(chain_combo, 0, col)
-        col += 1
-        weapon_combo = ComboBox(parent=box)
-        weapon_combo.addItem(translate_ui("Any"), userData=WEAPON_ANY)
+                button = Button(rover_form_button_text(form), size="small")
+                button.setCheckable(True)
+                button.setFixedWidth(34)
+                button.setToolTip(tr(ROVER_FORM_TEXT[form]))
+                button.setChecked(form == self.form)
+                button.clicked.connect(lambda _checked=False, value=form: self._set_form(value))
+                group.addButton(button)
+                forms.addWidget(button)
+                self.form_buttons[form] = button
+            forms.addStretch(1)
+            layout.addLayout(forms)
+        self._update_head()
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
+
+        self.chain_combo = self._combo()
+        self.chain_combo.addItem(tr("Pick"), userData=None)
+        for chain in range(MAX_CHAIN + 1):
+            self.chain_combo.addItem(tr("C{chain}").format(chain=chain), userData=chain)
+        self._select(self.chain_combo, prefill.get("chain"))
+
+        self.weapon_combo = self._combo()
+        self.weapon_combo.addItem(tr("Pick"), userData=None)
         if has_signature(class_name):
-            weapon_combo.addItem(translate_ui("Signature"), userData=WEAPON_SIGNATURE)
-        weapon_combo.addItem(translate_ui("Other"), userData=WEAPON_OTHER)
-        weapon_combo.setToolTip(translate_ui("Weapon"))
-        wanted_weapon = prefill_member.get("weapon")
-        if wanted_weapon:
-            weapon_index = weapon_combo.findData(wanted_weapon)
-            if weapon_index >= 0:
-                weapon_combo.setCurrentIndex(weapon_index)
-        grid.addWidget(weapon_combo, 0, col)
-        col += 1
-        refine_combo = ComboBox(parent=box)
-        for refine in range(1, 6):
-            refine_combo.addItem(str(refine), userData=refine)
-        refine_combo.setToolTip(translate_ui("Rank"))
-        refine_value = prefill_member.get("refine")
-        if isinstance(refine_value, int) and not isinstance(refine_value, bool) and 1 <= refine_value <= 5:
-            refine_combo.setCurrentIndex(refine_value - 1)
-        grid.addWidget(refine_combo, 0, col)
-        col += 1
-        er_edit = QLineEdit(box)
-        er_edit.setPlaceholderText(translate_ui("Energy Regen"))
-        er_edit.setMaximumWidth(70)
-        if prefill_member.get("er") is not None:
-            er_edit.setText(str(prefill_member["er"]))
-        grid.addWidget(er_edit, 0, col)
-        col += 1
-        weapon_name_edit = QLineEdit(box)
-        weapon_name_edit.setPlaceholderText(translate_ui("Weapon name"))
-        weapon_name_edit.setText(str(prefill_member.get("weapon_name") or ""))
-        grid.addWidget(weapon_name_edit, 1, 0, 1, col)
-        data = {
-            'char': class_name, 'slot': slot_combo, 'form': form_combo, 'chain': chain_combo,
-            'weapon': weapon_combo, 'refine': refine_combo, 'er': er_edit, 'weapon_name': weapon_name_edit,
-        }
-        weapon_combo.currentIndexChanged.connect(lambda _index=0, row=data: self._sync_member_row(row))
-        self._sync_member_row(data)
-        self.form_layout.addWidget(box)
-        return data
+            self.weapon_combo.addItem(tr("Signature"), userData=WEAPON_SIGNATURE)
+        self.weapon_combo.addItem(tr("Other"), userData=WEAPON_OTHER)
+        self.weapon_combo.addItem(tr("Any"), userData=WEAPON_ANY)
+        self._select(self.weapon_combo, prefill.get("weapon"))
+        self.refine_combo = self._combo()
+        for refine in range(1, MAX_REFINE + 1):
+            self.refine_combo.addItem(tr("R{refine}").format(refine=refine), userData=refine)
+        self.refine_combo.setFixedWidth(72)
+        self.refine_combo.setToolTip(tr("Rank"))
+        self._select(self.refine_combo, prefill.get("refine") or 1)
+        weapon_row = QHBoxLayout()
+        weapon_row.setSpacing(6)
+        weapon_row.addWidget(self.weapon_combo, 1)
+        weapon_row.addWidget(self.refine_combo)
 
-    def _sync_member_row(self, row):
-        weapon = row['weapon'].currentData()
-        row['refine'].setEnabled(weapon != WEAPON_ANY)
-        row['weapon_name'].setEnabled(weapon == WEAPON_OTHER)
+        self.weapon_name_edit = QLineEdit(self)
+        self.weapon_name_edit.setPlaceholderText(tr("Weapon name"))
+        self.weapon_name_edit.setText(str(prefill.get("weapon_name") or ""))
+        self.weapon_name_edit.setMaxLength(MAX_WEAPON_NAME)
 
-    def _collect_details(self):
-        scenes = [scene for scene in SCENES if self.scene_checks[scene].isChecked()]
-        any_slot = self.any_slot_check.isChecked()
-        rows = []
-        for data in self.member_rows:
-            member = {
-                'char': data['char'],
-                'chain': data['chain'].currentData(),
-                'weapon': data['weapon'].currentData(),
-                'refine': data['refine'].currentData(),
-                'weapon_name': data['weapon_name'].text().strip(),
-                'er': data['er'].text().strip() or None,
-            }
-            if data['form'] is not None:
-                member['form'] = data['form'].currentData()
-            rows.append((int(data['slot'].currentData()), member))
-        if not any_slot:
-            rows.sort(key=lambda item: item[0])
-        raw = {
-            'scenes': scenes,
-            'style': self.style_combo.currentData(),
-            'any_slot': any_slot,
-            'members': [member for _slot, member in rows],
-            'notes': self.description_edit.toPlainText().strip(),
+        self.er_combo = self._combo()
+        self.er_combo.setEditable(True)
+        self.er_combo.setInsertPolicy(QComboBox.NoInsert)
+        self.er_combo.addItem(tr("No requirement"))
+        self.er_combo.lineEdit().setPlaceholderText("125")
+        er = prefill.get("er")
+        if "er" in prefill and er is None:
+            self.er_combo.setCurrentIndex(0)
+        else:
+            self.er_combo.setCurrentIndex(-1)
+            self.er_combo.setEditText("" if er is None else str(er))
+
+        for row, (label, field) in enumerate((
+                (tr("Chain"), self.chain_combo), (tr("Weapon"), weapon_row),
+                (None, self.weapon_name_edit), (tr("Energy Regen"), self.er_combo))):
+            if label:
+                grid.addWidget(Label(label, "caption", self), row, 0)
+            if isinstance(field, QHBoxLayout):
+                grid.addLayout(field, row, 1)
+            else:
+                grid.addWidget(field, row, 1)
+        layout.addLayout(grid)
+        layout.addStretch(1)
+        self.weapon_combo.currentIndexChanged.connect(self._sync_weapon)
+        self._sync_weapon()
+
+    def _combo(self):
+        combo = ComboBox(parent=self)
+        combo.setStyleSheet(CARD_COMBO_STYLE)
+        return combo
+
+    @staticmethod
+    def _select(combo, value):
+        index = combo.findData(value) if value is not None else 0
+        combo.setCurrentIndex(max(0, index))
+
+    def _set_form(self, form):
+        self.form = form
+        self._update_head()
+
+    def _update_head(self):
+        self.head.setPixmap(team_head_pixmap(self.class_name, CARD_HEAD_SIZE, self.form, self))
+
+    def _sync_weapon(self, *_args):
+        weapon = self.weapon_combo.currentData()
+        self.refine_combo.setVisible(weapon in (WEAPON_SIGNATURE, WEAPON_OTHER))
+        self.weapon_name_edit.setVisible(weapon == WEAPON_OTHER)
+
+    def set_slot(self, slot):
+        self.slot_combo.blockSignals(True)
+        self.slot_combo.setCurrentIndex(slot)
+        self.slot_combo.blockSignals(False)
+
+    def set_any_slot(self, any_slot):
+        self.slot_combo.setVisible(not any_slot)
+        self.slot_label.setVisible(any_slot)
+
+    def values(self):
+        """这张卡填的; 共效空着或填的不是数字就抛 DetailsError(「不要求」要选出来, 不能空着)。"""
+        text = self.er_combo.currentText().strip()
+        if text == translate_ui("No requirement"):
+            er = None
+        elif text.isdigit():
+            er = int(text)
+        else:
+            raise DetailsError("Energy Regen must be a number", "er", self.class_name)
+        weapon = self.weapon_combo.currentData()
+        values = {
+            "char": self.class_name,
+            "chain": self.chain_combo.currentData(),
+            "weapon": weapon,
+            "refine": self.refine_combo.currentData() if weapon in (WEAPON_SIGNATURE, WEAPON_OTHER) else None,
+            "weapon_name": self.weapon_name_edit.text().strip(),
+            "er": er,
         }
-        return clean_team_details(raw, self.team, need_style=True)
+        if self.class_name == "Rover":
+            values["form"] = self.form
+        return values
+
+    def display_name(self):
+        if self.class_name == "Rover" and self.form:
+            return translate_ui(ROVER_FORM_TEXT[self.form])
+        return self.name_label.text()
+
+
+class ExportTeamDialog(TranslatedDialog):
+    """导出队伍: 名称/作者/版本 + 三张角色卡(卡片顺序就是号位) + 场景 + 定位 + 说明。
+
+    prefill: {"name", "author", "version", "details"}; details 可以不全(上次导出的、本地 team.json 里的、
+    旧说明里认出来的), 没认出来的项空着让作者选。"""
+
+    def __init__(self, team, prefill, parent=None):
+        # 整个正文在滚动区里: 小窗口下也能滚动看全, 按钮固定可见
+        super().__init__(parent, width=720, scroll_body=True)
+        tr = self.tr
+        self.set_dialog_title(tr("Export Team"))
+        self.team = list(normalize_team(team))
+        prefill = prefill or {}
+        details = prefill.get("details") or {}
+        self._details = None
+
+        basic = QGridLayout()
+        basic.setHorizontalSpacing(10)
+        basic.setVerticalSpacing(4)
+        self.name_edit = QLineEdit(self.panel)
+        self.name_edit.setText(str(prefill.get("name") or ""))
+        self.author_edit = QLineEdit(self.panel)
+        self.author_edit.setText(str(prefill.get("author") or ""))
+        self.version_edit = QLineEdit(self.panel)
+        self.version_edit.setText(str(prefill.get("version") or "1.0.0"))
+        for column, (label, field) in enumerate((
+                (tr("Name"), self.name_edit), (tr("Author"), self.author_edit), (tr("Version"), self.version_edit))):
+            basic.addWidget(Label(label, "secondary", self.panel), 0, column)
+            basic.addWidget(field, 1, column)
+        basic.setColumnStretch(0, 2)
+        basic.setColumnStretch(1, 1)
+        basic.setColumnStretch(2, 1)
+        self.body.addLayout(basic)
+
+        header = QHBoxLayout()
+        header.addWidget(Label(tr("Team Setup"), "secondary", self.panel))
+        header.addStretch(1)
+        self.any_slot_check = QCheckBox(tr("Any slot order"), self.panel)
+        self.any_slot_check.setChecked(bool(details.get("any_slot")))
+        header.addWidget(self.any_slot_check)
+        self.body.addSpacing(6)
+        self.body.addLayout(header)
+
+        known = [member for member in details.get("members") or [] if isinstance(member, dict)]
+        order = [member.get("char") for member in known if member.get("char") in self.team]
+        order = list(dict.fromkeys(order)) + [name for name in self.team if name not in order]
+        by_name = {member.get("char"): member for member in known}
+        self.cards = []
+        self.cards_layout = QHBoxLayout()
+        self.cards_layout.setSpacing(10)
+        for slot, name in enumerate(order):
+            card = MemberCard(name, slot, by_name.get(name, {}), self.panel)
+            card.slot_picked.connect(self._move_card)
+            self.cards.append(card)
+            self.cards_layout.addWidget(card, 1)
+        self.body.addLayout(self.cards_layout)
+        self.any_slot_check.toggled.connect(self._sync_any_slot)
+        self._sync_any_slot(self.any_slot_check.isChecked())
+
+        self.body.addSpacing(6)
+        self.body.addWidget(Label(tr("Scene"), "secondary", self.panel))
+        scenes_row = QHBoxLayout()
+        scenes_row.setSpacing(6)
+        self.scene_buttons = {}
+        chosen = set(details.get("scenes") or [])
+        for scene in SCENES:
+            button = Button(tr(SCENE_TEXT[scene]), size="small")
+            button.setCheckable(True)
+            button.setChecked(scene in chosen)
+            button.toggled.connect(lambda checked, value=scene: self._on_scene(value, checked))
+            self.scene_buttons[scene] = button
+            scenes_row.addWidget(button)
+        scenes_row.addStretch(1)
+        self.body.addLayout(scenes_row)
+
+        self.body.addSpacing(6)
+        self.body.addWidget(Label(tr("Rotation type"), "secondary", self.panel))
+        styles_row = QHBoxLayout()
+        styles_row.setSpacing(6)
+        self.style_buttons = {}
+        for style in STYLES:
+            button = Button(tr(STYLE_TEXT[style]), size="small")
+            button.setCheckable(True)
+            button.setChecked(style == details.get("style"))
+            button.toggled.connect(lambda checked, value=style: self._on_style(value, checked))
+            self.style_buttons[style] = button
+            styles_row.addWidget(button)
+        styles_row.addStretch(1)
+        self.body.addLayout(styles_row)
+
+        self.body.addSpacing(6)
+        notes_header = QHBoxLayout()
+        notes_header.addWidget(Label(tr("Notes"), "secondary", self.panel))
+        notes_header.addWidget(Label(tr("The first line shows in the workshop list"), "caption", self.panel))
+        notes_header.addStretch(1)
+        self.body.addLayout(notes_header)
+        self.notes_edit = QPlainTextEdit(self.panel)
+        self.notes_edit.setPlaceholderText(tr("One line about this rotation\nTested: …\nReminder: …"))
+        self.notes_edit.setPlainText(str(details.get("notes") or ""))
+        self.notes_edit.setFixedHeight(96)
+        self.body.addWidget(self.notes_edit)
+
+        self.preview_button = Button(tr("Preview"), variant="subtle", parent=self.panel)
+        self.preview_button.clicked.connect(self._preview)
+        self._buttons.insertWidget(0, self.preview_button)
+        self.ok_button.setText(tr("Export"))
+        self.cancel_button.setText(tr("Cancel"))
+
+    # ---- 号位 / 场景 / 定位 ----
+
+    def _move_card(self, card, slot):
+        """一张卡选了别的号位: 和那个号位上的卡对调。"""
+        current = self.cards.index(card)
+        if slot == current or not 0 <= slot < len(self.cards):
+            return
+        self.cards[current], self.cards[slot] = self.cards[slot], self.cards[current]
+        for index, item in enumerate(self.cards):
+            self.cards_layout.removeWidget(item)
+            item.set_slot(index)
+        for item in self.cards:
+            self.cards_layout.addWidget(item, 1)
+
+    def _sync_any_slot(self, any_slot):
+        for card in self.cards:
+            card.set_any_slot(any_slot)
+
+    def _on_scene(self, scene, checked):
+        """「通用」和具体场景不同时选。"""
+        if not checked:
+            return
+        others = [key for key in SCENES if key != scene] if scene == SCENE_GENERAL else [SCENE_GENERAL]
+        for key in others:
+            button = self.scene_buttons[key]
+            if button.isChecked():
+                button.blockSignals(True)
+                button.setChecked(False)
+                button.blockSignals(False)
+
+    def _on_style(self, style, checked):
+        """定位只能选一个。"""
+        if not checked:
+            return
+        for key, button in self.style_buttons.items():
+            if key != style and button.isChecked():
+                button.blockSignals(True)
+                button.setChecked(False)
+                button.blockSignals(False)
+
+    # ---- 校验 / 结果 ----
+
+    def _collect(self):
+        return {
+            "scenes": [scene for scene in SCENES if self.scene_buttons[scene].isChecked()],
+            "style": next((style for style in STYLES if self.style_buttons[style].isChecked()), None),
+            "any_slot": self.any_slot_check.isChecked(),
+            "members": [card.values() for card in self.cards],
+            "notes": self.notes_edit.toPlainText(),
+        }
+
+    def _checked_details(self):
+        """填全了返回整理好的 details, 没填全提示一句返回 None。"""
+        try:
+            return clean_team_details(self._collect(), self.team, need_style=True)
+        except DetailsError as e:
+            names = {card.class_name: card.display_name() for card in self.cards}
+            show_info_bar(self.window(), details_error_text(e, names),
+                          title=self.tr("Missing Information"), error=True)
+            return None
 
     def validate(self):
-        values = (self.name_edit.text(), self.author_edit.text(),
-                  self.version_edit.text(), self.description_edit.toPlainText())
+        values = (self.name_edit.text(), self.author_edit.text(), self.version_edit.text())
         if not all(value.strip() for value in values):
             show_info_bar(self.window(), self.tr("All fields are required."),
                           title=self.tr("Missing Information"), error=True)
             return False
-        self._details = None
-        if self.member_rows:
-            try:
-                self._details = self._collect_details()
-            except DetailsError as error:
-                show_info_bar(self.window(), translate_ui(str(error)),
-                              title=self.tr("Team Setup"), error=True)
-                return False
-        return True
+        self._details = self._checked_details()
+        return self._details is not None
+
+    def _preview(self):
+        details = self._checked_details()
+        if details is None:
+            return
+        dialog = TranslatedDialog(self.window(), width=560, scroll_body=True)
+        dialog.set_dialog_title(self.tr("Workshop Preview"))
+        dialog.body.addWidget(details_card_label(details, dialog.panel))
+        dialog.ok_button.setText(self.tr("Close"))
+        dialog.set_cancel_visible(False)
+        run_dialog(dialog)
 
     def values(self):
-        description = self.description_edit.toPlainText().strip()
-        if self._details is not None:
-            description = compose_description(self._details, translate_ui, _details_member_name)
+        details = self._details or clean_team_details(self._collect(), self.team, need_style=True)
         return {
             "name": self.name_edit.text().strip(),
-            "description": description,
+            "description": details_description(details),
             "author": self.author_edit.text().strip(),
             "version": self.version_edit.text().strip(),
-            "details": self._details,
+            "details": details,
         }
 
 
@@ -1635,11 +1878,13 @@ class ImportTeamDialog(TranslatedDialog):
         super().__init__(parent, width=560, scroll_body=True)
         self.set_dialog_title(self.tr("Import Team"))
         self.add_field(self.tr("Name"), manifest["name"])
-        detail_card = _add_details_card(self, manifest)
-        # 有配置卡时说明文字已在卡里，不再重复一份（原来两份叠一起把弹窗撑出屏幕）；
-        # 旧包没有 details 时显示说明：固定高度的只读滚动区域，避免长说明撑开导入对话框。
+        details = read_details(manifest)
         self.description_text = None
-        if detail_card is None:
+        if details is not None:
+            # 新版导出窗口填了配置的: 和工坊悬停一样的卡片
+            self.body.addWidget(details_card_label(details, self.panel))
+        else:
+            # Description: 固定高度的只读滚动区域，避免长说明撑开导入对话框。
             self.body.addWidget(QLabel(self.tr("Description"), self.panel))
             self.description_text = QTextEdit(self.panel)
             self.description_text.setPlainText(str(manifest.get("description", "")))
@@ -1662,16 +1907,20 @@ class ImportTeamDialog(TranslatedDialog):
 class TeamInfoDialog(TranslatedDialog):
     """The team.json an import keeps, so the author's notes stay readable after importing."""
 
-    def __init__(self, manifest, translated_team, parent=None):
+    def __init__(self, manifest, translated_team, parent=None, details=None):
+        """details: 调用方找好的配置(本地 team.json 没存时借工坊里同一份的); 不给就只看 manifest 自己的。"""
         super().__init__(parent, width=560, scroll_body=True)
         self.set_dialog_title(self.tr("Team Info"))
         self.add_field(self.tr("Name"), manifest.get("name", ""))
         self.add_field(self.tr("Author"), manifest.get("author", ""))
         self.add_field(self.tr("Version"), manifest.get("version", ""))
         self.add_field(self.tr("Team"), translated_team)
-        detail_card = _add_details_card(self, manifest)
         self.description_text = None
-        if detail_card is None:
+        if details is None:
+            details = read_details(manifest)
+        if details is not None:
+            self.body.addWidget(details_card_label(details, self.panel))
+        else:
             self.body.addWidget(QLabel(self.tr("Description"), self.panel))
             self.description_text = QTextEdit(self.panel)
             self.description_text.setPlainText(str(manifest.get("description", "")))
@@ -1685,15 +1934,45 @@ class TeamInfoDialog(TranslatedDialog):
         self.set_cancel_visible(False)
 
 
+def self_named(name, class_names):
+    """team.json 里作者自己起的名字; 只是三个英文名拼起来的(老版本自动填的)返回空。"""
+    name = str(name or "").strip()
+    members = {get_english_char_name(cls).casefold().replace(" ", "") for cls in class_names}
+    members |= {str(cls).casefold() for cls in class_names}
+    tokens = [token.casefold() for token in re.split(r"[\s,，_、]+", name) if token]
+    if not tokens or all(token in members for token in tokens):
+        return ""
+    return name
+
+
+def workshop_code_members(code):
+    """工坊索引里一条代码的队伍成员(英文显示名, 小写排序), 用来和本地队伍对上号。"""
+    members = code.get("members")
+    if not isinstance(members, list) or not members:
+        members = str(code.get("team") or "").split(",")
+    return sorted(str(member).strip().casefold() for member in members if str(member).strip())
+
+
+def team_workshop_members(team):
+    return sorted(get_english_char_name(name).casefold() for name in normalize_team(team))
+
+
+WORKSHOP_HEAD_SIZE = 26
+WORKSHOP_UNTAGGED = "untagged"
+
+
 class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
 
-    WIDTH = 1100
-
-    def __init__(self, codes, team_name=None, parent=None):
-        super().__init__(parent, width=self.WIDTH)
+    def __init__(self, codes, team_name=None, parent=None, team=None):
+        super().__init__(parent, width=1100)
         self.all_codes = list(codes)
         self.filtered_codes = list(codes)
+        # 新版导出窗口填的配置(场景/号位/样本/共效), 旧包没有
+        self._details = {id(code): read_details(code) for code in self.all_codes if isinstance(code, dict)}
+        # 页签里选中的队伍: 工坊里有这支队伍的代码时默认只看它, 不用每次再搜
+        self.team_members = team_workshop_members(team) if team else None
+        self.team_only_check = None
         self.panel.setMinimumHeight(560)
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
@@ -1728,38 +2007,34 @@ class WorkshopDialog(TranslatedDialog):
             self.char_filter_combo.addItem(display_name, userData=char_name)
         self.char_filter_combo.currentIndexChanged.connect(self._apply_filter)
 
+        self.scene_filter_combo = ComboBox(parent=self.panel)
+        self.scene_filter_combo.setMinimumWidth(120)
+        self.scene_filter_combo.addItem(self.tr("All Scenes"), userData="")
+        for scene in SCENES:
+            self.scene_filter_combo.addItem(self.tr(SCENE_TEXT[scene]), userData=scene)
+        self.scene_filter_combo.addItem(self.tr("Untagged"), userData=WORKSHOP_UNTAGGED)
+        self.scene_filter_combo.currentIndexChanged.connect(self._apply_filter)
+
         self.count_label = QLabel("", self.panel)
 
         filter_layout.addWidget(self.search_edit, 1)
+        if self.team_members:
+            same_team = sum(workshop_code_members(code) == self.team_members for code in self.all_codes)
+            self.team_only_check = QCheckBox(f"只看当前队伍({same_team})", self.panel)
+            self.team_only_check.setChecked(same_team > 0)
+            self.team_only_check.setEnabled(same_team > 0)
+            self.team_only_check.toggled.connect(self._apply_filter)
+            filter_layout.addWidget(self.team_only_check)
         filter_layout.addWidget(QLabel(self.tr("Character:"), self.panel))
         filter_layout.addWidget(self.char_filter_combo)
+        filter_layout.addWidget(self.scene_filter_combo)
         filter_layout.addWidget(self.count_label)
         self.body.addLayout(filter_layout)
 
-        filter_layout2 = QHBoxLayout()
-        filter_layout2.addWidget(QLabel(self.tr("Rotation type"), self.panel))
-        self.style_filter_combo = ComboBox(parent=self.panel)
-        self.style_filter_combo.setMinimumWidth(130)
-        self.style_filter_combo.addItem(translate_ui("All rotations"), userData="")
-        for style in STYLES:
-            self.style_filter_combo.addItem(translate_ui(STYLE_TEXT[style]), userData=style)
-        self.style_filter_combo.currentIndexChanged.connect(self._apply_filter)
-        filter_layout2.addWidget(self.style_filter_combo)
-        filter_layout2.addWidget(QLabel(self.tr("Scene"), self.panel))
-        self.scene_filter_combo = ComboBox(parent=self.panel)
-        self.scene_filter_combo.setMinimumWidth(140)
-        self.scene_filter_combo.addItem(translate_ui("All Scenes"), userData="")
-        for scene in SCENES:
-            self.scene_filter_combo.addItem(translate_ui(SCENE_TEXT[scene]), userData=scene)
-        self.scene_filter_combo.currentIndexChanged.connect(self._apply_filter)
-        filter_layout2.addWidget(self.scene_filter_combo)
-        filter_layout2.addStretch(1)
-        self.body.addLayout(filter_layout2)
-
         self.table = QTableWidget(self.panel)
-        self.table.setColumnCount(7)
+        self.table.setColumnCount(8)
         self.table.setHorizontalHeaderLabels([
-            self.tr("Team"), self.tr("Rotation type"), self.tr("Description"), self.tr("Author"),
+            self.tr("Team"), self.tr("Scene"), self.tr("Rotation type"), self.tr("Description"), self.tr("Author"),
             self.tr("Version"), self.tr("Modified"), self.tr("Action"),
         ])
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1767,20 +2042,15 @@ class WorkshopDialog(TranslatedDialog):
         self.table.setWordWrap(False)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(40)
-        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Fixed)
-        self.table.setColumnWidth(0, 170)
-        self.table.setColumnWidth(1, 95)
-        self.table.setColumnWidth(3, 110)
-        self.table.setColumnWidth(4, 75)
-        self.table.setColumnWidth(5, 110)
-        self.table.setColumnWidth(6, 80)
+        self.table.setIconSize(QSize(WORKSHOP_HEAD_SIZE * 3 + 4, WORKSHOP_HEAD_SIZE))
+        header = self.table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        for column, mode in enumerate((QHeaderView.Interactive, QHeaderView.Interactive, QHeaderView.Interactive,
+                                       QHeaderView.Stretch, QHeaderView.Interactive, QHeaderView.Interactive,
+                                       QHeaderView.Interactive, QHeaderView.Fixed)):
+            header.setSectionResizeMode(column, mode)
+        for column, width in ((0, 250), (1, 110), (2, 90), (4, 110), (5, 70), (6, 100), (7, 80)):
+            self.table.setColumnWidth(column, width)
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
 
@@ -1795,29 +2065,16 @@ class WorkshopDialog(TranslatedDialog):
         self.set_cancel_visible(False)
         self._apply_filter()
 
-    def _team_display_text(self, code):
-        details = read_details(code)
-        if details is not None:
-            return ", ".join(_details_member_name(member) for member in details["members"])
-        members = code.get("members")
-        if members and isinstance(members, list):
-            names = [self.tr(get_english_char_name(m.strip()))
-                     for m in team_display_order([m.strip() for m in members if m.strip()])]
-            return ", ".join(names)
-        raw_team = code.get("team", "")
-        if raw_team:
-            names = [self.tr(get_english_char_name(m.strip()))
-                     for m in team_display_order([m.strip() for m in raw_team.split(",") if m.strip()])]
-            return ", ".join(names)
-        return ""
+    def _code_details(self, code):
+        return self._details.get(id(code))
 
     def _team_classes(self, code):
         """这份代码的三个人(类名), 有配置的按号位排, 没有的按 主C→副C→辅助。"""
-        details = read_details(code)
+        details = self._code_details(code)
         if details is not None:
             return [member["char"] for member in details["members"]]
         raw = code.get("members") or str(code.get("team") or "").split(",")
-        names = [str(member).strip() for member in raw if str(member).strip()]
+        names = [resolve_class_name(member) for member in raw if str(member).strip()]
         return team_display_order(names)
 
     def _team_strip(self, classes, size=WORKSHOP_HEAD_SIZE):
@@ -1842,50 +2099,53 @@ class WorkshopDialog(TranslatedDialog):
         _STRIP_PIXMAP_CACHE[key] = pixmap
         return pixmap
 
-    def _team_icon(self, classes):
+    def _team_icon(self, code, classes):
         try:
-            return QIcon(self._team_strip(classes))
+            return self._team_icon_from_classes(classes)
         except Exception as error:  # noqa: BLE001 头像画不出来就只显示名字
             logger.debug(f"workshop team icon failed {classes}: {error}")
             return QIcon()
 
-    def _code_tooltip(self, code, details, raw_desc):
-        """悬停提示: 有配置的是卡片(头像+号位+链数+共效+武器+说明), 旧包照旧是整段原文。"""
+    def _team_icon_from_classes(self, classes):
+        return QIcon(self._team_strip(classes, WORKSHOP_HEAD_SIZE))
+
+    def _team_display_text(self, code):
+        details = self._code_details(code)
         if details is not None:
-            try:
-                return _details_card_html(details, heads=True)
-            except Exception as error:  # noqa: BLE001 卡片画不出来退回原文
-                logger.debug(f"workshop details tooltip failed: {error}")
-        return raw_desc
-
-    def _rotation_text(self, code):
-        """工坊条目上的定位（椰果/进阶/轮椅/海墟上半）；旧条目只有说明文字时留空。"""
-        style = code_style(code)
-        return translate_ui(STYLE_TEXT[style]) if style else ""
-
-    def _scenes_text(self, code):
-        details = read_details(code)
-        scenes = details["scenes"] if details is not None else code.get("scenes") or []
-        return "/".join(translate_ui(SCENE_TEXT[scene]) for scene in scenes if scene in SCENE_TEXT)
+            return ", ".join(_details_member_name(member) for member in details["members"])
+        members = code.get("members")
+        if members and isinstance(members, list):
+            names = [self.tr(get_english_char_name(m))
+                     for m in team_display_order([m.strip() for m in members if m.strip()])]
+            return ", ".join(names)
+        raw_team = code.get("team", "")
+        if raw_team:
+            names = [self.tr(get_english_char_name(m))
+                     for m in team_display_order([m.strip() for m in raw_team.split(",") if m.strip()])]
+            return ", ".join(names)
+        return ""
 
     def _apply_filter(self):
         query = self.search_edit.text().strip().lower()
         selected_char = self.char_filter_combo.currentData()
-        selected_style = self.style_filter_combo.currentData()
+        team_only = self.team_only_check is not None and self.team_only_check.isChecked()
         selected_scene = self.scene_filter_combo.currentData()
 
         matched = []
         for code in self.all_codes:
+            if team_only and workshop_code_members(code) != self.team_members:
+                continue
             if selected_char:
                 members = [str(m).casefold() for m in code.get("members", [])]
                 if selected_char.casefold() not in members:
                     continue
-            if selected_style and code_style(code) != selected_style:
-                continue
             if selected_scene:
-                details = read_details(code)
-                scenes = details["scenes"] if details is not None else (code.get("scenes") or [])
-                if selected_scene not in scenes:
+                details = self._code_details(code)
+                if selected_scene == WORKSHOP_UNTAGGED:
+                    if details is not None:
+                        continue
+                elif details is None or not (selected_scene in details["scenes"]
+                                             or SCENE_GENERAL in details["scenes"]):
                     continue
 
             if query:
@@ -1896,8 +2156,11 @@ class WorkshopDialog(TranslatedDialog):
                 display_team = self._team_display_text(code).lower()
                 member_names = " ".join(str(m).lower() for m in code.get("members", []))
                 style = code_style(code) or ""
-                detail_words = f"{style} {self._rotation_text(code)} {self._scenes_text(code)}".lower()
-                search_target = f"{name} {author} {description} {raw_team} {display_team} {member_names} {detail_words}"
+                detail_words = f"{style} {translate_ui(STYLE_TEXT[style]) if style else ''} " \
+                               f"{translate_ui(STYLE_ZH[style]) if style else ''} " \
+                               f"{self._scenes_text(code)} {self._rotation_text(code)}".lower()
+                search_target = (f"{name} {author} {description} {raw_team} {display_team} "
+                                 f"{member_names} {detail_words}")
                 if query not in search_target:
                     continue
 
@@ -1905,6 +2168,16 @@ class WorkshopDialog(TranslatedDialog):
 
         self.filtered_codes = matched
         self._update_table()
+
+    def _rotation_text(self, code):
+        """定位（椰果/进阶/轮椅/海墟上半）；旧条目只有说明文字时返回空。"""
+        style = code_style(code)
+        return translate_ui(STYLE_TEXT[style]) if style else ""
+
+    def _scenes_text(self, code):
+        details = self._code_details(code)
+        scenes = details["scenes"] if details is not None else code.get("scenes") or []
+        return "/".join(translate_ui(SCENE_TEXT[scene]) for scene in scenes if scene in SCENE_TEXT)
 
     def _update_table(self):
         codes = self.filtered_codes
@@ -1922,17 +2195,20 @@ class WorkshopDialog(TranslatedDialog):
         self.table.setRowCount(len(codes))
         for row, code in enumerate(codes):
             display_team = self._team_display_text(code)
-            details = read_details(code)
+            details = self._code_details(code)
             raw_desc = str(code.get("description", "") or "")
             # Take only the first non-empty line for a crisp single-line preview in table
             lines = [line.strip() for line in raw_desc.splitlines() if line.strip()]
             desc = lines[0] if lines else ""
-            rotation = self._rotation_text(code)
-            scenes = self._scenes_text(code)
-            tooltip = self._code_tooltip(code, details, raw_desc)
+            scenes = "/".join(self.tr(SCENE_TEXT[scene]) for scene in details["scenes"]) if details else "—"
+            style = code_style(code)
+            style = self.tr(STYLE_TEXT[style]) if style else "—"
+            # 悬停: 有配置的是卡片(头像+号位+链数+共效+武器+说明), 旧包照旧是整段原文
+            tooltip = details_card_text(details) if details is not None else raw_desc
             values = (
                 display_team,
-                rotation,
+                scenes,
+                style,
                 desc,
                 code.get("author", ""),
                 code.get("version", ""),
@@ -1942,13 +2218,8 @@ class WorkshopDialog(TranslatedDialog):
                 item = QTableWidgetItem(str(value))
                 item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
                 if column == 0:
-                    # 队伍列带三个头像(和队伍列表同一套头像); 悬停看配置卡片
-                    item.setIcon(self._team_icon(self._team_classes(code)))
-                    item.setToolTip(tooltip)
-                if column == 1:
-                    item.setToolTip(scenes)
-                if column == 2:
-                    # Hovering shows the configured card (avatar/slot/chain/ER/weapon/notes) or original text
+                    item.setIcon(self._team_icon(code, self._team_classes(code)))
+                if column in (0, 1, 2, 3):
                     item.setToolTip(tooltip)
                 self.table.setItem(row, column, item)
 
@@ -1961,7 +2232,7 @@ class WorkshopDialog(TranslatedDialog):
             button.setFixedSize(60, 28)
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
-            self.table.setCellWidget(row, 6, container)
+            self.table.setCellWidget(row, 7, container)
 
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
@@ -1972,10 +2243,8 @@ class WorkshopDialog(TranslatedDialog):
     def _build_details_dialog(self, code, parent):
         """双击工坊行的「配置详情」弹窗。
 
-        字段 + 队伍配置卡 + 说明可能非常长（截图里的整屏都装不下）：整个正文放进
-        整页滚动区（scroll_body=True），由 _fit 按窗口可用高度限高并出滚动条，
-        底部按钮固定在屏幕内；旧实现直接摊进面板，下半截看不到也没法滚。
-        """
+        字段 + 队伍配置卡片 + 说明可能非常长: 整个正文放进整页滚动区（scroll_body=True），
+        由 _fit 按窗口可用高度限高并出滚动条，底部按钮固定在屏幕内。"""
         dialog = TranslatedDialog(parent, width=560, scroll_body=True)
         dialog._code = code
         dialog.set_dialog_title(self.tr("Configuration Details"))
@@ -1984,28 +2253,27 @@ class WorkshopDialog(TranslatedDialog):
         dialog.add_field(self.tr("Author"), code.get("author", ""))
         dialog.add_field(self.tr("Version"), code.get("version", ""))
         dialog.add_field(self.tr("Modified"), format_workshop_local_time(code))
-        rotation = self._rotation_text(code)
-        if rotation:
-            dialog.add_field(self.tr("Rotation type"), rotation)
-        _add_details_card(dialog, code)
-
-        dialog.body.addWidget(QLabel(self.tr("Description"), dialog.panel))
-        desc_edit = QTextEdit(dialog.panel)
-        desc_edit.setPlainText(code.get("description", "") or "")
-        desc_edit.setReadOnly(True)
-        desc_edit.setFixedHeight(180)
-        dialog.body.addWidget(desc_edit)
-        dialog.description_text = desc_edit
+        details = self._code_details(code)
+        if details is not None:
+            dialog.body.addWidget(details_card_label(details, dialog.panel))
+        else:
+            dialog.body.addWidget(QLabel(self.tr("Description"), dialog.panel))
+            desc_edit = QTextEdit(dialog.panel)
+            desc_edit.setPlainText(code.get("description", "") or "")
+            desc_edit.setReadOnly(True)
+            desc_edit.setFixedHeight(180)
+            dialog.body.addWidget(desc_edit)
+            dialog.description_text = desc_edit
 
         dialog.ok_button.setText(self.tr("Import"))
         dialog.cancel_button.setText(self.tr("Close"))
         return dialog
 
-
 class CharacterCodeTab(CustomTab):
     # 工坊数据后台加载完成 → 主线程弹窗（跨线程直接建对话框会不显示/崩）
     workshop_loaded = Signal(object, str)
     current_team_loaded = Signal(object)
+    background_done = Signal(object, object, object)
 
     def tr(self, message):
         # CustomTab.tr() only asks the host catalogue, which knows nothing about
@@ -2017,7 +2285,8 @@ class CharacterCodeTab(CustomTab):
     def __init__(self):
         super().__init__()
         self.current_team_loaded.connect(self._on_current_team_loaded)
-        self.workshop_loaded.connect(self._finish_open_workshop)
+        self.background_done.connect(self._on_background_done)
+        self.workshop_busy = False
 
         self.characters = self._unique_characters()
         self.char_by_name = {char_cls.__name__: char_cls for char_cls in self.characters}
@@ -2042,7 +2311,8 @@ class CharacterCodeTab(CustomTab):
         left_layout.setContentsMargins(0, 0, 8, 0)
         left_layout.addWidget(QLabel(self.tr("Teams")))
         self.team_search_edit = QLineEdit(left)
-        self.team_search_edit.setPlaceholderText(self.tr("Search teams..."))
+        self.team_search_edit.setPlaceholderText(
+            translate_ui("Search characters, e.g. {name}").format(name=self.tr(get_english_char_name("Mornye"))))
         self.team_search_edit.setClearButtonEnabled(True)
         self.team_search_edit.textChanged.connect(self._apply_team_filter)
         left_layout.addWidget(self.team_search_edit)
@@ -2057,37 +2327,45 @@ class CharacterCodeTab(CustomTab):
             translate_ui("Switch every team between imported and built in code"))
         self.switch_all_button.clicked.connect(self._switch_all_code_mode)
         left_layout.addWidget(self.switch_all_button)
-        team_buttons = QVBoxLayout()
-        first_team_button_row = QHBoxLayout()
+        # 六个按钮排成 3 行 2 列的等宽格子, 宽度跟着左栏走
+        team_buttons = QGridLayout()
+        team_buttons.setColumnStretch(0, 1)
+        team_buttons.setColumnStretch(1, 1)
         self.create_team_button = Button(self.tr("Create Team"), icon="plus", variant="primary")
         self.create_team_button.clicked.connect(self._create_team)
         self.delete_team_button = Button(self.tr("Delete Team"), icon="trash")
         self.delete_team_button.clicked.connect(self._delete_team)
         self.workshop_button = Button(self.tr("Workshop"), icon="layers")
         self.workshop_button.clicked.connect(self._open_workshop)
-        first_team_button_row.addWidget(self.create_team_button)
-        first_team_button_row.addWidget(self.delete_team_button)
-        second_team_button_row = QHBoxLayout()
         self.import_team_button = Button(self.tr("Import Team"), icon="download")
         self.import_team_button.clicked.connect(self._import_team)
         self.export_team_button = Button(self.tr("Export Selected"), icon="export")
         self.export_team_button.clicked.connect(self._export_team)
-        second_team_button_row.addWidget(self.workshop_button)
-        second_team_button_row.addWidget(self.import_team_button)
-        third_team_button_row = QHBoxLayout()
         self.upload_team_button = Button(self.tr("Upload Team"), icon="github")
         self.upload_team_button.clicked.connect(self._open_upload_team)
-        third_team_button_row.addWidget(self.export_team_button)
-        third_team_button_row.addWidget(self.upload_team_button)
+        grid_buttons = (
+            self.create_team_button, self.delete_team_button,
+            self.workshop_button, self.import_team_button,
+            self.export_team_button, self.upload_team_button,
+        )
+        for index, button in enumerate(grid_buttons):
+            # 宽度不看各自的字数, 只按格子平分, 六个才会一样大
+            button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            team_buttons.addWidget(button, 1 + index // 2, index % 2)
+        # 左栏至少留出两个最宽按钮的位置, 字不会被截
+        # 这时候主题样式还没套上, 量出来的宽度比实际显示的(粗体字、内边距)小, 每个再留 12 的余量
+        widest = max(button.sizeHint().width() for button in grid_buttons) + 12
+        buttons_width = 2 * widest + max(team_buttons.horizontalSpacing(), 6)
+        self.team_list.setMinimumWidth(max(230, buttons_width))
+        self.team_list.setMaximumWidth(max(330, buttons_width))
+        self.team_search_edit.setMaximumWidth(self.team_list.maximumWidth())
+        self.switch_all_button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.export_current_button = None
         if (getattr(og, "app", None) and getattr(og.app, "config", {}).get("debug", False)
                 and (Path.cwd() / ".git").is_dir()):
             self.export_current_button = Button(self.tr("Export Current"), icon="export")
             self.export_current_button.clicked.connect(self._export_current_team)
-            team_buttons.addWidget(self.export_current_button)
-        team_buttons.addLayout(first_team_button_row)
-        team_buttons.addLayout(second_team_button_row)
-        team_buttons.addLayout(third_team_button_row)
+            team_buttons.addWidget(self.export_current_button, 0, 0, 1, 2)
         left_layout.addLayout(team_buttons)
 
         right = QWidget(splitter)
@@ -2098,31 +2376,42 @@ class CharacterCodeTab(CustomTab):
         self.char_image_label.setFixedSize(52, 52)
         self.char_image_label.setAlignment(Qt.AlignCenter)
         self.member_combo = ComboBox(parent=right)
-        self.member_combo.setMinimumWidth(190)
+        # 窗口缩到最小时这一行也要放得下: 两个下拉都允许被压窄, 不按内容撑宽
+        self.member_combo.setSizeAdjustPolicy(ComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.member_combo.setMinimumContentsLength(4)
+        self.member_combo.setMinimumWidth(120)
+        self.member_combo.setMaximumWidth(200)
         self.member_combo.currentIndexChanged.connect(self._member_selected)
         self.team_info_button = Button(self.tr("Team Info"), icon="info")
         self.team_info_button.clicked.connect(self._show_team_info)
         self.team_info_button.hide()
+        # 同一支队伍的多份代码: 下拉里选哪份就换成哪份, 当前那份自动收回存档库
+        # 顶栏从左到右: 选角色 / 选存档(占掉剩余宽度) / 删存档 / 拉取 / 队伍说明, 右边缘和下面的保存按钮对齐
+        self.variant_combo = ComboBox(parent=right)
+        # 存档名很长, 不能让它把整行撑出窗口: 宽度跟着窗口走, 放不下就截断, 全名看悬停提示
+        self.variant_combo.setSizeAdjustPolicy(ComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.variant_combo.setMinimumContentsLength(4)
+        self.variant_combo.setMinimumWidth(110)
+        self.variant_combo.setToolTip("这支队伍存着的几份代码, 选一份立刻换过去; 现在这份会自动存起来, 随时能换回")
+        self.variant_combo.currentIndexChanged.connect(self._variant_selected)
+        self.fetch_variants_button = Button("拉取同队", icon="download")
+        self.fetch_variants_button.setToolTip("把工坊里这支队伍的所有代码一次下到存档里, 之后在左边的下拉里直接换")
+        self.fetch_variants_button.clicked.connect(self._fetch_team_variants)
+        self.delete_variant_button = Button("", icon="trash")
+        self.delete_variant_button.setToolTip("删除不要的存档")
+        self.delete_variant_button.clicked.connect(self._delete_variants)
         self.ask_ai_button = Button(self.tr("Ask AI"), icon="chat")
         self.ask_ai_button.clicked.connect(self._copy_ask_ai_template)
+        self.ask_ai_button.setToolTip(self.tr("Copy a template asking AI to write a team macro"))
         top.addWidget(self.char_image_label)
-        top.addWidget(QLabel(self.tr("Character Code")))
         top.addWidget(self.member_combo)
-        top.addStretch(1)
+        top.addWidget(QLabel("存档"))
+        top.addWidget(self.variant_combo, 1)
+        top.addWidget(self.delete_variant_button)
+        top.addWidget(self.fetch_variants_button)
         top.addWidget(self.team_info_button)
         top.addWidget(self.ask_ai_button)
         right_layout.addLayout(top)
-
-        archive_row = QHBoxLayout()
-        archive_row.addWidget(QLabel(self.tr("Archives"), right))
-        self.variant_combo = ComboBox(parent=right)
-        self.variant_combo.setMinimumWidth(220)
-        self.variant_combo.activated.connect(self._variant_chosen)
-        self.variant_delete_button = Button(self.tr("Delete Archive"), icon="trash")
-        self.variant_delete_button.clicked.connect(self._delete_variants)
-        archive_row.addWidget(self.variant_combo, 1)
-        archive_row.addWidget(self.variant_delete_button)
-        right_layout.addLayout(archive_row)
         self.variants = []
 
         self.editor = CodeEditor(right)
@@ -2209,7 +2498,7 @@ class CharacterCodeTab(CustomTab):
             item.setData(TEAM_ORDER_ROLE, order)
             item.setData(TEAM_NAMES_ROLE, names)
             item.setData(TEAM_SEARCH_ROLE, " ".join(extra).strip().lower())
-            self._mark_team_state(item, states[team], rotation)
+            self._mark_team_state(item, team_dot_state(team, states[team]), rotation)
             self.team_list.addItem(item)
         self._apply_team_filter()
         selected_row = self._team_row(selected_team)
@@ -2286,7 +2575,7 @@ class CharacterCodeTab(CustomTab):
         team = self.current_team
         row = self._team_row(team) if team in states else -1
         if row >= 0:
-            self._mark_team_state(self.team_list.item(row), states[team])
+            self._mark_team_state(self.team_list.item(row), team_dot_state(team, states[team]))
         self._update_switch_all_button(states)
 
     def _team_selected(self, row):
@@ -2325,68 +2614,59 @@ class CharacterCodeTab(CustomTab):
         self.team_info_button.setVisible(visible)
 
     def _refresh_variants(self):
-        """填「存档」下拉：第一项是生效中的那份（TeamVariants.list_variants）。"""
+        """重填存档下拉; 第一项永远是生效中的那份。"""
         variants = []
         if self.current_team is not None:
             try:
                 variants = list_variants(self.current_team)
-            except Exception as e:  # noqa: BLE001 存档库读不了不该挡页面
+            except Exception as e:
                 self.logger.error(f"list team variants failed: {e}")
         self.variants = variants
         self.variant_combo.blockSignals(True)
         self.variant_combo.clear()
         for variant in variants:
-            label = variant["label"] + (" · " + translate_ui("Current") if variant["active"] else "")
-            self.variant_combo.addItem(label, userData=variant["id"])
+            self.variant_combo.addItem(variant["label"], userData=variant["id"])
         self.variant_combo.setCurrentIndex(0 if variants else -1)
         self.variant_combo.blockSignals(False)
-        self.variant_combo.setEnabled(self.current_team is not None and len(variants) > 1)
-        self.variant_delete_button.setEnabled(len(variants) > 1)
+        self.variant_combo.setToolTip(
+            (f"现在生效: {variants[0]['label']}\n" if variants else "")
+            + "这支队伍存着的几份代码, 选一份立刻换过去; 现在这份会自动存起来, 随时能换回")
+        has_team = self.current_team is not None
+        self.variant_combo.setEnabled(has_team and len(variants) > 1)
+        if hasattr(self, "fetch_variants_button"):
+            self.fetch_variants_button.setEnabled(has_team and not self.workshop_busy)
+        if hasattr(self, "delete_variant_button"):
+            self.delete_variant_button.setEnabled(len(variants) > 1)
 
-    def _variant_chosen(self, index):
-        if index <= 0 or self.current_team is None or self.current_char_cls is None:
-            self._refresh_variants()
-            return
-        if not self._guard_unsaved_changes() or index >= len(self.variants):
-            self._refresh_variants()
+    def _variant_selected(self, index):
+        if index <= 0 or self.current_team is None:
             return
         team = self.current_team
-        variant = self.variants[index]
-        box = confirmation_dialog(
-            translate_ui("Archives"),
-            translate_ui("Switch to archive {label}? The current code is kept in the archive.").format(
-                label=variant["label"]),
-            self.window(),
-        )
-        box.ok_button.setText(self.tr("Switch"))
-        box.cancel_button.setText(self.tr("Cancel"))
-        if not box.exec():
+        variant_id = self.variant_combo.itemData(index)
+        label = self.variant_combo.itemText(index)
+        if not self._guard_unsaved_changes():
             self._refresh_variants()
             return
         try:
-            activate_variant(team, variant["id"])
-            self._refresh_team_list(team)
-            self._reload_live_team_code(team)
-            self._load_editor_code()
-            self._update_code_mode_button()
-            self._refresh_variants()
-            show_info_bar(self.window(), translate_ui("Switched to archive {label}.").format(label=variant["label"]),
-                          title=self.tr("Success"))
-            self.logger.info(f"switched team variant to {variant['id']}: {team}")
-        except Exception as e:  # noqa: BLE001
+            activate_variant(team, variant_id)
+        except Exception as e:
             self.logger.error(f"switch team variant failed: {e}")
             show_info_bar(self.window(), str(e), title=self.tr("Error"), error=True)
             self._refresh_variants()
+            return
+        self._refresh_team_list(team)
+        reloaded = self._reload_live_team_code(team)
+        message = f"已换成「{label}」, 原来那份已存进存档。"
+        if reloaded:
+            message += "当前队伍已重新加载。"
+        show_info_bar(self.window(), message, title=self.tr("Success"))
 
     def _delete_variants(self):
         if self.current_team is None:
             return
         team = self.current_team
-        stored = [variant for variant in self.variants if not variant["active"]]
+        stored = [variant for variant in list_variants(team) if not variant["active"]]
         if not stored:
-            show_info_bar(self.window(),
-                          translate_ui("This is the active code. Switch to another archive before deleting it."),
-                          title=self.tr("Delete Archive"), error=True)
             return
         dialog = VariantDeleteDialog(stored, self.window())
         try:
@@ -2395,24 +2675,115 @@ class CharacterCodeTab(CustomTab):
             selected = dialog.selected_ids()
         finally:
             dialog.deleteLater()
-        if not selected:
-            show_info_bar(self.window(), translate_ui("No archive selected."),
-                          title=self.tr("Delete Archive"), error=True)
-            return
+        deleted = 0
         try:
             for variant_id in selected:
                 delete_variant(team, variant_id)
-            self._refresh_variants()
-            show_info_bar(self.window(), translate_ui("Archive deleted."), title=self.tr("Success"))
-        except Exception as e:  # noqa: BLE001
-            self.logger.error(f"delete team variant failed: {e}")
+                deleted += 1
+        except Exception as e:
             show_info_bar(self.window(), str(e), title=self.tr("Error"), error=True)
+        self._refresh_variants()
+        if deleted:
+            show_info_bar(self.window(), f"删掉了 {deleted} 份存档。", title=self.tr("Success"))
+
+    def _run_in_background(self, work, done):
+        """联网的活放后台线程, 界面不卡; done(结果, 异常) 回到界面线程执行。"""
+        def runner():
+            try:
+                result, error = work(), None
+            except Exception as e:
+                result, error = None, e
+            self.background_done.emit(done, result, error)
+
+        threading.Thread(target=runner, name="char_code_workshop", daemon=True).start()
+
+    @staticmethod
+    def _on_background_done(done, result, error):
+        done(result, error)
+
+    def _set_workshop_busy(self, busy):
+        self.workshop_busy = busy
+        self.workshop_button.setEnabled(not busy)
+        self.workshop_button.setText("连接中…" if busy else self.tr("Workshop"))
+        if hasattr(self, "fetch_variants_button"):
+            self.fetch_variants_button.setEnabled(not busy and self.current_team is not None)
+            self.fetch_variants_button.setText("下载中…" if busy else "拉取同队")
+
+    def _fetch_team_variants(self):
+        if self.current_team is None or self.workshop_busy:
+            return
+        team = self.current_team
+        members = team_workshop_members(team)
+
+        def work():
+            codes = [code for code in fetch_all_workshop_teams() if workshop_code_members(code) == members]
+            infos, failed = [], []
+            for code in codes:
+                try:
+                    info = self._download_workshop_info(code)
+                    if normalize_team(info["team"]) != team:
+                        raise ValueError("压缩包里不是这支队伍")
+                    infos.append(info)
+                except Exception as e:
+                    logger.warning(f"fetch workshop variant {code.get('filename')} failed: {e}")
+                    failed.append(str(code.get("filename") or code.get("name") or "?"))
+            return infos, failed
+
+        def done(result, error):
+            self._set_workshop_busy(False)
+            if error is not None:
+                show_info_bar(self.window(), str(error), title=self.tr("Workshop Error"), error=True)
+                return
+            infos, failed = result
+            added = 0
+            for info in infos:
+                try:
+                    added += bool(add_variant_from_archive(info)[1])
+                except Exception as e:
+                    self.logger.error(f"store workshop variant failed: {e}")
+                    failed.append(str(info["manifest"].get("name") or "?"))
+            if team == self.current_team:
+                self._refresh_variants()
+            if not infos and not failed:
+                show_info_bar(self.window(), "工坊里还没有这支队伍的代码。", title="存档")
+                return
+            message = f"工坊里这支队伍有 {len(infos) + len(failed)} 份代码: 新存了 {added} 份, 已有 {len(infos) - added} 份。"
+            if failed:
+                message += f" {len(failed)} 份没下成: {', '.join(failed[:3])}"
+            else:
+                message += "在「存档」下拉里选一份就能换。"
+            show_info_bar(self.window(), message, title="存档", error=bool(failed) and not added)
+
+        self._set_workshop_busy(True)
+        self._run_in_background(work, done)
+
+    def _manifest_details(self, team, manifest):
+        """本地 team.json 没存配置(旧版导出)时, 工坊里同一份(名称+作者+版本)补过的照样显示卡片。"""
+        details = read_details(manifest, team)
+        if details is not None:
+            return details
+        try:
+            codes = _merged_cache_read() or []
+            name = str(manifest.get("name") or "").strip()
+            author = str(manifest.get("author") or "").strip()
+            version = str(manifest.get("version") or "").strip()
+            members = team_workshop_members(team)
+            for code in codes:
+                if (workshop_code_members(code) == members and str(code.get("name") or "").strip() == name
+                        and str(code.get("author") or "").strip() == author
+                        and str(code.get("version") or "").strip() == version):
+                    return read_details(code)
+        except Exception as e:  # noqa: BLE001 找不到就显示原说明
+            logger.warning(f"team info details lookup failed: {e}")
+        return None
 
     def _show_team_info(self):
         item = self.team_list.currentItem()
         if self.current_team is None or item is None:
             return
-        TeamInfoDialog(read_team_manifest(self.current_team), item.text(), self.window()).exec()
+        manifest = read_team_manifest(self.current_team)
+        details = self._manifest_details(self.current_team, manifest)
+        run_dialog(TeamInfoDialog(manifest, item.text(), self.window(), details=details))
 
     def _member_selected(self, index):
         if index < 0 or self.current_team is None or self.suppress_selection_guard:
@@ -2843,17 +3214,84 @@ class CharacterCodeTab(CustomTab):
             show_info_bar(self.window(), self.tr("Save changes before exporting."), title=self.tr("Error"), error=True)
             return
         default_name = "_".join(get_english_char_name(name).replace(" ", "_") for name in team)
-        dialog = ExportTeamDialog(default_name, team, self.window())
-        if not dialog.exec():
-            return
+        dialog = ExportTeamDialog(team, self._export_prefill(team, default_name), self.window())
+        try:
+            if not dialog.exec():
+                return
+            values = dialog.values()
+        finally:
+            dialog.deleteLater()
         destination = QFileDialog.getExistingDirectory(self.window(), self.tr("Choose Export Folder"))
         if not destination:
             return
         try:
-            path = export_custom_team(team, destination, **dialog.values(), allow_builtin=allow_builtin)
+            path = export_custom_team(team, destination, **values, allow_builtin=allow_builtin)
             show_info_bar(self.window(), self.tr("Team exported to {path}").format(path=path), title=self.tr("Success"))
         except Exception as e:
             show_info_bar(self.window(), str(e), title=self.tr("Error"), error=True)
+            return
+        try:
+            save_export_draft(get_team_key(team), values)
+        except Exception as e:  # noqa: BLE001 记不下来只是下次不预填
+            logger.warning(f"save team export draft failed: {e}")
+
+    def _export_prefill(self, team, default_name):  # noqa: C901
+        """导出窗口预填: 上次导出这队填的 > 本地 team.json 的配置 > 工坊里同一份代码(名称+作者+版本)的配置
+        > 从它的旧说明里认 > 空的。
+
+        作者记全局上次填的; 版本号在上一版上加 0.0.1; 命座没认出来的从自动打本的角色库补, 漂泊者形态按队友猜。
+        """
+        class_names = list(normalize_team(team))
+        drafts = load_export_drafts()
+        prefill = {"name": default_name, "author": str(drafts.get("author") or ""), "version": "1.0.0"}
+        details = None
+        draft = (drafts.get("teams") or {}).get(get_team_key(class_names))
+        if isinstance(draft, dict):
+            details = read_details({"details": draft.get("details")}, class_names)
+            if details is not None:
+                prefill["name"] = str(draft.get("name") or default_name)
+                prefill["version"] = bump_version(draft.get("version")) or "1.0.0"
+        if details is None:
+            try:
+                manifest = read_team_manifest(class_names)
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"export prefill read manifest failed: {e}")
+                manifest = {}
+            description = str(manifest.get("description") or "")
+            try:
+                details = self._manifest_details(class_names, manifest)
+            except Exception as e:  # noqa: BLE001 找不到就从旧说明里认
+                logger.debug(f"export prefill workshop details failed: {e}")
+                details = read_details(manifest, class_names)
+            if details is None and description.strip():
+                details = parse_legacy_description(description, class_names)
+                if not details.get("slot_known"):
+                    # 旧说明没写号位: 先按 主C→副C→辅助 摆, 作者自己调
+                    by_name = {member["char"]: member for member in details["members"]}
+                    details["members"] = [by_name[name] for name in team_display_order(class_names, class_names)]
+            if details is not None:
+                prefill["name"] = self_named(manifest.get("name"), class_names) or default_name
+                prefill["version"] = bump_version(manifest.get("version")) or "1.0.0"
+                prefill["author"] = prefill["author"] or str(manifest.get("author") or "")
+        if details is None:
+            details = {"members": [{"char": name} for name in team_display_order(class_names, class_names)]}
+        details = json.loads(json.dumps(details, ensure_ascii=False))
+        roster = None
+        try:
+            from coco_src.endgame.roster import load_roster
+            roster = load_roster()
+        except Exception as e:  # noqa: BLE001 没有角色库(或没装 coco 插件)就不补
+            logger.debug(f"export prefill roster failed: {e}")
+        for member in details.get("members") or []:
+            if member.get("char") == "Rover" and not member.get("form"):
+                member["form"] = guess_rover_form(class_names)
+            if member.get("chain") is None and roster is not None:
+                form = rover_form_element(member.get("form")) if member.get("char") == "Rover" else None
+                chain = roster.chain(member.get("char"), form)
+                if chain is not None:
+                    member["chain"] = chain
+        prefill["details"] = details
+        return prefill
 
     def _import_team(self):
         if not self._guard_unsaved_changes():
@@ -2866,44 +3304,28 @@ class CharacterCodeTab(CustomTab):
 
     def _open_workshop(self):
         # An import selects the imported team, so ask before anything is downloaded.
-        if not self._guard_unsaved_changes():
+        if self.workshop_busy or not self._guard_unsaved_changes():
             return
-        if getattr(self, "_workshop_loading", False):
-            return
-        # 缓存命中（12 小时内加载过）→ 毫秒级直接弹窗
         cached = _merged_cache_read()
         if isinstance(cached, list):
             self._show_workshop_dialog(cached)
             return
-        # 否则后台线程拉取（v1.2.0 在主线程同步拉三源，界面直接未响应——实测）
-        self._workshop_loading = True
-        show_info_bar(self.window(),
-                      "正在从多个数据源加载工坊列表（首次约需 10 秒，之后走缓存秒开）……",
-                      title="队伍工坊")
-        threading.Thread(target=self._load_workshop_async, daemon=True).start()
 
-    def _load_workshop_async(self):
-        codes = None
-        error = ""
-        try:
-            codes = fetch_all_workshop_teams()
-        except Exception as e:  # noqa: BLE001
-            error = str(e)
-        # 用 Signal 回主线程——QTimer.singleShot 在无事件循环的线程里不可靠，
-        # 1.2.1 的"首次点击不弹窗"就是它
-        self.workshop_loaded.emit(codes, error)
+        def done(codes, error):
+            self._set_workshop_busy(False)
+            if error is not None:
+                show_info_bar(self.window(), str(error), title=self.tr("Workshop Error"), error=True)
+                return
+            self._show_workshop_dialog(codes)
 
-    def _finish_open_workshop(self, codes, error):
-        self._workshop_loading = False
-        if error or not isinstance(codes, list):
-            show_info_bar(self.window(), str(error), title=self.tr("Workshop Error"), error=True)
-            return
-        self._show_workshop_dialog(codes)
+        # 拉索引要联网(最坏每个入口等 8 秒), 放后台, 拉到了再开对话框
+        self._set_workshop_busy(True)
+        self._run_in_background(fetch_all_workshop_teams, done)
 
     def _show_workshop_dialog(self, codes):
-        dialog = WorkshopDialog(codes, parent=self.window())
+        dialog = WorkshopDialog(codes, parent=self.window(), team=self.current_team)
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
-        dialog.exec()
+        run_dialog(dialog)
 
     def _workshop_download_urls(self, code):
         """索引条目的下载地址候选：rawUrl / downloadUrl（旧服务器改写到主源 raw 完整路径）+ 主源 codes/<文件名> 兜底。"""
@@ -2928,7 +3350,8 @@ class CharacterCodeTab(CustomTab):
                 urls.append(fallback)
         return filename, urls
 
-    def _import_workshop_code(self, code, parent):
+    def _download_workshop_info(self, code):
+        """下载一份工坊队伍的压缩包并检查成档案信息(inspect_team_archive); 失败抛异常。"""
         filename, urls = self._workshop_download_urls(code)
         if WORKSHOP_NET is not None:
             urls = [url for url in urls if WORKSHOP_NET.is_allowed(url)]
@@ -2936,32 +3359,45 @@ class CharacterCodeTab(CustomTab):
             urls = [url for url in urls
                     if urlparse(url).scheme == "https" and urlparse(url).hostname in WORKSHOP_ARCHIVE_HOSTS]
         if not urls:
-            show_info_bar(parent, self.tr("Workshop download URL is invalid."), title=self.tr("Error"), error=True)
+            raise ValueError(self.tr("Workshop download URL is invalid."))
+        if WORKSHOP_NET is not None:
+            # 索引里的地址可能指向已下线仓库/旧服务器：WorkshopNet 会换仓库/换镜像并发取第一个成功的
+            content = WORKSHOP_NET.fetch_bytes(urls, 20_000_000)
+        else:
+            content = None
+            last_error = None
+            for url in urls:
+                try:
+                    with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
+                        content = response.read(20_000_001)
+                    break
+                except Exception as error:  # noqa: BLE001 单个地址失败继续试下一个
+                    last_error = error
+            if content is None:
+                raise last_error or ValueError(self.tr("Workshop download URL is invalid."))
+        if len(content) > 20_000_000:
+            raise ValueError(self.tr("Workshop archive is too large."))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / (filename or "team.zip")
+            archive_path.write_bytes(content)
+            return inspect_team_archive(archive_path)
+
+    def _import_workshop_code(self, code, parent):
+        if self.workshop_busy:
             return
-        try:
-            if WORKSHOP_NET is not None:
-                # 索引里的地址可能指向已下线仓库/旧服务器：WorkshopNet 会换仓库/换镜像并发取第一个成功的
-                content = WORKSHOP_NET.fetch_bytes(urls, 20_000_000)
-            else:
-                content = None
-                last_error = None
-                for url in urls:
-                    try:
-                        with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
-                            content = response.read(20_000_001)
-                        break
-                    except Exception as error:  # noqa: BLE001 单个地址失败继续试下一个
-                        last_error = error
-                if content is None:
-                    raise last_error or ValueError(self.tr("Workshop download URL is invalid."))
-            if len(content) > 20_000_000:
-                raise ValueError(self.tr("Workshop archive is too large."))
-            with tempfile.TemporaryDirectory() as temp_dir:
-                archive_path = Path(temp_dir) / (filename or "team.zip")
-                archive_path.write_bytes(content)
-                self._preview_and_import_archive(archive_path, expected_team=None)
-        except Exception as e:
-            show_info_bar(parent, str(e), title=self.tr("Workshop Error"), error=True)
+
+        def done(info, error):
+            self._set_workshop_busy(False)
+            parent.setEnabled(True)
+            if error is not None:
+                show_info_bar(parent, str(error), title=self.tr("Workshop Error"), error=True)
+                return
+            self._confirm_and_import(info)
+
+        # 下载也放后台; 等的时候把工坊对话框置灰, 免得连点
+        self._set_workshop_busy(True)
+        parent.setEnabled(False)
+        self._run_in_background(lambda: self._download_workshop_info(code), done)
 
     def _precheck_team_archive(self, info):
         """导入前用 COCO 引擎加载器干跑 + 静态属性检查队伍代码（v1.3.0）；返回 False=用户选择取消。
@@ -2996,24 +3432,14 @@ class CharacterCodeTab(CustomTab):
         finally:
             box.deleteLater()
 
-    def _preview_and_import_archive(self, archive_path, expected_team=None):
-        try:
-            info = inspect_team_archive(archive_path)
-            if expected_team is not None and normalize_team(info["team"]) != normalize_team(expected_team):
-                raise ValueError(self.tr("The archive is for a different team."))
-        except Exception as e:
-            box = confirmation_dialog(translate_ui("Invalid Team Archive"), str(e), self.window())
-            box.ok_button.setText(translate_ui("Close"))
-            box.cancel_button.hide()
-            box.exec()
-            return False
+    def _confirm_and_import(self, info):
         if not self._precheck_team_archive(info):
             return False
         translated_team = ", ".join(
             self.tr(name.strip()) for name in info["manifest"]["team"].split(",")
         )
         dialog = ImportTeamDialog(info["manifest"], translated_team, self.window())
-        if not dialog.exec():
+        if not run_dialog(dialog):
             return False
         try:
             # coco-ww v4.0.18：原来的代码先收进存档库（custom_team_variants），新代码生效；随时能从「存档」换回
@@ -3032,6 +3458,19 @@ class CharacterCodeTab(CustomTab):
         except Exception as e:
             show_info_bar(self.window(), str(e), title=self.tr("Error"), error=True)
             return False
+
+    def _preview_and_import_archive(self, archive_path, expected_team=None):
+        try:
+            info = inspect_team_archive(archive_path)
+            if expected_team is not None and normalize_team(info["team"]) != normalize_team(expected_team):
+                raise ValueError(self.tr("The archive is for a different team."))
+        except Exception as e:
+            box = confirmation_dialog(translate_ui("Invalid Team Archive"), str(e), self.window())
+            box.ok_button.setText(translate_ui("Close"))
+            box.cancel_button.hide()
+            run_dialog(box)
+            return False
+        return self._confirm_and_import(info)
 
     def _reload_live_team_code(self, team):
         if self.executor is None:
