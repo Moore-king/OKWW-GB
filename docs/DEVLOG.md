@@ -4,12 +4,22 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.5.00 | 2027-01-02 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
+| v4.0.5.00 | 2027-01-02 03:05（审核通过发布轮）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 03:05 审核通过发布轮（维护者 02:54「整理下开发者工作流程，审核通过」；两插件发 GitHub Release；OKWW-GB 按攒版政策只推 master，不 tag / 不发 Release / 不动镜像）：
+- **插件发布**：
+  - `ok_coco_battle` v3.0.7：发布状态文档 `dbfb122`（CHANGELOG 加发布状态、总账头部标已发布）→ 推 main；轻量 tag `v3.0.7` → `dbfb122`；GitHub Release「ok_coco_battle v3.0.7」（正文累计自 v3.0.5：矩阵算力支援 / 定位 / 实拍卡面 / 配队表整行拖动 / 开打前询问 / 读怪缓存 / 4C 头像图鉴·云重启·名字过滤 / 开跑切前台 / F 键设置）；资产 `ok_coco_battle-3.0.7.zip` 172 文件 1,054,555 B sha256 `4649a3110d61957b3fcd43fa4fee67c7ebd83eb2f3d69a43ba99752bae27cd60` + sidecar 93 B；API latest=v3.0.7，两资产 size+digest 与本地相等。
+  - `ok-team-workshop-GB` v1.4.0：发布状态文档 `225c5be` → 推 main；tag `v1.4.0` → `225c5be`；GitHub Release「队伍工坊 v1.4.0」（正文累计自 v1.3.1）；资产 `ok_team_workshop-1.4.0.zip` 17 文件 350,077 B sha256 `1d555c50599c0acd47ddbaaa69f4f51fa8b289d55c690d2e36275e87cceba95d` + sidecar 99 B；API latest=v1.4.0，size+digest 相等；发布后修正正文安装路径笔误。
+- **OKWW-GB**：内置副本同步插件发布状态文档（coco CHANGELOG/总账、工坊 CHANGELOG）+ CHANGELOG 加审核通过行 + `docs/OKWWGB-vs-upstream.md` 标已审核并推 master → `5563883`；发布轮重建双包 → 文档提交（本 DEVLOG + 工作流程/历史复盘）并推 master。
+- **开发者工作流程整理**：状态块改审核通过/发布结果 + 清理候选（含插件超 3 版旧包）+ 快速定位；§〇/§5/§8/§12/§15 统一为五套 E2E + 285 项口径；§2/§2.1 数字对齐（18 上游改动 / 自有 436 / 清单 7821 / 内置 235 等）；§10 修复被分仓政策文字打断的表格行；§13/§13b 标 v1.4.0 / v3.0.7 已发布 + 发布记录；§14 补 check_runtime_deps / version_rule doctest / 插件发版步骤；附录补 §49.1–§50。
+- **验证（最终包）**：宿主 68 + 插件 184 + 工坊 33 = 285 项全过；compileall / check_version / sync_framework --check / check_runtime_deps / version_rule doctest 过；五套 E2E 全 PASS（upgrade ranged+full hard_diffs=0 soft_diffs=5）；check_release_ready 干净树 40/40；zip 实测（AboutTab sha==工作树、CHANGELOG 审核通过行、两插件 CHANGELOG 发布状态、manifest 7821 / root_files 52、notes 1999、sidecar 95 B）。
+- **构建（发布轮重建）**：share `OKWW-GB_v4.0.5.00_share.zip` **325,431,121 B** sha256 `48dae9224096f3ff639e9e954af59644f8c94cf390965901e8adbe76c2dec538` + sidecar 95 B；update **325,428,391 B** `37102e8002ed10ee1abe20d7f949b6d23a352a58f4b124dbd447ad882214c10f`；index **5,330 B** `843c520ab8deb899eb009a27e119f484e8f1cd732e04f8eb397c7a29adaee243`；条目 share 7885 / update 7876。
+- **状态**：两插件已发 Release；OKWW-GB 源码推 master（未 tag / 未发 Release / 未动镜像）；四仓干净；清理候选未动。
+
 2027-01-02 02:50 关于页「相关项目」新增 coco-ww / coco-ww-char-code 两上游（rev8；维护者 02:35 截图要求；同号重建，待审核，未推送/未打 tag/未发 Release）：
 - **维护者要求**：关于页「相关项目」增加 https://github.com/wk321425/coco-ww 与 https://github.com/wk321425/coco-ww-char-code。
 - **改动**：`working/ok/ui/qt/about/AboutTab.py` 的 `_other_projects` 在 `ok_coco_battle` 之后新增 `coco-ww（上游）` 与 `coco-ww-char-code（上游）` 两条（顺序：ok-script / 应用模板 / ok-ww（原版）/ ok_coco_battle / coco-ww（上游）/ coco-ww-char-code（上游）/ ok-team-workshop-GB / okwwgb-plugin-guide / ok-cube-duel（上游）/ ok-cloud-pointer-lock（上游），共 10 项）；`tools/host_patches/files/ok/ui/qt/about/AboutTab.py` 副本同步、manifest `patched_sha1` 重算为 LF 口径 `fd3e8a60342688ccd007d0b06549004c00d81141` 并追加 note；`tools/tests/test_about_links.py` 的 `EXPECTED_URLS` 同步（仍 3 项，断言 10 项顺序）。
