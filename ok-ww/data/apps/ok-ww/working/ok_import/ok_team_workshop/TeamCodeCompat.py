@@ -5,8 +5,10 @@ the Tacet Elimination task. 队伍工坊 still edits the same files under
 ``configs/custom_teams``, so the plugin restores the reader/loader pieces it needs
 without editing anything in the ok-ww folder:
 
-1. loader: keep the host module if present, otherwise execute the vendored copy
-   (``vendor/CustomCharLoader.py``) as ``src.char.CustomCharLoader``;
+1. loader: keep the host modules if present, otherwise execute the vendored copies
+   as ``src.char.CustomCharLoader`` / ``src.char.TeamDetails`` / ``src.char.TeamVariants``
+   (coco-ww v4.0.18 semantics: team.json ``details``, custom_team_variants archive,
+   shared-module inline/collapse, builtin code history; v1.4.0);
 2. helper: attach ``apply_team_char_classes`` to ``src.char.CharFactory`` for the
    workshop page's own code-state/read/write helpers;
 3. hook: disabled by default since v1.2.8.  OKWW-GB + ok_coco_battle v3.0.0 move
@@ -30,11 +32,17 @@ logger = Logger.get_logger(__name__)
 HOOK_MARKER = '_ok_team_workshop_team_code_hook'
 HELPER_MARKER = '_ok_team_workshop_team_code_helper'
 LOADER_NAME = 'src.char.CustomCharLoader'
-VENDOR_LOADER = Path(__file__).with_name('vendor') / 'CustomCharLoader.py'
+VENDOR_DIR = Path(__file__).with_name('vendor')
+VENDOR_LOADER = VENDOR_DIR / 'CustomCharLoader.py'
 LOADER_REQUIRED = (
     'load_team_char_class', 'normalize_team', 'save_team_code_as_import',
     'team_code_state', 'TEAM_CODE_MODE_IMPORT', 'TEAM_CODE_STATE_NONE',
+    # v1.4.0 升到 coco-ww v4.0.18：缺这些说明加载到的还是旧内置副本
+    'read_folder_char_code', 'inline_shared_modules', 'collapse_shared_modules',
+    'export_custom_team', 'team_runs_custom_code',
 )
+# 依赖顺序：TeamDetails 不依赖别人，CustomCharLoader 要 TeamDetails，TeamVariants 要 CustomCharLoader
+TEAM_MODULES = ('TeamDetails', 'CustomCharLoader', 'TeamVariants')
 
 
 def find_tab_class(source):
@@ -74,36 +82,59 @@ def load_sibling(name):
     return module
 
 
-def _load_vendored_loader():
-    spec = importlib.util.spec_from_file_location(LOADER_NAME, VENDOR_LOADER)
+def _load_vendored_module(name):
+    """把 vendor/<name>.py 装成 src.char.<name>；宿主没有这个模块时用。"""
+    path = VENDOR_DIR / f'{name}.py'
+    module_name = f'src.char.{name}'
+    if not path.is_file():
+        raise ImportError(f'no vendored character module at {path}')
+    importlib.import_module('src.char')
+    spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
-        raise ImportError(f'no vendored character code loader at {VENDOR_LOADER}')
+        raise ImportError(f'cannot load vendored module {path}')
     module = importlib.util.module_from_spec(spec)
-    sys.modules[LOADER_NAME] = module
+    sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
-        missing = [name for name in LOADER_REQUIRED if not hasattr(module, name)]
-        if missing:
-            raise ImportError(f'vendored character code loader lacks {missing}')
+        if name == 'CustomCharLoader':
+            missing = [item for item in LOADER_REQUIRED if not hasattr(module, item)]
+            if missing:
+                raise ImportError(f'vendored character code loader lacks {missing}')
     except BaseException:
-        sys.modules.pop(LOADER_NAME, None)
+        sys.modules.pop(module_name, None)
         raise
-    setattr(sys.modules['src.char'], 'CustomCharLoader', module)
+    setattr(sys.modules['src.char'], name, module)
     return module
 
 
+def ensure_team_module(name):
+    """返回 src.char.<name>：宿主有就用宿主的，没有就给内置副本（与 coco-ww v4.0.18 同源）。"""
+    module_name = f'src.char.{name}'
+    module = sys.modules.get(module_name)
+    if module is None:
+        try:
+            module = importlib.import_module(module_name)
+            state = 'host'
+        except ImportError:
+            module = _load_vendored_module(name)
+            logger.info(f'ok-workshop: hosting {module_name} from {VENDOR_DIR / (name + ".py")}')
+            state = 'vendored'
+    parent = sys.modules.get('src.char')
+    if parent is not None and getattr(parent, name, None) is not module:
+        setattr(parent, name, module)
+    return state
+
+
 def ensure_loader():
-    """Return the character code loader, vendoring it when the host removed it."""
-    module = sys.modules.get(LOADER_NAME)
-    if module is not None:
-        return 'vendored' if Path(getattr(module, '__file__', '')) == VENDOR_LOADER else 'host'
-    try:
-        importlib.import_module(LOADER_NAME)
-        return 'host'
-    except ImportError:
-        _load_vendored_loader()
-        logger.info(f'ok-workshop: hosting character code loader from {VENDOR_LOADER}')
-        return 'vendored'
+    """装好工坊要用的 src.char.TeamDetails / CustomCharLoader / TeamVariants。
+
+    返回 ``vendored``（加载器用内置副本）或 ``host``（宿主自带加载器）。"""
+    loader_state = None
+    for name in TEAM_MODULES:
+        state = ensure_team_module(name)
+        if name == 'CustomCharLoader':
+            loader_state = state
+    return loader_state
 
 
 def _make_apply_helper(char_dict, load_team_char_class, normalize_team):
@@ -234,6 +265,7 @@ def install(hooks=False):
     """
     status = {
         'loader': ensure_loader(),
+        'modules': [f'src.char.{name}' for name in TEAM_MODULES if f'src.char.{name}' in sys.modules],
         'helper': ensure_apply_helper(),
         'hook': ensure_load_hook() if hooks else 'disabled',
     }

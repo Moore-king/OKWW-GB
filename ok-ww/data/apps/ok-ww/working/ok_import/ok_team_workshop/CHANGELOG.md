@@ -1,3 +1,35 @@
+## 1.4.0 — 2027-01-01
+- **对齐 coco-ww v4.0.18 队伍数据模型（适配 ok_coco_battle v3.0.7 / OKWW-GB v4.0.5.00）**：工坊的数据主源
+  `coco-ww-char-code` 的条目已带 `style`（定位）/`scenes`（场景）/`details`（成员配置），coco-ww 的代码页也
+  改了数据格式；工坊这一版把数据层和界面整体跟上：
+  - **内置加载器升级到 coco-ww v4.0.18**：替换 `vendor/CustomCharLoader.py`（团队 `details` 校验/导出、
+    共享模块 `MacroKit` 导出内联 / 导入折叠、`builtin_copies` 新语义、`axis_switched_off` 等），新增
+    `vendor/TeamDetails.py`（场景/定位/成员卡/说明拼装，宿主没有 `src.endgame.characters` 时用内置常量）、
+    `vendor/TeamVariants.py`（同一队多份代码的存档库 `configs/custom_team_variants`）、`vendor/MacroKit.py`
+    （coco-ww v4.0.18 原件，内联/折叠逐字可比）、`vendor/builtin_code_history.json`（上游摘要 + OKWW-GB
+    宿主内置角色摘要）、`vendor/team_details_i18n.py`（队伍配置文案五语言词条）。`TeamCodeCompat` 现在把
+    `src.char.TeamDetails` / `CustomCharLoader` / `TeamVariants` 一起装上（宿主没有时用内置副本），
+    并校验加载器确实是 v4.0.18 版（缺 `inline_shared_modules` 等直接报错，不静默跑到旧版）。
+  - **导入改为存档语义**：`import_archive_as_active`——导入前先把本队原有代码收进 `custom_team_variants`
+    存档库（不再直接覆盖丢失），随时可从新加的「存档」下拉换回；删除队伍同时 `forget_active` 清掉生效
+    标记，不留悬空存档状态。
+  - **新增「存档」下拉 + 删除存档**：编辑区上方显示本队所有存档（第一项是生效中的那份），选一份即切换
+    （当前代码先自动收进存档）；删除存档按钮勾选非生效存档批量删除（生效中的删不到）。
+  - **导出对话框新增「队伍配置」**：场景（矩阵/深塔/海墟/刷4C/通用）、定位（椰果/进阶/轮椅/海墟上半）、
+    三张角色卡（号位、命座、武器：不限/专武/其他+武器名、精炼、共效；漂泊者选形态）和「位置不限」；
+    校验后写进 `team.json` 的 `details`，并按 `TeamDetails.compose_description` 拼一份说明写进
+    `description`（旧版 coco-ww、工坊网页、自动打本说明解析仍可读）；本队 `team.json` 已有 `details`
+    时预填。读取宿主 `team.json` 时保留 `details` 等未识别键，切内置/导入代码不丢定位。
+  - **工坊列表与详情用上新字段**：列表新增「定位」列（读 `details.style` 或索引条目上的 `style`；旧条目
+    留空），悬停显示场景；搜索支持定位/场景（如「轮椅」「wheelchair」「矩阵」）；双击详情、导入确认、
+    队伍信息显示 `details` 富文本卡片（场景/定位/三张角色卡/共效/说明）；`team_details_i18n.py` 词条并入
+    `translate_ui` 兜底（中繁日韩西五套）。
+  - 导入确认提示改为「导入会替换本队当前的本地代码；原来的代码会先存进存档。」
+- 单测：新增 `tests/test_workshop_coco_ww418.py` 6 项（内置模块与 v4.0.18 同 API / 带 details 导出 +
+  切代码模式保留 details / `from src.combat.MacroKit import` 导出内联导入折叠往返 / 导入存档、切存档、
+  删存档、删队清白 / 导出对话框收配置并校验 / 工坊列表定位列与筛选）；`test_workshop_dialog_width`
+  列数断言 6→7；工坊测试合计 **27 项**。
+
 ## 1.3.1 — 2026-12-26
 - **修复「队伍创意工坊」弹窗过窄（群友反馈：只显示 队伍/描述/作者 三列，其余列被挤进横向滚动条）**：
   宿主 `Dialog._fit()` 在 `open()` 时按 `self._width` 重设面板宽度，`WorkshopDialog` 原先只调

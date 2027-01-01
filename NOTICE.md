@@ -9,7 +9,7 @@
 |---|---|---|---|
 | ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.5 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
-| 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.3.1 |
+| 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.4.0 |
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.7（coco_src 命名空间） |
 | ok-cube-duel 插件 | https://github.com/Ryshcyn/ok-cube-duel | MIT | 随包版本 1.2.5（适配版：移除插件自更新） |
 | ok-cloud-pointer-lock 插件 | https://github.com/Ryshcyn/ok-cloud-pointer-lock | MIT | 随包版本 1.0.0（适配版：移除插件自更新、默认关闭） |
@@ -23,7 +23,7 @@
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
 ②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
-隐蔽层、启动器与文档）；③内置插件（工坊 1.3.1、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0）。
+隐蔽层、启动器与文档）；③内置插件（工坊 1.4.0、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0）。
 识别模型与其余游戏逻辑保持上游原样。
 
 ## 二、修改记录（相对官方 ok-ww v4.0.5）
@@ -50,8 +50,10 @@
 2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
    `working/stealthfw/`（隐蔽层，23 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
-3. 内置插件：`ok_import/ok_team_workshop/`（v1.3.1，12 文件）、
-   `ok_import/ok_coco_battle/`（v3.0.7，169 文件），与各自独立仓库逐文件一致；
+3. 内置插件：`ok_import/ok_team_workshop/`（v1.4.0，17 文件；vendor/ 内含 coco-ww v4.0.18 的
+   CustomCharLoader/TeamDetails/TeamVariants/MacroKit/team_details_i18n 与 builtin_code_history，AGPL-3.0）、
+   `ok_import/ok_coco_battle/`（v3.0.7，169 文件），与各自独立仓库逐文件一致（工坊与 coco-ww v4.0.18 同源数据层：
+   队伍配置 details/定位、存档库 custom_team_variants）；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.5，42 文件，命运博弈自动对局，默认关）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
