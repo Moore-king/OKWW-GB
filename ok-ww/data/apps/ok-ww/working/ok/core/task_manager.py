@@ -51,6 +51,7 @@ class TaskManager:
         # 插件加载时可能注册了战斗提供者（coco 引擎接管自动战斗/刷4C）：把宿主原生
         # 同名任务让位给插件任务；没有提供者时保持宿主任务原样。
         self._sync_combat_provider()
+        self._enforce_exclusive_triggers()
 
     def init_tasks(self, task_classes):
         tasks = []
@@ -332,6 +333,7 @@ class TaskManager:
                 self.task_map.pop(old, None)
             self._register_import_entry(namespace, entry)
         self.task_executor.trigger_task_index = -1
+        self._enforce_exclusive_triggers()
         communicate.task_list_updated.emit()
         return list(replacements.values()) + [task for entry in prepared_plugins.values() for task in entry['tasks']]
 
@@ -383,6 +385,38 @@ class TaskManager:
                 continue
             if imp['file_name'] not in self.imported_scripts:
                 self._load_import_entry(imp)
+        self._enforce_exclusive_triggers()
+
+    def _enforce_exclusive_triggers(self):
+        """同 exclusive_group 的触发任务只保留一个启用。
+
+        用于官方「方块对决·命运博弈」与内置「命运博弈」插件：历史配置/重载/升级后若两者都开着，
+        保留最近启用的那个（配置写入时间），时间相同或拿不到时内置任务优先，其余自动停用。
+        """
+        groups = {}
+        for task in self.task_executor.trigger_tasks or []:
+            group = getattr(task, 'exclusive_group', None)
+            if group and task.enabled:
+                groups.setdefault(group, []).append(task)
+        for group, tasks in groups.items():
+            if len(tasks) <= 1:
+                continue
+
+            def _priority(task):
+                path = getattr(getattr(task, 'config', None), 'config_file', None)
+                try:
+                    mtime = os.path.getmtime(path) if path and os.path.exists(path) else 0.0
+                except OSError:
+                    mtime = 0.0
+                builtin = 1 if getattr(task, 'import_namespace', None) is None else 0
+                return (mtime, builtin)
+
+            keep = max(tasks, key=_priority)
+            for task in tasks:
+                if task is not keep:
+                    task.disable()
+                    task.config['_enabled'] = False
+                    logger.info(f'disabled exclusive trigger task {task} in group {group} (keeping {keep})')
 
     def disable_all_scripts(self):
         """Disable all one-time tasks, custom tasks, and imported tasks while keeping built-in trigger tasks unchanged."""

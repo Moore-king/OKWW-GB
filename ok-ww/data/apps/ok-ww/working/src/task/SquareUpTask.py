@@ -106,6 +106,9 @@ class SquareUpTask(SetupMixin, ChainMixin, TriggerTask, BaseWWTask):
     """Square Up: Game of Fate. Open an opponent's challenge page; the task equips a loadout, picks the difficulty and
     plays the match."""
 
+    # OKWW-GB: 与内置 ok-cube-duel 插件互斥（两者都只允许单独启用）
+    exclusive_group = "square_up"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = '🎲 Square Up: Game of Fate'

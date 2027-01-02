@@ -68,12 +68,15 @@ def is_3_5_digit_confusion(a: int, b: int) -> bool:
 class CubeDuelBattleTask(TriggerTask):
     """Watches for FateDice combat and plays every player turn automatically until settlement."""
 
+    # OKWW-GB: 与官方原生「方块对决·命运博弈」任务互斥（两者只能单独启用一个）
+    exclusive_group = "square_up"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "自动对局"
         self.description = ("进入方块对决战斗后自动接管投掷、选骰、重投/结算与弹窗，不干扰选关与选人。"
-                            "与官方原生「方块对决·命运博弈」任务二选一（都开会抢鼠标）：官方任务管找对手/配装/选关到结算全流程；"
-                            "本插件只管战斗内决策，不跑图、不配装。")
+                            "与官方原生「方块对决·命运博弈」任务二选一（开启一个会自动停用另一个）："
+                            "官方任务管找对手/配装/选关到结算全流程；本插件只管战斗内决策，不跑图、不配装。")
         self.default_config.update({
             "策略风格": "均衡",
             "自动2倍速": True,

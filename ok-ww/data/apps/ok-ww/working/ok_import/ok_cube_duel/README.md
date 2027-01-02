@@ -14,7 +14,7 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
   <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license">
 </a>
 <a href="https://github.com/Ryshcyn/ok-cube-duel/releases">
-  <img src="https://img.shields.io/badge/version-v1.2.5-orange.svg" alt="release">
+  <img src="https://img.shields.io/badge/version-v1.2.6-orange.svg" alt="release">
 </a>
 <img src="https://img.shields.io/badge/OK--WW-v3.8.4%2B-brightgreen.svg" alt="ok-ww">
 <img src="https://img.shields.io/badge/platform-Windows-blue.svg" alt="platform">
@@ -26,7 +26,7 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
 
 ## 🔧 OKWW-GB 适配版说明
 
-本目录是 **OKWW-GB 内置副本**（上游 [Ryshcyn/ok-cube-duel](https://github.com/Ryshcyn/ok-cube-duel) v1.2.5，MIT + OKWW-GB 规则补丁 rev1），
+本目录是 **OKWW-GB 内置副本**（发布版本 **1.2.6** = 上游 [Ryshcyn/ok-cube-duel](https://github.com/Ryshcyn/ok-cube-duel) v1.2.5 基线 + OKWW-GB 规则补丁 rev1，MIT），
 随 OKWW-GB 发行包整包分发与更新：
 
 - 已移除插件自更新（`plugin_updater.py` 与插件页「更新插件」按钮）——插件不再自行从 GitHub 下载并覆盖
@@ -34,10 +34,11 @@ _✨ OK-WW「命运博弈」插件 · 方块对决自动对局托管 / 全徽记
 - 上游发行 zip 未附许可证文件，此处按上游仓库补入 MIT `LICENSE`；
 - 任务默认状态与上游一致（默认关闭，在任务页自行开启）；
 - 规则补丁 rev1：按游戏内计分面板与规则文本核对后修正若干计分/决策错误（见下方「OKWW-GB 规则补丁」）。
+- **v1.2.6（2027-01-02）**：发布版本号 1.2.5 → 1.2.6；新增与官方原生「方块对决·命运博弈」任务强制互斥（任务类 `exclusive_group = "square_up"`，开启一个自动停用另一个）；规则补丁 rev1 见下方。
 
 ### 🆚 和官方原生「方块对决·命运博弈」任务怎么选
 
-OK-WW v4.0.7 起官方自带同类任务（任务名「🎲 方块对决·命运博弈」）。**两者只能启用一个**（同一场对局只能有一个程序控鼠标）：
+OK-WW v4.0.7 起官方自带同类任务（任务名「🎲 方块对决·命运博弈」）。**两者只能启用一个**——OKWW-GB 已做互斥：开启其中一个会自动停用另一个（同一场对局只能有一个程序控鼠标）：
 
 | | 官方原生任务（🎲 方块对决·命运博弈） | 本插件（命运博弈 · ok-cube-duel） |
 |---|---|---|
@@ -62,7 +63,7 @@ OK-WW v4.0.7 起官方自带同类任务（任务名「🎲 方块对决·命运
 - DP 价值表按新计分重算（仅聚响 / 共舞两套表变化）；
 - 可斩杀时「直接结算」优先于搏更高重投期望；达到单次伤害上限、或场地剩 1 枚无法合法选取时按规则强制结算。
 
-其余功能与上游 v1.2.5 相同。
+除上述适配与规则补丁外，其余功能与上游 v1.2.5 相同。
 
 ---
 

@@ -2,7 +2,7 @@
 
 用法（默认只预览，不改任何文件）：
 
-    python tools\\upgrade_from_zip.py "C:\\Users\\wds\\Downloads\\ok-ww-win32-China-full-v3.8.24.zip"
+    python tools\\upgrade_from_zip.py "C:\\Users\\user\\Downloads\\ok-ww-win32-China-full-v3.8.24.zip"
     python tools\\upgrade_from_zip.py "...zip" --apply
 
 过程：

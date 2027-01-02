@@ -75,7 +75,43 @@ def snapshot_probe(win, tm, QApplication):
                  "enabled": bool(getattr(t, "enabled", False)),
                  "cfg_enabled": bool((getattr(t, "config", {}) or {}).get("_enabled"))}
                 for t in (entry(ns).get("tasks") or [])]
+    def exclusive_guard():
+        tasks = list(tm.task_executor.trigger_tasks or [])
+        sq = next((t for t in tasks if type(t).__name__ == "SquareUpTask"), None)
+        cb = next((t for t in tasks if type(t).__name__ == "CubeDuelBattleTask"), None)
+        info = {
+            "sq_group": getattr(sq, "exclusive_group", None),
+            "cb_group": getattr(cb, "exclusive_group", None),
+        }
+        if sq is None or cb is None:
+            info["missing"] = True
+            return info
+        old_sq, old_cb = bool(sq._enabled), bool(cb._enabled)
+        old_sq_cfg, old_cb_cfg = bool(sq.config.get("_enabled")), bool(cb.config.get("_enabled"))
+        sq._enabled = True
+        cb._enabled = True
+        info["peer_disabled"] = len(cb.disable_exclusive_group_peers())
+        info["peer_after_cb"] = bool(cb.enabled)
+        info["peer_after_sq"] = bool(sq.enabled)
+        sq._enabled = True
+        cb._enabled = True
+        info["reverse_disabled"] = len(sq.disable_exclusive_group_peers())
+        info["reverse_after_sq"] = bool(sq.enabled)
+        info["reverse_after_cb"] = bool(cb.enabled)
+        sq._enabled = True
+        cb._enabled = True
+        sq.config["_enabled"] = True
+        cb.config["_enabled"] = True
+        tm._enforce_exclusive_triggers()
+        info["enforce_sq"] = bool(sq.enabled)
+        info["enforce_cb"] = bool(cb.enabled)
+        info["enforce_cfg_sq"] = bool(sq.config.get("_enabled"))
+        info["enforce_cfg_cb"] = bool(cb.config.get("_enabled"))
+        sq._enabled, cb._enabled = old_sq, old_cb
+        sq.config["_enabled"], cb.config["_enabled"] = old_sq_cfg, old_cb_cfg
+        return info
     return {
+        "exclusive_guard": exclusive_guard(),
         "pages": sorted(type(p).__name__ for p in win._pages.values()),
         "page_names": sorted((getattr(p, "name", "") or p.objectName()) for p in win._pages.values()),
         "imported_plugins": sorted(tm.imported_scripts),
@@ -806,6 +842,17 @@ def main() -> int:
               f"FStartCombatTask shell / AutoCombatTask missing in executor: {fk}")
         check(fk.get("off_delay") == [False, 0.5] and fk.get("on_delay") == [True, 0.7],
               f"FStartCombatTask shell should mirror AutoCombatTask F settings live: {fk}")
+        eg = report.get("exclusive_guard") or {}
+        check(not eg.get("missing") and eg.get("sq_group") == "square_up" and eg.get("cb_group") == "square_up",
+              f"SquareUpTask and CubeDuelBattleTask must share exclusive_group: {eg}")
+        check(eg.get("peer_disabled") == 1 and eg.get("peer_after_cb") is True and eg.get("peer_after_sq") is False,
+              f"enabling/enforcing the plugin task must disable official SquareUpTask: {eg}")
+        check(eg.get("reverse_disabled") == 1 and eg.get("reverse_after_sq") is True and eg.get("reverse_after_cb") is False,
+              f"enabling/enforcing official SquareUpTask must disable plugin cube task: {eg}")
+        check(eg.get("enforce_sq") != eg.get("enforce_cb")
+              and eg.get("enforce_cfg_sq") == eg.get("enforce_sq")
+              and eg.get("enforce_cfg_cb") == eg.get("enforce_cb"),
+              f"startup enforcement must keep exactly one of the two enabled (and persist _enabled): {eg}")
         check(report.get("coco_tabs") == ["AxisRecorderTab", "DashboardTab", "EndgameTab", "HomeTab"],
               f"coco tabs: {report.get('coco_tabs')}")
         check(report.get("workshop_tabs") == ["CharacterCodeTab"], f"workshop tabs: {report.get('workshop_tabs')}")

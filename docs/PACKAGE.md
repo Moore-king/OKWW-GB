@@ -58,7 +58,7 @@ OKWW-GB\
 | 影子运行时 | 在对方自己的 `%LOCALAPPDATA%` 下新建 |
 | 日志 | 从零开始 |
 
-程序本身（ok-ww v4.0.7 + 已登记的上游文件补丁、stealthfw、工坊 v1.4.1、ok_coco_battle v3.0.8、ok-cube-duel v1.2.5（规则补丁 rev1）、ok-cloud-pointer-lock v1.0.0、ok-darts v1.0.3；侧边栏「原版运行 / 插件运行」分组与栏目移动、插件页仅列表+操作条）与发布者逐字节相同。
+程序本身（ok-ww v4.0.7 + 已登记的上游文件补丁、stealthfw、工坊 v1.4.1、ok_coco_battle v3.0.8、ok-cube-duel v1.2.6（规则补丁 rev1；与官方方块对决任务互斥）、ok-cloud-pointer-lock v1.0.0、ok-darts v1.0.3；侧边栏「原版运行 / 插件运行」分组与栏目移动、插件页仅列表+操作条）与发布者逐字节相同。
 
 ## 文件名与校验
 

@@ -4,13 +4,20 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 23:40（同号重建 rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + **ok-cube-duel 规则补丁 rev1**；待审核 |
+| v4.0.7.00 | 2027-01-03 00:30（同号重建 rev7：方块对决双任务强制互斥 + ok-cube-duel 1.2.6）/ 2027-01-02 23:40（rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + ok-cube-duel 规则补丁 rev1 + **方块对决双任务互斥 / ok-cube-duel 1.2.6**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-03 00:30 v4.0.7.00 同号重建 rev7（维护者 23:56：截图两个方块对决触发任务都开着，要求「确保两者只能独自开一个」；ok-cube-duel 更新后版本迭代为 1.2.6（原作者后续更新会发）；整体再查 OKWW-GB：哪些不该上传源码、哪些不该打包装进发行包、发行包默认开启/关闭清单、整理开发者工作流程、更新过时文档；待审核，未打 tag/未发布）：
+- **方块对决双任务强制互斥**：宿主 `ok/task/task.py` `TriggerTask` 新增类属性 `exclusive_group` + `exclusive_group_peers()` + `disable_exclusive_group_peers()`，`enable()` 后自动停用同组其它已启用任务并写回 `_enabled`；`src/task/SquareUpTask.py` 与插件 `CubeDuelBattleTask` 同声明 `exclusive_group = "square_up"`；`ok/core/task_manager.py` 新增 `_enforce_exclusive_triggers()`（启动加载/插件重载后同组只留 1 个启用：配置 mtime 最近者胜，平手/取不到时内置任务优先；`__init__`/`load_imported_tasks`/`_reload_tasks` 末尾调用）；`ok/core/start_controller.py` `_mark_task_enabled` 启用后调用 `disable_exclusive_group_peers()`。host_patches 21→**23 条**（新增 `ok/task/task.py` base `f41f0541…`→`2166f2c7…`、`src/task/SquareUpTask.py` base `f9e145fb…`→`6b0a5855…`；`task_manager.py` `2ad50c20…`、`start_controller.py` `d2848b46…`）。
+- **ok-cube-duel 升版 1.2.6**（本地仓 `ee7539f`；前序 `64b4752` 规则补丁 rev1）：`manifest.json` version 1.2.5→1.2.6、description 写「开一个自动停用另一个」；`CubeDuelBattleTask` 加 `exclusive_group="square_up"`、任务描述同；README 徽章 1.2.6、适配说明、对照表、更新记录；仍 42 文件、默认关；内置副本同步（`diff -rq` 零差异）。
+- **测试**：新增 `tools/tests/test_trigger_exclusive.py` **6 项**（启用一侧停用同组另一侧正反两向、组外/无组不受影响、启动收敛取最近启用者正反两向、mtime 相同/缺失内置优先、单开 noop）；宿主 96→**102**（合计 **345** 项 = 宿主 102 + 插件 205 + 工坊 38）；`e2e_isolated_host.py` 新增 `exclusive_guard` 探针（真实 `SquareUpTask`/`CubeDuelBattleTask` 同组、双向 `disable_exclusive_group_peers`、`_enforce_exclusive_triggers` 只留一个并写回 `_enabled`）。
+- **仓库/发行包/默认开关审查（workflow §16）**：GitHub 跟踪文件无密钥/用户配置；本机路径/主机名脱敏（`docs/DEVLOG.md`、`docs/GIT-LOG.md`、`tools/upgrade_from_zip.py`、`ok_coco_battle/docs/适配改动总账.md`、`ok-team-workshop-GB/docs/对上游coco-ww的改动总账.md` → 工作区/占位符）；share zip 无 tools/tests/内部文档/pyc/用户数据；可讨论项（空目录 logs/cache、内置插件 CHANGELOG/NOTICE、ok/agent_resources、ok/test）未动待维护者定；默认开关清单：原版触发显示 6 个（自动拾取/自动登录/任务中跳过对话/防止鸣潮移动鼠标=开；快速旅行/官方方块对决=关），COCO 自动战斗=开、其余 COCO 任务手动、命运博弈/云视角锁/飞镖插件=关；插件总开关缺省全启用，插件页面默认全在侧边栏。
+- **文档**：OKWW-GB CHANGELOG/NOTICE/README/PACKAGE/vs-upstream（22 上游文件 / 23 条补丁 / 工具 17 测试）/release-notes（v1.2.6 + 互斥，1491 字内）；ok-cube-duel README；`okwwgb-plugin-guide`（已在 main 提交 `2b5f3be` 并推送：manifest `description`/`author`、插件页与侧边栏、`exclusive_group`、禁自更新、发布自检）；插件仓文档脱敏提交（ok_coco_battle `7a74d87`、ok-team-workshop-GB `de7796c`，本地未推）；`开发者工作流程.md` 整理（状态/计数/§13c/附录 §61/新增 §16）。
+- **构建/验证**：compileall / check_version / sync_framework --check / check_runtime_deps / version_rule doctest 过；五套 E2E 全 PASS；`check_release_ready` 干净树 40/40；zip 实测（share 7908 / update 7899 条目、manifest 7844 / root_files 52、cube manifest version 1.2.6 + exclusive_group、task.py/SquareUpTask.py 互斥代码、_enforce_exclusive_triggers 均在包内）；构建哈希待构建后回填。
 2027-01-02 23:40 v4.0.7.00 同号重建 rev6（维护者 23:21 五问：「rev 是啥」；图一夜之城副本地图没怪 + 图二与 NPC 对话截图；图三工坊场景分类是否来源于原版 coco-ww；图四「那就按你说的来，记得在 ok-cube-duel 插件页面注释下官方原生任务和 ok-cube-duel 插件的区别，供他人知晓选择」；图五「WuwaSquareUp-Assistant 相比 ok-cube-duel 是否只有一点需要借鉴」；待审核，未打 tag/未发布）：
 - **ok-cube-duel 规则补丁 rev1（按事实独立重写；本地仓提交 `64b4752`，workbuddy 身份；仍记 v1.2.5 + 规则补丁 rev1，MIT，42 文件）**：参考 WuwaSquareUp-Assistant 的核对记录（其 `duel/ok_tasks/wwduel/cube/` 为上游 v1.2.5 改写副本；未复制其 AGPL 源码），按游戏内计分面板（BV12WSxzxEE7 p34/p35）与规则文本修正：
   - `engine/scoring.py`：`PAIR_SCORE_RESONANCE` → {1:350,2:100,3:120,4:150,5:200,6:250}；`DANCE_STRAIGHT_SCORES` 改为按连数（3/4/5/6 连 = 600/750/900/1250，任意起点），6 连顺子在共舞徽记下走共舞表；聚响 L2 双对子改为按各对子基础分 +10%（`sum(PAIR_SCORE_RESONANCE)//10`，不再整单 ×1.10）；新增 `combo_face_groups(labels, pips)`（same/straight_single/no_one_five 三组面掩码），铸铁 `80893011`/`80893013`、瑰盐 `80893016`/`80893018`、深空 `80893004` 只对**该骰所在得分组合**满足条件时加分。
@@ -67,7 +74,7 @@
 - **提交**：`40d10d6`（代码+测试+in-zip 文档）→ `7cbe09c`（文档/记忆）；已推 master（`60a9b57`，CI checks #223 success）；未打 tag/未发 Release；工坊仓 `f84ce1f`（本地，未推）。
 2027-01-02 20:30 v4.0.7.00 同号重建（维护者 20:10：上游 Mac 与 OKWW-GB 无关；清理候选可以清理；ok-darts 与 ok-plugin-workshop 借鉴两点「可以行动起来」并解释；另问三种方块对决方案如何抉择/能否合一；待审核，未推送/未打 tag/未发布）：
 - **清理（维护者「可以清理」）**：5 个升级备份目录 `OKWW-GB_backup_20270102_{185849,190028,190050,190327,190428}_v4.0.5.00` + `归档/OKWW-GB_v4.0.2.03_本地旧构建` 共 6 项经 `SHFileOperationW` 送回收站（逐项 rc=0 aborted=0 复核不存在）；归档保留 v3.8.31 特殊包 / v3.8.37.03 旧加密包 / v4.0.3.00 / v4.0.5.00。另清掉上轮超时遗留 `%TEMP%/okww_e2e_upd_th5t_x22`。
-- **ok-darts 本地仓（`D:/automated software/ok-darts`，无远端）**：基线 `b7baba2` = 上游 v1.0.3 原样；适配 `69a8521`：`input_driver.py` 去掉已移除的 Playwright 私有接口（`mouse._x/_y/_dispatch`），驱动自持 `_cdp_x/_cdp_y` + `page.mouse.move()`，`recenter_cdp_cursor` 只复位驱动字段；补上游 `main` 的 MIT `LICENSE`；新增 `README.md` 适配说明。仅静态+假 Mouse 单测验证（实机待验）。
+- **ok-darts 本地仓（`工作区/ok-darts`，无远端）**：基线 `b7baba2` = 上游 v1.0.3 原样；适配 `69a8521`：`input_driver.py` 去掉已移除的 Playwright 私有接口（`mouse._x/_y/_dispatch`），驱动自持 `_cdp_x/_cdp_y` + `page.mouse.move()`，`recenter_cdp_cursor` 只复位驱动字段；补上游 `main` 的 MIT `LICENSE`；新增 `README.md` 适配说明。仅静态+假 Mouse 单测验证（实机待验）。
 - **内置进 OKWW-GB**：`ok_import/ok_darts/` 8 文件（与本地仓 HEAD 逐文件一致；打包时 README 被 SKIP_NAMES 规则排除，随包 7 文件）；TriggerTask 默认关（`DartsBattleTask`）；`AboutTab._other_projects` 加 `ok-darts（上游）`（`files/` 同步、`patched_sha1 7e50b748…`）；E2E `imported_plugins` 增 `ok_darts` + 默认关断言；新增 `tools/tests/test_ok_darts_adapter.py` 6 项（manifest/LICENSE、TriggerTask、仓库一致、无私有 API、假 Mouse 走 `_move_cdp_relative` 事件序、geometry 收尾/落点）。
 - **plugin-workshop 借鉴（不内置它）**：`PluginTab.py` 重写（`patched_sha1 8b115e08…`）——左右两栏（左搜索+插件行、右头部操作+`TaskDetail`/内嵌自定义页/占位）、多任务页签、启用/停用、检查更新/更新到新版/取消待生效、删除、加载错误提示；自定义页内嵌（宿主 `stack` 临时移除 + 可逆适配/还原、`展开全宽` 隐藏左栏与顶栏、`独立页面` 跳转、点侧栏该页自动归还）；**侧边栏收纳**：只带任务页的插件默认 folded（现为 ok_cube_duel / ok_cloud_pointer_lock / ok_darts），带自定义页默认 pinned（coco / 工坊）；每插件固定/收纳存 `configs/plugin_nav.json`（用户数据不进包）；`apply_plugin_fold` 隐藏/恢复 `NavItem`、当前页被收走时切回插件页、反射 `ImportedTabs.refresh` 重应用。新增 `tools/tests/test_plugin_fold.py` 3 项；E2E isolated_host 增插件页 UI/收纳断言（含可选 `OKWW_E2E_SHOTS` 截图钩子，已实测截图检查布局）。
 - **Mac 口径**：CHANGELOG/README/`release-notes/v4.0.7.00.md` 去掉「Mac 实验入口源码」表述；内部文档注明属上游自身内容、与 OKWW-GB 无关（上游文件随 zip 原样保留、Windows 不启用）。
@@ -151,7 +158,7 @@
   ⑤ 弹窗高度上限由 78% 放宽到窗口可用高度（≤ 窗口-48），与上游导出/详情窗口原样接近且仍不越界。
   ⑥ 测试：`test_workshop_coco_ww418.py` 同步新界面（导出 MemberCard 填报/场景互斥/定位互斥/头像/整页滚动；工坊弹窗 8 列/场景与定位列/只看当前队伍/场景含未标注/搜索定位词；详情卡不重复）；`test_workshop_dialog_width` 8 列、导出 720；工坊 32 项全过。
 - **照上游补齐 ok_coco_battle EndgameTab（`d0688d0`）**：`_tower_effects`（load_effects）+ `_wastes_cache` 四元组（load_features/load_monsters）→ `_plan_options` 传 tower_effects/wastes_features/wastes_monsters；位置列悬停带该层怪/干扰摘要 + `issue_icon` 橙叹号（`CellWidgetDelegate.initStyleOption` 图标置右）；`_token_combo` 用 TOKEN_GOLD/find_token/pick_label 显示本期金色信物全名、全自动分析灰掉；`PickCombo.tag/set_tag/paintEvent` + `axis_tag`（类别/要下载/共几份）挂到轴格，`_open_axis_picker` 用 `current_axis_value` 与 `superseded` 自动默认；`_fit_plan_table` 按内容定高+表内不出竖滚动条；`_manual_blocked` 全自动拦截手选（选人/选轴）；`_update_style_view` 逻辑并入 `_sync_style_captions`（自动模式隐藏加队/自动按钮/两开关）；`showEvent` 调 `_sync_workshop` 后台同步工坊索引并重读、深塔缓存重读；`_check_row` 等补齐。测试 `test_upstream_v4_0_18_ui.py` 6→7 项（缓存选项/定高/轴小字/全自动拦截/后台同步）→ 插件 174 项。
-- **新规记录**：`开发者工作流程.md` 长期口径加入「两插件一律随上游原版 `D:\automated software\coco-ww` 更新」；本工作区记忆同步。
+- **新规记录**：`开发者工作流程.md` 长期口径加入「两插件一律随上游原版 `工作区\coco-ww` 更新」；本工作区记忆同步。
 - **验证**：宿主 65 + 插件 174 + 工坊 32 全过；check_version / sync_framework --check（25 文件一致）/ check_runtime_deps / compileall 过；四套 E2E 全 PASS（isolated_host / switch_persist / updater_local / upgrade `.03.00→.05.00` ranged+full hard_diffs=0 soft_diffs=5）；`check_release_ready` 干净树 40/40；zip 实测（share/update 的 EndgameTab/WorkshopTab sha==工作树；工坊 8 列/team_only_check/MemberCard/fetch_variants_button/team_dot_state 标记；EndgameTab `_tower_effects`/TOKEN_GOLD/axis_tag/issue_icon/_fit_plan_table/_manual_blocked/_sync_workshop/initStyleOption 标记；index notes 含 8 列/拉取同队/金色信物）；离屏渲染 4 图（工坊弹窗 8 列+筛选、详情带头像卡、导出三卡+场景定位按钮、主页 3×2 按钮+存档/拉取同队）结构对照上游截图一致（离屏环境缺中文字体显示为方块，仅验证布局）。
 - **构建（同号重建）**：share `OKWW-GB_v4.0.5.00_share.zip` **322,875,011 B** sha256 `539a6ae16283acafb5fe467a2feab342e1f903c4810be645db74084edb1df97e` + sidecar 95 B；update **322,872,281 B** `0729898ea8cc50f361e043a39cbefbe900cec364bba9a74da09d75527130d27a`；index **4,715 B** `224fa6c792b55ac6678123b090ea2ebfed9b46c0854e3bcf9ed205884a32a026`；清单 7765 文件；dist 只留 .00 四文件。
 
@@ -432,7 +439,7 @@
   索引增 §35.1/§36；历史复盘 §36；插件总账标 v3.0.4 已发布并同步内置副本；`check_release_ready` 40/40、四仓干净。
 
 2026-12-27 02:26 v4.0.1.16 / ok_coco_battle v3.0.4 上游同步补丁（待维护者审核，包已重建）：
-- 维护者 02:19 告知工作区 `D:/automated software/coco-ww` 已自动更新：`logs/update.log` `v2.0.10 -> v4.0.11: replace 26`，`config.py` v4.0.11。
+- 维护者 02:19 告知工作区 `工作区/coco-ww` 已自动更新：`logs/update.log` `v2.0.10 -> v4.0.11: replace 26`，`config.py` v4.0.11。
 - 插件仓 `f898832`：`src/` 143→152 py：新增 9 文件（`gacha/*` 5 + `gui/GachaForecast/GachaManual/GachaPanel/OtherTab` 4，上游「其他 → 抽卡记录」页）
   不镜像 → `tools/sync_upstream.py` `NOT_MIRRORED` 15→24；上游改动 3 文件采纳：`keybar/bar.py`（后台显示/层级 `on_screen`/`layer`/`_place` 用 `hwnd`）、
   `keybar/watch.py`（移除 `_start` 提前读 `_in_team`，保留「重启」文案适配）、`recorder/RecorderTab.py`（`addSpacing(12)`）；
@@ -975,7 +982,7 @@ win32gui 在 B 段先于 [2]/[3] 段导入(静默 no-op 复用)。版本 bump .5
 2026-12-18 v3.8.31.50（Win10 强开 WGC，维护者要求"说不定有用"）：读透门槛代码——WGC_MIN_BUILD=19041(API 可用), WGC_NO_BORDER_MIN_BUILD=20348(仅无边框需要)。原版 windows_graphics_available 绑 20348 导致 Win10 19044 被误挡。新增 patch_wgc_win10(): 19041~20347 区间真实性 COM 探测通过后返回 True, WGC_REQUEST_BORDERLESS=False(不碰 Win10 不支持的 IsBorderRequired); 重绑 update.py 引用; 卸载对称恢复。moonlight_force_bitblt 默认 false, 点选不再强制 BitBlt 让 WGC 生效。本机 19044 验证 COM 探测/候选保留/borderless/重绑/卸载全过; E2E 确认 WGC 未被 OK 过滤。实验性, 需真机验证是否解决截图识别。
 
 2026-12-18 v3.8.31.50（诊断增强）：维护者反馈"不触发自动战斗", 日志显示任务在跑(暂停Merge Panel)、截图拿到 1655x926 帧、confirm_btn 两模板命中(too many 2 是框架正常取最高置信度)。无证据表明 Moonlight 适配有问题。为拿到铁证, 串流诊断脚本 [5] 增加 PrintWindow 抓帧并存 串流抓帧.png + 均值/标准差(判断是否黑屏)。注意: 我此前说 BitBlt_RenderFull 是"屏幕像素复制、后台也能拿到画面"是臆断——框架描述明确它是 PrintWindow, 对硬件加速窗口可能截不到; 此点待抓帧验证。
-2026-12-18 v3.8.31.50（诊断驱动修复）：维护者 VM 跑串流诊断.cmd 抓到真环境数据——串流窗 hwnd=656732 类=SDL_app 标题=DESKTOP-JJAKI28-Moonlight 可见=True, 但最小化时 DWM 边界 0x0@(-32000,-32000)。原合并代码 width<=10 直接丢弃, 下拉永远显示"未运行"。修: 新增 _moonlight_bounds() 四级兜底(DWM->GetWindowRect->同进程窗口->配置分辨率), 不再丢最小化窗; 排序优先非最小化窗避免误选隐藏 Qt 主窗; find_hwnd 权威分支与标题兜底同步改用; 诊断脚本 [4b] 原来用游戏 exe 测是误报, 改为列真实 moonlight 枚举+尺寸。确定性验证 A-D 全过(合成窗->下拉->点选->最小化仍识别->卸载)。
+2026-12-18 v3.8.31.50（诊断驱动修复）：维护者 VM 跑串流诊断.cmd 抓到真环境数据——串流窗 hwnd=656732 类=SDL_app 标题=DESKTOP-XXXX-Moonlight 可见=True, 但最小化时 DWM 边界 0x0@(-32000,-32000)。原合并代码 width<=10 直接丢弃, 下拉永远显示"未运行"。修: 新增 _moonlight_bounds() 四级兜底(DWM->GetWindowRect->同进程窗口->配置分辨率), 不再丢最小化窗; 排序优先非最小化窗避免误选隐藏 Qt 主窗; find_hwnd 权威分支与标题兜底同步改用; 诊断脚本 [4b] 原来用游戏 exe 测是误报, 改为列真实 moonlight 枚举+尺寸。确定性验证 A-D 全过(合成窗->下拉->点选->最小化仍识别->卸载)。
 2026-12-18 v3.8.31.50（再续修）：维护者指出前台输入死结——点 okwwgb "开始"按钮后 Moonlight 失前, 上游 Pynput.clickable() 默认直接返回 False, 任务输入整段跳过。修: 选中 moonlight 时包装 clickable() 打开 keep_on_top, 每次输入前自动 bring_to_front (框架自带 Alt 键技巧), 切回游戏自动关闭; 真实前台切换验证 A-E 全过。另核实拟人化补丁: P1 坐标抖动/P2 MOVE 轨迹/P3 按下时长都在 input_guard.post_message 里, Pynput 不走它(不干扰转发也不生效); P4/task_wait 只加等待。并更正无依据说法: WGC 在 Win10 不可用的真因是 WGC_NO_BORDER_MIN_BUILD=20348 门槛。
 2026-12-18 v3.8.31.50（再续修）：维护者指出原版 WGC 在 Win10 限制截图。核实代码：普通模式下拉切 moonlight 没有钳制捕获, 候选仍是 WGC→WGC_HDR→BitBlt_RenderFull, 原版 WGC_NO_BORDER_MIN_BUILD=20348, Win10(build 19044) 直接不可用——这是维护者指出的真实原因, 之前"硬件解码串流窗黑屏"是无依据说法, 已更正。修: 点选 moonlight 时固定 capture=BitBlt_RenderFull(屏幕像素复制, 需串流窗前台), interaction=Pynput; 切回游戏自动恢复原 capture/interaction。五项真实链路验证 A-E 全过。
 2026-12-18 v3.8.31.50（再次续修）：维护者真机截图显示下拉只有游戏窗口、没有 moonlight——上一版只把【运行中】的 Moonlight 窗口合并进清单，没开串流时就一项都没有。改为固定 pc_moonlight 项常驻（未运行时 connected=False、显示"未运行"），先点后开串流时刷新自动 select_hwnd 接上；游戏没开也保留断开的游戏项保证能切回。六项验证 A-F 全过（未开也列出/点选即时/后开自动接上/标题无关/切回恢复/卸载对称）。另：桌面 ok-ww 快捷方式经 07/50 包逐文件比对确认非本轮改动——上游每次启动按 Basic Options.json 的 Create Desktop Shortcut=true 写 lnk，名字由隐蔽层伪装成 ok-ww，07 行为相同；要关就在设置里关该开关。
@@ -1158,7 +1165,7 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     Basic Options.json）、stealth_shadow.txt / stealth_launch.cmd、以及 stealth.json
     里的 seed —— 对方第一次启动会在他自己的 %LOCALAPPDATA% 重建影子、生成他自己的一套中性名。
 
-2026-12-11 17:23 整包搬到 `D:\automated software\OKWW-GB`（用户自己的操作，不是脚本）
+2026-12-11 17:23 整包搬到 `工作区\OKWW-GB`（用户自己的操作，不是脚本）
   - 搬完 17:24 双击启动器：影子里的 5 个联接**自动改指**到新路径，程序正常起来 ——
     这就是 v3.8.25.8 修的那条（以前这种情况会报 mklink 183 + exit code 1）。
   - 新路径带一个空格（`automated software`）。实测预检 11 项照常（仅 elevated 红，未提权），
@@ -1430,7 +1437,7 @@ stealthfw 2.0.0、队伍工坊 1.1.4 原样保留。
     同步前的实况：部署源缺 watchdog.py、shadow.py 与 __init__.py 都是 12-05 的
     老版本、stealth.json 里还留着作者的 seed（补装等于装回旧代码 + 全员同名）。
 
-  验证（本机 D:\OKWW-GB，影子目录 C:\Users\wds\AppData\Local\Programs\04dbc5c6）：
+  验证（本机仓库，影子目录 %LOCALAPPDATA%\Programs\<seed目录>）：
     · repair 前：Lib/DLLs/Scripts/tcl/app 全指向 D:\MCWW（断链）
     · repair：5 个 junction 全部重建为 D:\OKWW-GB，exit 0
     · 再跑一次 repair：全部 "exists"，不改任何东西（幂等）

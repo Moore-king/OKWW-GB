@@ -123,6 +123,9 @@ class StartController:
             task.info_clear()
             task.executor.enqueue_onetime_task(task)
             logger.info(f"enabled task {task}")
+        disable_peers = getattr(task, 'disable_exclusive_group_peers', None)
+        if callable(disable_peers):
+            disable_peers()
         communicate.task.emit(task)
 
     def _resolve_task(self, task):

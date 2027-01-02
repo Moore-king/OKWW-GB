@@ -1498,6 +1498,10 @@ class TriggerTask(BaseTask):
     可以启用/禁用并定期触发的触发任务类。
     """
 
+    # OKWW-GB: 同一 exclusive_group 的触发任务互斥，启用一个时自动停用同组其它任务
+    # （用于官方「方块对决·命运博弈」与内置「命运博弈」插件只能二选一）。
+    exclusive_group = None
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.default_config['_enabled'] = False
@@ -1512,9 +1516,31 @@ class TriggerTask(BaseTask):
         else:
             return "Disabled"
 
+    def exclusive_group_peers(self):
+        """同互斥组里的其它触发任务。"""
+        group = getattr(self, 'exclusive_group', None)
+        executor = getattr(self, 'executor', None)
+        tasks = getattr(executor, 'trigger_tasks', None) or []
+        if not group:
+            return []
+        return [task for task in tasks
+                if task is not self and getattr(task, 'exclusive_group', None) == group]
+
+    def disable_exclusive_group_peers(self):
+        """停用同互斥组里其它已启用的触发任务，返回被停用的任务列表。"""
+        disabled = []
+        for task in self.exclusive_group_peers():
+            if task.enabled:
+                task.disable()
+                task.config['_enabled'] = False
+                logger.info(f'disabled exclusive trigger task {task} because {self} is enabled')
+                disabled.append(task)
+        return disabled
+
     def enable(self):
         super().enable()
         self.config['_enabled'] = True
+        self.disable_exclusive_group_peers()
 
     def disable(self):
         super().disable()
