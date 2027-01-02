@@ -1,6 +1,6 @@
 # OKWW-GB 更新日志
 
-OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.4.1）+ 本项目的集成修复。
+OKWW-GB = ok-ww 官方版 + stealthfw 隐蔽层（2.0.0）+ 队伍工坊插件（1.4.2）+ 本项目的集成修复。
 
 ## 版本号规则
 
@@ -12,7 +12,17 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.7.00**（上游基线 ok-ww v4.0.7，2027-01-02 更新）
+当前版本：**v4.0.7.01**（上游基线 ok-ww v4.0.7，2027-01-03 修订位更新）
+
+## v4.0.7.01 — 2027-01-03
+
+**内置插件更新（官方基线仍 v4.0.7）：`ok_coco_battle` v3.0.9（重开 / 暂停菜单快速刹停 + 清空角色实例）+ `ok-team-workshop-GB` v1.4.2（工坊列表「已导入 / 将覆盖」状态标注）+ `ok-cloud-pointer-lock` v1.1.0（上游热切换重构：手操显示菜单鼠标、刷新/重连重同步，默认关）。**
+
+- **`ok_coco_battle` v3.0.9（176 文件；仅改 `coco_src/combat_tasks.py`）**：后台 50ms 线程监测物理 ESC 上升沿（脚本自按 ESC 过滤、前台且未暂停才计）与 `executor._last_frame` 纯黑加载屏（32 步长采样、连续 ≥0.35s）；`AutoCombatTask.sleep()` / `next_frame()` 末尾只查两个布尔位，命中后 `reset_auto_combat`（清 `chars` / `freeze_durations` + 脱战状态）并抛 `NotInCombatException`（ESC 后 0.15s 核对 `in_team()[0]`，2s 窗口）；`run_auto_combat` 正常结束也清空 `chars`，下一局按 F 从启动轴第 1 帧开始；不改镜像、不加设置项、不改默认值。新增 `tests/test_combat_fast_abort.py` 10 项 → 插件 14 模块 **215 项**；E2E 新增 `fast_abort` 探针。
+- **`ok-team-workshop-GB` v1.4.2（16 文件；仅改 `WorkshopTab.py`）**：新增 `local_team_import_status` 读本地 `custom_teams/<队伍>/team.json` 对比版本/作者——同版本按钮「已导入」（可重导），本地已有但版本/作者不同悬停提示「本地已有该队伍代码（vX 作者），导入将覆盖」；导入成功后弹窗即时刷新；五语言词条同步；新增 `tests/test_workshop_import_status.py` 3 项 → 工坊 **41 项**。
+- **`ok-cloud-pointer-lock` v1.1.0（4 文件，上游 v1.0.0 → v1.1.0）**：上游 `CloudPointerLockTask.py` +232/-81（热切换桥接重构、手操时临时显示菜单鼠标、刷新/重连自动重同步；脚本名改「云鸣潮视角热切换」）；适配：删 `plugin_updater.py` 与 `install_updater_ui()` 接线、`_enabled` 默认 `False`（桥接初始 `fake` 上游已自带）、保留 MIT `LICENSE`、README 补适配说明；新增宿主单测 `tools/tests/test_ok_cloud_pointer_lock.py` 2 项。
+- **版本号**：`v4.0.7.00` → `v4.0.7.01`（修订位 +1）；`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`（`config.py` patched_sha1 `6531699c…`）、E2E 默认包名/版本、NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.7.01.md 同步；`ok-cube-duel` 未动（WuwaSquareUp-Assistant v1.2.14 的 cube 引擎/数据与规则补丁 rev1 已吸收内容一致，无新规则可吸收）。
+- **文档**：两插件 README/CHANGELOG/总账（coco v3.0.9、工坊 v1.4.2、云视角锁 v1.1.0）；工作流程 §2/§2.1/§13/§13b/§13c/§14/§15/§16 与历史复盘 §65。
 
 ## v4.0.7.00 — 2027-01-02
 

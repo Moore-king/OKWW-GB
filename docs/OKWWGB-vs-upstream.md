@@ -1,7 +1,7 @@
-# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.7.00，2027-01-02 同步官方 v4.0.7 实施轮）
+# OKWW-GB 对原版 ok-ww 的改动总账（v4.0.7.01，2027-01-03 修订位轮：内置插件更新）
 
 > 基线：官方 `ok-ww-win32-China-full-v4.0.7.zip`（2027-01-02 同步；含 v4.0.6）。
-> 本项目版本：**v4.0.7.00**（版本规则：`<官方三段>.<两位修订位>`；2027-01-02 同步官方 v4.0.7，修订位归零；上一已发布 v4.0.5.00：tag `v4.0.5.00`→`7d13d1e`）。
+> 本项目版本：**v4.0.7.01**（版本规则：`<官方三段>.<两位修订位>`；2027-01-03 修订位 +1，官方基线仍 v4.0.7；上一已发布 v4.0.7.00：tag `v4.0.7.00`→`31ac9fd`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
 > 本次实测（2027-01-02 rev7 后口径）：**上游改动文件 22 个（rev5 新增登记 MainWindow.py、imported_tabs.py；rev7 新增 ok/task/task.py、src/task/SquareUpTask.py）；自有新增/替换文件 328 个（`git ls-files working/`
@@ -11,6 +11,7 @@
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
 > **发布状态（2027-01-03 00:58）**：v4.0.7.00 维护者审核通过并已发布（tag `v4.0.7.00` → `31ac9fd`，rev9 发布构建；含内置 ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2 / ok-cube-duel 1.2.6 等）；下文各增补里的「待审核」为当时快照。
+> **v4.0.7.01（2027-01-03，待审核）**：修订位 +1——内置 coco v3.0.9（重开/暂停菜单快速刹停）/ 工坊 v1.4.2（列表已导入标注）/ 云视角锁 v1.1.0（上游热切换重构）；宿主补丁文件无变化（仅 `config.py` 版本行重算）。
 > 本文件是"改了上游什么"的逐文件权威清单，与 `开发者工作流程.md` **§2.1**（一页摘要）/§12、
 > `tools/host_patches/manifest.json` 配套。同步上游后必须按本表核对；`host_patches` 哈希一律 LF 归一口径（`norm_sha`）。
 > 加密发行方案已停用并存档于 `docs/加密发行方案存档-2026-12-24.md`（不在本表范围）。
@@ -26,9 +27,9 @@
 | 首页背景 | 1 jpg | `working/assets/home_background.jpg` | `PROTECTED_SUBPATHS` |
 | 插件头像资源 | 121 png | `working/assets/char_heads/`（根目录 59 张含 Anna.png + circles 1 张 `Baizhi.png` + cards/variants 61 张含 2027-01-01 自 coco-ww v4.0.18 补的 46 张实拍卡面） | `PROTECTED_SUBPATHS`（gitignore，随包发布） |
 | 工坊特性参考图 | 51 png | `working/assets/images/`（coco-ww 角色特性参考图，`coco_annotations.json` 引用） | `PROTECTED_SUBPATHS`（2027-01-02 rev6 补，随包发布） |
-| 内置插件 | 5 个插件 | `working/ok_import/ok_coco_battle`（v3.0.8，内置 176 文件与插件仓一致：镜像 v4.0.19 + 2 新特征模板）；`ok_team_workshop`（v1.4.1 rev2，16 文件，无自更新代码，v4.0.19 定位「刷4C」/老包场景）；`ok_cube_duel`（发布版 1.2.6 = 上游 Ryshcyn/ok-cube-duel v1.2.5 + OKWW-GB 规则补丁 rev1，42 文件，与官方原生任务 `exclusive_group` 互斥，插件页描述注明分工）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件）；`ok_darts`（上游 Ryshcyn/ok-darts v1.0.3 适配版，8 文件，默认关） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后三个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
+| 内置插件 | 5 个插件 | `working/ok_import/ok_coco_battle`（v3.0.9，内置 176 文件与插件仓一致：镜像 v4.0.19 + 2 新特征模板 + 桥接层快速刹停）；`ok_team_workshop`（v1.4.2，16 文件，无自更新代码，v4.0.19 定位「刷4C」/老包场景，列表已导入/将覆盖标注）；`ok_cube_duel`（发布版 1.2.6 = 上游 Ryshcyn/ok-cube-duel v1.2.5 + OKWW-GB 规则补丁 rev1，42 文件，与官方原生任务 `exclusive_group` 互斥，插件页描述注明分工）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.1.0 适配版，4 文件）；`ok_darts`（上游 Ryshcyn/ok-darts v1.0.3 适配版，8 文件，默认关） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后三个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | `tools/` 顶层 13 py + 2 cmd、`host_patches/files/` 21 py + po/mo/清单；`docs/` 9 md（另有 `tools/tests` 18 py、`docs/release-notes` 43 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | `tools/` 顶层 13 py + 2 cmd、`host_patches/files/` 21 py + po/mo/清单；`docs/` 9 md（另有 `tools/tests` 19 py、`docs/release-notes` 44 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（22 个，全部已登记 host_patches）
 
@@ -94,15 +95,15 @@
 - `working/assets/char_heads/` 121 张 png（根目录 59 张含 `Anna.png` + circles 1 张 `Baizhi.png` + cards 49 张（含 46 张实拍卡面）+ variants 12 张）：插件/工坊用角色头像（上游 v3.8.31 整删过，靠保护保住；
   `.gitignore` 排除但打包收集时必须带上）。
 - `working/assets/images/` 51 张 png（`0.png`…`50.png`，3.6MB）：coco-ww 角色特性参考图，`assets/coco_annotations.json` 按裁剪框引用；rev6 补入，工坊角色框旁特性图/头像兜底用。
-- `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB **v1.4.1 rev2** 内置副本（16 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet + vendor/{CustomCharLoader,TeamDetails,TeamVariants,MacroKit,builtin_code_history.json,team_details_i18n} + manifest/CHANGELOG/NOTICE/LICENSE + docs/images 2 张；v1.4.1 已删 `WorkshopExtras.py` 与自更新挂载块、manifest 补 `description`；v4.0.19 同步 `STYLE_FARM`/`farm4c`「刷4C」定位与 `code_scenes` 老包场景；改动记录见插件仓 `docs/对上游coco-ww的改动总账.md`）。
-- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.8 内置副本（176 文件，含 `assets/templates/` 三张 Anna 特征模板 + v4.0.19 两张 `lily_heavy_tale`/`youhu_no_antique`、`src_mirror/src/{char/kits.py,task/kit_switch.py}`（v4.0.19 新增）、`src_mirror/src/task/WWOneTimeTask.py`（rev4 切前台镜像）、`coco_src/` 桥接层（`combat_tasks.py` 含剧情对话界面 F 不开战防护 / `run_cleanup.py` / `keybar_settings.py`，以及 rev2 新增的上游 GUI 适配版 `TableRowDrag.py` / `MatrixAidDialog.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包；改动记录见插件仓 `docs/适配改动总账.md`）。
+- `working/ok_import/ok_team_workshop/`：ok-team-workshop-GB **v1.4.2** 内置副本（16 文件：WorkshopTab/TeamCodePrecheck/TeamCodeCompat/WorkshopNet + vendor/{CustomCharLoader,TeamDetails,TeamVariants,MacroKit,builtin_code_history.json,team_details_i18n} + manifest/CHANGELOG/NOTICE/LICENSE + docs/images 2 张；v1.4.1 已删 `WorkshopExtras.py` 与自更新挂载块、manifest 补 `description`；v4.0.19 同步 `STYLE_FARM`/`farm4c`「刷4C」定位与 `code_scenes` 老包场景；v1.4.2 工坊列表加「已导入 / 将覆盖」状态标注与五语言词条；改动记录见插件仓 `docs/对上游coco-ww的改动总账.md`）。
+- `working/ok_import/ok_coco_battle/`：ok_coco_battle v3.0.9 内置副本（176 文件，含 `assets/templates/` 三张 Anna 特征模板 + v4.0.19 两张 `lily_heavy_tale`/`youhu_no_antique`、`src_mirror/src/{char/kits.py,task/kit_switch.py}`（v4.0.19 新增）、`src_mirror/src/task/WWOneTimeTask.py`（rev4 切前台镜像）、`coco_src/` 桥接层（`combat_tasks.py` 含剧情对话界面 F 不开战防护、v3.0.9 重开/暂停菜单快速刹停 `_GbAbortWatcher` / `run_cleanup.py` / `keybar_settings.py`，以及 rev2 新增的上游 GUI 适配版 `TableRowDrag.py` / `MatrixAidDialog.py`）、`docs/上游同步与宿主适配.md`；与 `github.com/Moore-king/ok_coco_battle` 逐文件一致，仅 `settings.json` 例外；`tools/` 不进包；改动记录见插件仓 `docs/适配改动总账.md`）。
 - `working/ok_import/ok_cube_duel/`：**发布版 1.2.6** = 上游 Ryshcyn/ok-cube-duel v1.2.5 基线（MIT）+ OKWW-GB 适配与规则补丁 rev1 的内置副本（42 文件：`CubeDuelBattleTask.py` + `engine/` + `vision/` + `assets/templates/` + `data/*.npz` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线，不自行更新，随整包更新；rev6 规则补丁 rev1：聚响/共舞计分表、特效骰按所在组合加分、衡平·Ⅹ 按文本比例、律令·Ⅶ 上限 = 敌方阶段生命 //4、深黄/橙红重投概率、`dp_tables.npz` 重算 83,231 B、斩杀优先结算/硬规则；rev7 升 1.2.6 并声明 `exclusive_group = "square_up"`（与官方方块对决任务互斥，本地仓 `ee7539f`）；`manifest.json` description 与任务 description 写明与官方原生任务二选一的分工；改动记录见 `ok-cube-duel/README.md`「🔧 OKWW-GB 适配版说明」「🆚 和官方原生任务怎么选」「🩹 OKWW-GB 规则补丁」；单测 `test_ok_cube_duel_rules.py` 14 项）。
-- `working/ok_import/ok_cloud_pointer_lock/`：上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0（MIT）适配版内置副本（4 文件：`CloudPointerLockTask.py` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线；`_enabled` 默认 `False`、可逆桥接脚本初始 `fake` 模式，保持原版假指针锁定行为；改动记录见 `ok-cloud-pointer-lock/README.md`「🔧 OKWW-GB 适配版说明」）。
+- `working/ok_import/ok_cloud_pointer_lock/`：上游 Ryshcyn/ok-cloud-pointer-lock v1.1.0（MIT）适配版内置副本（4 文件：`CloudPointerLockTask.py` + manifest/README/LICENSE；已删 `plugin_updater.py` 与 `install_updater_ui()` 接线；`_enabled` 默认 `False`、可逆桥接脚本初始 `fake` 模式；v1.1.0 上游含热切换桥接重构/手操临时显示菜单鼠标/刷新重连重同步；改动记录见 `ok-cloud-pointer-lock/README.md`「🔧 OKWW-GB 适配版说明」）。
 - `working/ok_import/ok_darts/`：上游 Ryshcyn/ok-darts v1.0.3（MIT）适配版内置副本（8 文件：`DartsBattleTask.py`、`input_driver.py`、`geometry.py`、`vision.py`、`__init__.py` + manifest/README/LICENSE；`input_driver.py` 云鸣潮后台相对移动改为自持虚拟光标 + `page.mouse.move()`（Playwright 1.65 已移除私有 `Mouse._x/_y/_dispatch`）、补 MIT LICENSE；任务「飞镖自动对局」默认关；改动记录见 `ok-darts/README.md`「OKWW-GB 适配版」；本地仓 `ok-darts` 基线 `b7baba2` + 适配 `69a8521`）。
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
-  `首次使用.txt`、以及仓库侧 `tools/`（顶层 13 py + 2 cmd、`host_patches/` 21 py + po/mo/清单；`tools/tests/` 18 py，均不进包）、`docs/`、`.github/workflows/checks.yml` 等。
+  `首次使用.txt`、以及仓库侧 `tools/`（顶层 13 py + 2 cmd、`host_patches/` 21 py + po/mo/清单；`tools/tests/` 19 py，均不进包）、`docs/`、`.github/workflows/checks.yml` 等。
 
 ### 上游已删除、本项目跟随删除
 - `working/src/task/RahaiBlocksTask.py`、`working/src/task/rahai_blocks.py`（官方 v3.8.39 移除
@@ -119,7 +120,7 @@
 ## 四、config.py 自有内容（host_patches 第 1 条）
 
 除官方内容外包含：
-- `version` 行（由 `upgrade_from_zip.patch_config` 按版本写入，当前 `v4.0.7.00`）；
+- `version` 行（由 `upgrade_from_zip.patch_config` 按版本写入，当前 `v4.0.7.01`）；
 - Moonlight 串流模式整段（查找/命令行/配置组，页面标【未完善·默认停用】，开关暂不生效）；
 - 浏览器串流（云玩加）配置页（标【已停用】，字段不生效）；
 - `global_configs` 追加 `moonlight_config_option`、`browser_stream_config_option`；
@@ -145,7 +146,7 @@
   - 更新索引 `okww-gb-win32-update.json` 的 `full` 指向 `_update.zip`（sha256/size 为 update 包）；
     `publish_release.py`、`sync_mirrors.py` 同时上传 share/update 两个包与索引。
   - `check_release_ready.py` 为明文口径（含反向禁 `okww.enc` / `_enc_boot.pyc`、校验 update 包
-    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7844 条（v4.0.7.00 rev7 包实测；纳入
+    无清单外 app 文件/含 root_files/索引 hash 对应 update 包）；更新清单 7844 条（v4.0.7.00 实测；v4.0.7.01 为内置插件/文档更新，构建后回填实测；纳入
     `working/ok_import/`，排除插件 `settings.json` 与用户数据）；`dist` 只留最新双包 + share
     sha256 + 更新索引。
 - 本地私有加密工具保留在 `tools/`（不入库）；旧加密包已移入 `归档/`（详见存档文档）。

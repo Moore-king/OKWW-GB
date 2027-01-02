@@ -499,6 +499,9 @@ def translate_ui(message):
             "Modified": "修改时间",
             "Action": "操作",
             "Import": "导入",
+            "Imported": "已导入",
+            "Already imported this version. Click to re-import.": "本地已导入该版本，点击可重新导入。",
+            "Local team already has code ({info}). Importing will override it.": "本地已有该队伍代码（{info}），导入将覆盖。",
             "Close": "关闭",
             "Switch to Built In Code": "切换为内置代码",
             "Switch to Imported Code": "切换为导入代码",
@@ -623,6 +626,9 @@ def translate_ui(message):
             "Modified": "修改時間",
             "Action": "操作",
             "Import": "匯入",
+            "Imported": "已匯入",
+            "Already imported this version. Click to re-import.": "本機已匯入此版本，點擊可重新匯入。",
+            "Local team already has code ({info}). Importing will override it.": "本機已有該隊伍程式碼（{info}），匯入將覆蓋。",
             "Close": "關閉",
             "Switch to Built In Code": "切換為內建程式碼",
             "Switch to Imported Code": "切換為匯入程式碼",
@@ -742,6 +748,9 @@ def translate_ui(message):
             "Modified": "更新日時",
             "Action": "操作",
             "Import": "インポート",
+            "Imported": "インポート済み",
+            "Already imported this version. Click to re-import.": "このバージョンはインポート済みです。クリックして再インポートできます。",
+            "Local team already has code ({info}). Importing will override it.": "このチームのコードはローカルにあります（{info}）。インポートすると上書きされます。",
             "Close": "閉じる",
             "Switch to Built In Code": "組み込みコードに切り替え",
             "Switch to Imported Code": "インポートしたコードに切り替え",
@@ -861,6 +870,9 @@ def translate_ui(message):
             "Modified": "수정일",
             "Action": "동작",
             "Import": "가져오기",
+            "Imported": "가져옴",
+            "Already imported this version. Click to re-import.": "이 버전을 이미 가져왔습니다. 클릭하여 다시 가져올 수 있습니다.",
+            "Local team already has code ({info}). Importing will override it.": "이 팀 코드가 이미 로컬에 있습니다({info}). 가져오면 덮어씁니다.",
             "Close": "닫기",
             "Switch to Built In Code": "내장 코드로 전환",
             "Switch to Imported Code": "가져온 코드로 전환",
@@ -980,6 +992,9 @@ def translate_ui(message):
             "Modified": "Modificado",
             "Action": "Acción",
             "Import": "Importar",
+            "Imported": "Importado",
+            "Already imported this version. Click to re-import.": "Ya importaste esta versión. Haz clic para volver a importar.",
+            "Local team already has code ({info}). Importing will override it.": "El equipo local ya tiene código ({info}). Importar lo sobrescribirá.",
             "Close": "Cerrar",
             "Switch to Built In Code": "Cambiar a código integrado",
             "Switch to Imported Code": "Cambiar a código importado",
@@ -1962,6 +1977,41 @@ WORKSHOP_HEAD_SIZE = 26
 WORKSHOP_UNTAGGED = "untagged"
 
 
+def local_team_import_status(code, team_classes):
+    """Compare a workshop code against the local imported team (custom_teams/<key>/team.json).
+
+    Returns ``(exact_match, local_info)``: exact when version matches (case-insensitive,
+    optional leading v) and author matches when both sides have one; ``local_info`` is
+    ``"v<version> <author>"`` for the overwrite tooltip.
+    """
+    try:
+        if len(team_classes) != 3:
+            return False, None
+        folder = get_custom_team_folder(team_classes)
+        if not (folder / "team.json").is_file():
+            return False, None
+        manifest = read_team_manifest(team_classes)
+    except Exception:  # noqa: BLE001 本地队伍目录读不到时不做标注
+        return False, None
+    if not isinstance(manifest, dict):
+        return False, None
+    local_author = str(manifest.get("author") or "").strip()
+    local_version = str(manifest.get("version") or "").strip()
+    code_author = str(code.get("author") or "").strip()
+    code_version = str(code.get("version") or "").strip()
+
+    def _norm_version(value):
+        return value.casefold().lstrip("v")
+
+    exact = bool(
+        local_version and code_version
+        and _norm_version(local_version) == _norm_version(code_version)
+        and (not local_author or not code_author or local_author.casefold() == code_author.casefold())
+    )
+    parts = [p for p in (f"v{local_version}" if local_version else "", local_author) if p]
+    return exact, (" ".join(parts) or None)
+
+
 class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
 
@@ -2227,11 +2277,23 @@ class WorkshopDialog(TranslatedDialog):
             container_layout = QHBoxLayout(container)
             container_layout.setContentsMargins(0, 2, 0, 2)
             container_layout.setAlignment(Qt.AlignCenter)
-            button = Button(self.tr("Import"), variant="primary", parent=container)
-            button.setFixedSize(60, 28)
+            exact_imported, local_info = local_team_import_status(code, self._team_classes(code))
+            btn_text = self.tr("Imported") if exact_imported else self.tr("Import")
+            btn_variant = "secondary" if exact_imported else "primary"
+            button = Button(btn_text, variant=btn_variant, parent=container)
+            button.setFixedSize(66, 28)
+            if exact_imported:
+                button.setToolTip(self.tr("Already imported this version. Click to re-import."))
+            elif local_info:
+                button.setToolTip(self.tr(
+                    "Local team already has code ({info}). Importing will override it.").format(info=local_info))
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
             self.table.setCellWidget(row, 7, container)
+
+    def refresh_import_status(self):
+        """导入成功后刷新列表按钮的「已导入 / 将覆盖」标注。"""
+        self._apply_filter()
 
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
@@ -3391,7 +3453,8 @@ class CharacterCodeTab(CustomTab):
             if error is not None:
                 show_info_bar(parent, str(error), title=self.tr("Workshop Error"), error=True)
                 return
-            self._confirm_and_import(info)
+            if self._confirm_and_import(info) and hasattr(parent, "refresh_import_status"):
+                parent.refresh_import_status()
 
         # 下载也放后台; 等的时候把工坊对话框置灰, 免得连点
         self._set_workshop_busy(True)

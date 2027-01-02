@@ -2,7 +2,7 @@
 
 用法（用宿主内嵌 python 或任意 Python 3.12+）：
     python tools\\tests\\e2e_isolated_host.py
-    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.7.00_share.zip --keep
+    python tools\\tests\\e2e_isolated_host.py --zip dist\\OKWW-GB_v4.0.7.01_share.zip --keep
 
 流程：解压发行包到临时目录 → 写隔离配置（禁止自动开游戏/自动更新/快捷方式）→
 用包内 python.exe 运行探针：按 stealth_main 同样顺序 install/configure/OK.start，
@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.7.00_share.zip"
+DEFAULT_ZIP = ROOT / "dist" / "OKWW-GB_v4.0.7.01_share.zip"
 
 PROBE = r'''
 import json, os, sys, time, traceback
@@ -448,6 +448,23 @@ def run_probe(app):
         except Exception:
             fk['error'] = traceback.format_exc()
         report['fkey_shell'] = fk
+        fa = {}
+        try:
+            import numpy as np
+            from coco_src import combat_tasks as ct
+            base = ct._CocoAutoCombatTask
+            fa['module'] = type(auto).__module__
+            fa['has_helpers'] = all(hasattr(ct, n) for n in (
+                '_gb_is_black_frame', '_gb_fast_abort_check', '_gb_abort_and_reset', '_GbAbortWatcher', '_gb_note_self_esc'))
+            fa['black_zero'] = bool(ct._gb_is_black_frame(np.zeros((64, 64, 3), dtype=np.uint8)))
+            fa['black_bright'] = bool(ct._gb_is_black_frame(np.full((64, 64, 3), 40, dtype=np.uint8)))
+            fa['overrides'] = all(getattr(ct.AutoCombatTask, n) is not getattr(base, n) for n in (
+                'sleep', 'next_frame', 'run_auto_combat', 'send_key', 'send_key_down', 'send_key_up'))
+            fa['flags_clear'] = (auto is not None and getattr(auto, '_gb_abort_combat', True) is False
+                                 and getattr(auto, '_gb_esc_check_pending', True) is False)
+        except Exception:
+            fa['error'] = traceback.format_exc()
+        report['fast_abort'] = fa
         sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
         report["switch_file_initial"] = os.path.isfile(sw)
 
@@ -623,7 +640,7 @@ def main() -> int:
         })
         basic_path.write_text(json.dumps(basic, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "configs" / "main_window.json").write_text(
-            json.dumps({"last_version": "v4.0.7.00"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"last_version": "v4.0.7.01"}, ensure_ascii=False), encoding="utf-8")
         for name in ("plugin_switches.json", "update-settings.json",
                      "CocoAutoCombatTask.json", "CocoFarmEchoTask.json"):
             p = work / "configs" / name
@@ -842,6 +859,11 @@ def main() -> int:
               f"FStartCombatTask shell / AutoCombatTask missing in executor: {fk}")
         check(fk.get("off_delay") == [False, 0.5] and fk.get("on_delay") == [True, 0.7],
               f"FStartCombatTask shell should mirror AutoCombatTask F settings live: {fk}")
+        fa = report.get("fast_abort") or {}
+        check(not fa.get("error"), f"fast abort probe error: {fa.get('error')}")
+        check(fa.get("module") == "coco_src.combat_tasks" and fa.get("has_helpers") and fa.get("black_zero") is True
+              and fa.get("black_bright") is False and fa.get("overrides") is True and fa.get("flags_clear") is True,
+              f"coco fast abort (ESC/black screen) bridge not wired on AutoCombatTask: {fa}")
         eg = report.get("exclusive_guard") or {}
         check(not eg.get("missing") and eg.get("sq_group") == "square_up" and eg.get("cb_group") == "square_up",
               f"SquareUpTask and CubeDuelBattleTask must share exclusive_group: {eg}")

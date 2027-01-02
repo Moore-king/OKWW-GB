@@ -1,9 +1,10 @@
-# OKWW-GB DEVLOG（当前版本 v4.0.7.00；最新在上，版本索引见下）
+# OKWW-GB DEVLOG（当前版本 v4.0.7.01；最新在上，版本索引见下）
 
 <!-- 版本索引（最新在上；详细逐轮见 开发者工作流程-历史复盘.md；发布说明见 docs/release-notes/）
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
+| v4.0.7.01 | 2027-01-03 01:35（实施轮：内置 coco v3.0.9 快速刹停 / 工坊 v1.4.2 已导入标注 / 云视角锁 v1.1.0；待审核） |
 | v4.0.7.00 | 2027-01-03 00:58（**发布轮**：rev9 发布构建 → tag v4.0.7.00 发布 + 三源复核；ok_coco_battle v3.0.8 / 工坊 v1.4.1 Release；工作流程整理）/ 00:36（rev8：改动记录补齐 + 临时文件清理，无代码改动）/ 00:30（rev7：方块对决双任务强制互斥 + ok-cube-duel 1.2.6）/ 2027-01-02 23:40（rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + ok-cube-duel 规则补丁 rev1 + **方块对决双任务互斥 / ok-cube-duel 1.2.6**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
@@ -11,7 +12,15 @@
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
-2027-01-03 00:58 v4.0.7.00 发布轮（维护者 00:42「开发者工作流程整理下，全部审核通过」；发布构建 rev9 + 三仓 Release + 三源同步 + 工作流程整理）：
+2027-01-03 01:35 v4.0.7.01 实施轮（维护者 01:25「都可以开动」：实施上一轮评估的 ① coco 快速刹停、② 云视角锁 1.1.0、③ 工坊已导入标注、④ 评估 Wuwa 新包；待审核，未打 tag/未发布）：
+- **① ok_coco_battle v3.0.8 → v3.0.9（176 文件；仅改 `coco_src/combat_tasks.py`）**：新增「重开 / 暂停菜单快速刹停 + 清空角色实例」——`_GbAbortWatcher` 后台 50ms 线程（物理 ESC 上升沿，脚本自按 ESC 用 send_key/send_key_down/send_key_up 时间窗过滤；非前台/F9 暂停不计）+ 每 200ms 对 `executor._last_frame` 32 步长纯黑采样（`max<12`，连续 ≥0.35s）；`AutoCombatTask.sleep()`/`next_frame()` 末尾只查两个布尔位，ESC 后 0.15s 核对 `in_team()[0]`（2s 窗口）→ `reset_auto_combat`（清 `chars`/`freeze_durations`）+ 抛 `NotInCombatException`；`run_auto_combat` 正常结束清 `chars`/`freeze_durations`；不镜像改动、不加设置项、不改默认值。新增 `tests/test_combat_fast_abort.py` 10 项（14 模块 215 项）；E2E `fast_abort` 探针。
+- **② ok-cloud-pointer-lock v1.0.0 → v1.1.0（4 文件）**：本地仓 `66c68c1` 上游 v1.1.0 基线（zip 原样）→ `679c57e` 适配（删 `plugin_updater.py` 与 `install_updater_ui()` 接线、`_enabled=False`、桥接初始 `fake` 上游已自带、README 适配说明 v1.1.0；MIT LICENSE 保留）。新增宿主单测 `tools/tests/test_ok_cloud_pointer_lock.py` 2 项（manifest/许可、无自更新 + 默认关/初始 fake）。
+- **③ ok-team-workshop-GB v1.4.1 → v1.4.2（16 文件；仅改 `WorkshopTab.py`）**：`local_team_import_status(code, team_classes)`（读 `custom_teams/<队伍>/team.json`，版本忽略大小写与 `v` 前缀、作者任一侧缺失只看版本）→ 同版本按钮「已导入」(`secondary`) + 「本地已导入该版本，点击可重新导入。」；不同版本/作者悬停「本地已有该队伍代码（vX 作者），导入将覆盖。」；`WorkshopDialog.refresh_import_status()` 导入成功后刷新；五语言词条（zh_CN/zh_TW/ja_JP/ko_KR/es_ES）。新增 `tests/test_workshop_import_status.py` 3 项（41 项）。
+- **④ WuwaSquareUp-Assistant v1.2.14 评估**：解包 `程序包.dat` 对比 `wwduel/cube` 引擎/数据——`fatedice_rules.json` 与 `dp_tables.npz` 与本地一致，`scoring.py` 数值（聚响/共舞/特效骰）与已吸收规则补丁 rev1 一致（差异仅注释/风格与有意未搬的 fast/chase、天气码特判）；v1.2.11–1.2.14 更新为配装/后台挂机/信标 OCR 修复（`wardrobe`/`prep`/`routes`/`DuelPolicy.exe`），无新的战斗内规则事实 → `ok-cube-duel` 不动。
+- **⑤ 附加评估**：`ok-plugin-workshop` 1.1.1（插件工坊）与 `ok-team-workshop` 1.1.9 仍不引入（在线商店/自更新与红线冲突；工坊 FStartCompat 与 coco 上游 FKeyStart 重复且 hook 打不中 `coco_src.*`），仅借鉴其快速刹停思路重写进桥接层；`ok-cloud-pointer-lock` 1.1.0 zip 来自用户 Downloads（sha256 `41e20a41…`）。
+- **版本/文档**：宿主 `v4.0.7.00` → `v4.0.7.01`（`working/config.py`、`app.json`、`host_patches/files/config.py` + manifest `config.py` patched_sha1 `6531699c…`、E2E 默认包名/版本）；CHANGELOG/README/NOTICE/PACKAGE/vs-upstream（增补 8）/release-notes/v4.0.7.01.md；ok_coco_battle CHANGELOG/README/总账/上游同步；工坊 CHANGELOG/README/总账；cloud README 适配说明；内置副本同步。
+- **验证/构建**：单测 **360 项**（宿主 104 + 插件 215 + 工坊 41）；五套 E2E；`check_release_ready` 40/40；构建 share/update/index（哈希与提交待回填）。
+（维护者 00:42「开发者工作流程整理下，全部审核通过」；发布构建 rev9 + 三仓 Release + 三源同步 + 工作流程整理）：
 - **发布前收尾（rev9，无功能改动）**：订正 `.gitignore` 中 `cache/` 注释——`cache/playwright` 是 CDP 浏览器持久化资料（`src/user_data_transfer.py` `LOGIN_DIRS`、`browser.py` `user_data_dir`，存登录 Cookies/Local Storage），**用户数据绝不可清理**；订正 CHANGELOG rev8 清理记录措辞。重建 share/update/index，`check_release_ready` **40/40**（首跑 39/40 是 sidecar 未更新，更新后通过）。
 - **清理事故更正（如实记录）**：00:33–00:34 rev8 清理误将 `OKWW-GB/cache`（12.7MB，playwright 登录资料）送回收站；回收站无对应条目，无法恢复（`%TEMP%` 内旧条目仍在，排除回收站被清空）；影响仅本机该 profile 的云鸣潮/浏览器串流登录态，下次启动自动重建目录并需重新登录。已修正 `.gitignore` 误导注释并在工作流程踩坑速查/§5-9 固化「`cache/playwright` 用户数据禁止清理」；最终 rev8 记录（CHANGELOG/历史复盘/记忆）同步更正。
 - **验证（发布轮完整跑）**：单测 **345 项全过**（宿主 102 + 插件 205 + 工坊 38）；插件 205 首跑 keybar `LayerTest` 2 项桌面窗口层级时序失败，单跑该类与整套重跑均 OK（环境敏感项）；五套 E2E 全 PASS（isolated_host / switch_persist / updater_local / updater_window / upgrade_old_release：old v4.0.5.00→v4.0.7.00 ranged+full 均 `hard_diffs=0 soft_diffs=5`，用 rev9 包实测）。

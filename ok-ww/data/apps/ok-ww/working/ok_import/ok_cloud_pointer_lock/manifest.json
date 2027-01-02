@@ -1,9 +1,9 @@
 {
   "file_name": "ok_cloud_pointer_lock",
-  "script_name": "云鸣潮视角锁",
-  "version": "1.0.0",
+  "script_name": "云鸣潮视角热切换",
+  "version": "1.1.0",
   "author": "Ryshcyn",
-  "description": "一键切换云鸣潮「真实鼠标锁定（大世界手动转视角）」与「假指针锁定（后台挂机）」，无需重启、不改原版文件。",
+  "description": "云鸣潮视角锁免重启热切换：随时在「手操 360° 转视角」和「后台自动挂机」之间一键切换，无需重开游戏。",
   "tasks": [
     [
       "CloudPointerLockTask",
