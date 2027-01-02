@@ -2665,3 +2665,169 @@ msgstr "对决"
 
 msgid "The last Duel against {name} was lost or interrupted. Open the challenge page again to wager once more."
 msgstr "上次和{name}的对决输了或中断了。再打开一次挑战详情，才会重新押注。"
+
+# --- 2027-01-02 PluginTab 重做（插件页/侧栏收纳/自定义页内嵌）新增文案 ---
+msgid "Add a plugin from a ZIP file or a GitHub release."
+msgstr "从 ZIP 文件或 GitHub 发行版添加插件。"
+
+msgid "Add from GitHub"
+msgstr "从 GitHub 添加"
+
+msgid "Add from ZIP"
+msgstr "从 ZIP 添加"
+
+msgid "Backup cleanup pending. Restart to retry."
+msgstr "备份清理未完成，请重启后重试。"
+
+msgid "Cancel pending change"
+msgstr "取消待处理操作"
+
+msgid "Check for updates"
+msgstr "检查更新"
+
+msgid "Checking for updates…"
+msgstr "正在检查更新…"
+
+msgid "Delete plugin"
+msgstr "删除插件"
+
+msgid "Delete plugin \"{}\"?"
+msgstr "删除插件“{}”？"
+
+msgid "Deletion staged. Restart to apply."
+msgstr "已暂存删除操作，重启后生效。"
+
+msgid "Disable plugin"
+msgstr "停用插件"
+
+msgid "Disabled: tasks and pages are not loaded until you enable it."
+msgstr "已停用：启用后才会加载它的任务与页面"
+
+msgid "Enable plugin"
+msgstr "启用插件"
+
+msgid "Expand"
+msgstr "展开全宽"
+
+msgid "Failed to disable plugin: {}"
+msgstr "停用插件失败：{}"
+
+msgid "Failed to enable plugin: {}"
+msgstr "启用插件失败：{}"
+
+msgid "Fold to sidebar"
+msgstr "收纳进插件页"
+
+msgid "From GitHub: {}"
+msgstr "来自 GitHub：{}"
+
+msgid "GitHub repository"
+msgstr "GitHub 仓库"
+
+msgid "Hide from sidebar"
+msgstr "从侧边栏收起"
+
+msgid "Hide the plugin list and widen this page"
+msgstr "隐藏插件列表并加宽本页"
+
+msgid "Install plugin"
+msgstr "安装插件"
+
+msgid "Load error: "
+msgstr "加载错误："
+
+msgid "Local import"
+msgstr "本地导入"
+
+msgid "No plugins installed."
+msgstr "尚未安装插件。"
+
+msgid "Open page"
+msgstr "打开独立页面"
+
+msgid "Open this plugin on its own page"
+msgstr "在独立页面中打开此插件"
+
+msgid "Plugin change failed: {}"
+msgstr "插件变更失败：{}"
+
+msgid "Plugin disabled: enable it to load its tasks and pages."
+msgstr "插件已停用：启用后才会加载它的任务与页面。"
+
+msgid "Plugin disabled: {}"
+msgstr "已停用插件：{}"
+
+msgid "Plugin enabled: {}"
+msgstr "已启用插件：{}"
+
+msgid "Plugin installed."
+msgstr "插件已安装。"
+
+msgid "Plugin is up to date."
+msgstr "插件已是最新版本。"
+
+msgid "Plugin list"
+msgstr "插件列表"
+
+msgid "Plugin operation failed: {}"
+msgstr "插件操作失败：{}"
+
+msgid "Plugins"
+msgstr "插件"
+
+msgid "Release asset"
+msgstr "发行附件"
+
+msgid "Restart the application to apply plugin changes."
+msgstr "请重启应用以应用插件变更。"
+
+msgid "Restore layout"
+msgstr "还原布局"
+
+msgid "Search plugins"
+msgstr "搜索插件…"
+
+msgid "Show in sidebar"
+msgstr "显示在侧边栏"
+
+msgid "Show the plugin list again"
+msgstr "再次显示插件列表"
+
+msgid "The plugin pages are not loaded yet."
+msgstr "插件页面尚未加载。"
+
+msgid "The release archive belongs to a different plugin"
+msgstr "此发布压缩包属于其他插件"
+
+msgid "The release archive is not a newer plugin version"
+msgstr "此发布压缩包中的插件版本不是更新版本"
+
+msgid "This plugin currently has its own sidebar entry. Click to list it only in this page."
+msgstr "当前在左侧边栏有独立入口；点击后只在插件页内显示它"
+
+msgid "This plugin declares no visible tasks or custom pages."
+msgstr "该插件没有可见任务或自定义页面。"
+
+msgid "This plugin is currently listed only in this page. Click to show it in the sidebar again."
+msgstr "当前只在插件页内显示（不在左侧边栏）；点击恢复侧边栏入口"
+
+msgid "This plugin page cannot be embedded here. Use “Open page”."
+msgstr "此插件页面无法在此内嵌显示，请用「打开独立页面」。"
+
+msgid "Update available for {}: {}"
+msgstr "{} 有可用更新：{}"
+
+msgid "Update check failed: {}"
+msgstr "检查更新失败：{}"
+
+msgid "Update failed. Restart to restore the previous version."
+msgstr "更新失败，请重启以恢复旧版本。"
+
+msgid "Update staged: {}. Restart to apply."
+msgstr "已暂存更新：{}，重启后生效。"
+
+msgid "Update to {}"
+msgstr "更新至 {}"
+
+msgid "Working…"
+msgstr "正在处理…"

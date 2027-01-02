@@ -3620,19 +3620,3 @@ class CharacterCodeTab(CustomTab):
         if self._has_unsaved_changes():
             self._confirm_discard_changes()
         super().hideEvent(event)
-
-# >>> ok-workshop extras (kept by the self-update merge)
-def _install_workshop_extras():
-    if TEAM_CODE_COMPAT is None:
-        return
-    tab_class = TEAM_CODE_COMPAT.find_tab_class(globals())
-    if tab_class is not None:
-        TEAM_CODE_COMPAT.load_sibling('WorkshopExtras').install(tab_class)
-
-
-try:
-    _install_workshop_extras()
-except Exception as extras_error:  # the page still works without the update button
-    Logger.get_logger(__name__).error('workshop extras install failed', extras_error)
-
-# <<< ok-workshop extras

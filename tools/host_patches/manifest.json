@@ -17,8 +17,8 @@
     {
       "path": "ok/ui/qt/plugins/PluginTab.py",
       "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
-      "patched_sha1": "8b115e087ca708dc819c3311807b28d6736c9633",
-      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2027-01-02 v4.0.7.00 重写: 左右两栏插件页（左 搜索+插件行 / 右 详情: TaskDetail 直接启停+配置、自定义页内嵌+展开全宽+独立页面、启用/停用/更新/删除/取消待生效）；侧边栏收纳（任务型插件默认收纳进本页、每插件 固定/收纳，状态存 configs/plugin_nav.json，隐藏 NavItem + 反射 ImportedTabs.refresh 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）, files/ 副本同步, patched_sha1 重算"
+      "patched_sha1": "4bc9c7b0a976e881ebf89371df878ac18dcb1bea",
+      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2027-01-02 v4.0.7.00 重写: 左右两栏插件页（左 搜索+插件行 / 右 详情: TaskDetail 直接启停+配置、自定义页内嵌+展开全宽+独立页面、启用/停用/更新/删除/取消待生效）；侧边栏收纳（任务型插件默认收纳进本页、每插件 固定/收纳，状态存 configs/plugin_nav.json，隐藏 NavItem + 反射 ImportedTabs.refresh 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 修订: 默认不收纳侧边栏（全部插件保留侧栏入口，收纳为手动可选项）；修 _rebuild_rows 清空后丢失 stretch 导致列表项被拉高；详情页合并「任务 + 自定义页」pill（COCO 4 个自定义页可切换）；全部界面文案改走 og.app.tr（新增 55 条 zh_CN 译文进 ok.po/ok.mo）"
     },
     {
       "path": "ok/core/start_controller.py",
@@ -29,14 +29,14 @@
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.po",
       "base_sha1": "7986660941e77eb20d6d6175e5764b0fbffce8d6",
-      "patched_sha1": "2b285ef3cf994cee84a434e650600b5ed6dc5bb7",
-      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释 | 2026-12-25 v4.0.1.11: 新增提前开放提示已确认译文（713 条） | 2026-12-30 v4.0.3 同步：并入上游新增 100+ 条（主线任务/鼠标锁定/云重启/手动融合/4C 头像选择等）与 5 条文案修订，保留 GB 15 条（游戏未运行提示/BossBook 文案/角色名） | 2027-01-01 v4.0.5 同步：并入上游 v4.0.5 新增/修订条目（培养目标提示等），去掉已废弃的 Cultivation Target requires Simplified Chinese 旧条；保留 GB 15 条 | 2027-01-02 v4.0.7 同步：以 v4.0.5 zip 为基线三方合并（并入 SquareUp 等新文案），保留 GB 15 条（门禁提示/Boss 文案/角色名）"
+      "patched_sha1": "016813ace0165fe651be181cb416a7f9d4bbde4b",
+      "note": "gettext 文案: Auto Start Game When App Starts -> 自动启动游戏(配合门禁语义); 新增 msgid Game is not running. Please start the game manually! -> 游戏未运行，请先手动启动游戏。注意: 设置页标签走 Qt 内嵌 .qm, 本 po 改动只影响 OK.tr() 链路。v3.8.31 同步: 已并入上游新增云游戏 5 条翻译 (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 保留门禁提示语条目, Auto Start msgstr 采用上游口径, base sha1 复核吻合 | 2026-12-24 v4.0.1 同步: 三方合并；取消加密发行 | 2026-12-25 v4.0.1.10 修订位: 仅版本行 v4.0.1.09->v4.0.1.10, files/ 副本同步, patched_sha1 重算 | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 旧序号说明文案改兼容注释 | 2026-12-25 v4.0.1.11: 新增提前开放提示已确认译文（713 条） | 2026-12-30 v4.0.3 同步：并入上游新增 100+ 条（主线任务/鼠标锁定/云重启/手动融合/4C 头像选择等）与 5 条文案修订，保留 GB 15 条（游戏未运行提示/BossBook 文案/角色名） | 2027-01-01 v4.0.5 同步：并入上游 v4.0.5 新增/修订条目（培养目标提示等），去掉已废弃的 Cultivation Target requires Simplified Chinese 旧条；保留 GB 15 条 | 2027-01-02 v4.0.7 同步：以 v4.0.5 zip 为基线三方合并（并入 SquareUp 等新文案），保留 GB 15 条（门禁提示/Boss 文案/角色名） | 2027-01-02 v4.0.7.00 修订: 追加 PluginTab 新版界面 55 条中文译文（ok.mo 重编 866 条含 header, gettext 回读 PASS）"
     },
     {
       "path": "i18n/zh_CN/LC_MESSAGES/ok.mo",
       "base_sha1": "69c2f3ea7bc2b0b8cd3b4f7f0e92ca6debf112bc",
-      "patched_sha1": "c1eed6d01aad9268c707c29eb434e7e22b5b5c7a",
-      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条) | 2026-12-25 v4.0.1.11: 从 ok.po 重编(713 条) | 2026-12-30 v4.0.3 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，742 条，gettext 回读校验 PASS） | 2027-01-01 v4.0.5 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，743 条，gettext 回读校验 PASS） | 2027-01-02 v4.0.7 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，814 条含 header，gettext 回读校验 PASS）"
+      "patched_sha1": "4ec0fe4543f0a7e7f84fd582bd001c2032e2a59f",
+      "note": "ok.po 的编译产物(自写 GNU mo 编译器重建, 686 条, gettext 回读校验 PASS) (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2026-12-20 v3.8.36 同步: 自写编译器(CPython msgfmt 算法)从移植版 po 重编, 编译器以 .59 产物字节级回归 PASS, gettext 回读 PASS | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24 v4.0.1 同步: 合并上游新增条目后重编 mo | 2026-12-24: 增加按 Boss 名选择相关文案 | 2026-12-24: 补 4 个新角色中文名（安娜/莉莉/清宵/锁暝），工坊与宿主一致 | 2026-12-25 v4.0.1.11: 从 ok.po 重编(712 条, 含此前 po 已有但未编入的 2 条) | 2026-12-25 v4.0.1.11: 从 ok.po 重编(713 条) | 2026-12-30 v4.0.3 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，742 条，gettext 回读校验 PASS） | 2027-01-01 v4.0.5 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，743 条，gettext 回读校验 PASS） | 2027-01-02 v4.0.7 同步：按合并后 ok.po 重建（自写 GNU mo 编译器，814 条含 header，gettext 回读校验 PASS） | 2027-01-02 v4.0.7.00 修订: 按追加 55 条后的 ok.po 重编（自写 GNU mo 编译器，866 条含 header，gettext 回读校验 PASS）"
     },
     {
       "path": "ok/util/GlobalConfig.py",

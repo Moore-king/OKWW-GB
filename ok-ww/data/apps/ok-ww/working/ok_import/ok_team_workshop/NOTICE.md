@@ -13,7 +13,7 @@ https://github.com/ok-oldking/ok-wuthering-waves
 修改：复制并重命名页面模块供插件加载；页面标题改为「队伍工坊」；索引和单队伍接口改为公开 GitHub raw 地址；下载优先使用 `rawUrl`；添加插件 manifest、打包与发布流程。
 其余界面与队伍处理逻辑沿用原文件，主程序接口由用户安装的 OK-WW 提供。
 
-兼容层（1.1.2 起）：`TeamCodeCompat.py`、`WorkshopExtras.py` 为本仓库新增代码。
+兼容层（1.1.2 起）：`TeamCodeCompat.py` 为本仓库新增代码（`WorkshopExtras.py` 自更新模块已于 v1.4.1 删除，插件内不包含任何自更新入口）。
 `vendor/CustomCharLoader.py` 复制自同一项目提交 `21829df6` 的 `src/char/CustomCharLoader.py`（该功能最后一个完整版本），仅在宿主删除该模块时作为兜底加载，许可证同上（AGPL-3.0）。
 
 - v1.4.0（2027-01-01）起以 [wk321425/coco-ww](https://github.com/wk321425/coco-ww) v4.0.18 的

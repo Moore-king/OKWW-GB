@@ -9,7 +9,7 @@
 |---|---|---|---|
 | ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.7 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
-| 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.4.0 |
+| 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.4.1（无自更新入口） |
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.7（coco_src 命名空间） |
 | ok-cube-duel 插件 | https://github.com/Ryshcyn/ok-cube-duel | MIT | 随包版本 1.2.5（适配版：移除插件自更新） |
 | ok-cloud-pointer-lock 插件 | https://github.com/Ryshcyn/ok-cloud-pointer-lock | MIT | 随包版本 1.0.0（适配版：移除插件自更新、默认关闭） |
@@ -24,7 +24,7 @@
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
 ②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
-隐蔽层、启动器与文档）；③内置插件（工坊 1.4.0、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0、ok-darts 1.0.3）。
+隐蔽层、启动器与文档）；③内置插件（工坊 1.4.1、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0、ok-darts 1.0.3；均不含自更新入口，只随整包更新）。
 识别模型与其余游戏逻辑保持上游原样。
 
 ## 二、修改记录（相对官方 ok-ww v4.0.7）
@@ -35,7 +35,7 @@
 1. 已登记的上游文件补丁（18 个文件，`tools/host_patches/` 升级自动重打）：
    - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.7.NN`、设置页/配置组适配；
    - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
-   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页左右两栏（右栏复用任务详情/内嵌自定义页、展开全宽）、侧边栏收纳（`configs/plugin_nav.json`）；
+   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页左右两栏（右栏复用任务详情 + 任务/自定义页合并页签、内嵌自定义页、展开全宽）、手动侧边栏收纳（默认全部保留侧边栏，`configs/plugin_nav.json`）；
    - `ok/core/task_manager.py`：已停用插件重启后不再加载、战斗提供者任务替换/还原；
    - `ok/ui/qt/tasks/tasks_page.py`：插件任务页不列重复的插件名分组页签；
    - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；

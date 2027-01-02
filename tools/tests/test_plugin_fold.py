@@ -1,6 +1,7 @@
 """插件页侧边栏收纳（借鉴 ok-plugin-workshop）策略与 apply_plugin_fold 回归。
 
-- 默认策略：只有任务页的插件收纳（folded），带自定义页的插件保留在侧边栏（pinned）；
+- 默认策略：所有插件都保留侧边栏入口（pinned），收纳进插件页只是逐插件可选的 override
+  （2027-01-02 修订：此前默认把纯任务插件收走，维护者反馈真机一开就不见插件页，改回默认不收）；
   逐插件 overrides（pinned/folded）覆盖默认值；坏值忽略；
 - apply_plugin_fold：按策略隐藏/恢复 NavItem，记录 window._gb_folded_nav_keys，
   当前页刚被收走时切回插件页；收起后改 overrides 再应用能恢复显示；
@@ -109,7 +110,7 @@ class PluginFoldTest(unittest.TestCase):
         both = {"tasks": [object()], "custom_tabs": [("HomeTab", "HomeTab")]}
         page_task = {"tasks": [types.SimpleNamespace(visible=True, create_import_page=lambda *_: None)],
                      "custom_tabs": []}
-        self.assertTrue(plugin_tab_mod.default_folded(task_only))
+        self.assertFalse(plugin_tab_mod.default_folded(task_only))
         self.assertFalse(plugin_tab_mod.default_folded(custom_only))
         self.assertFalse(plugin_tab_mod.default_folded(both))
         self.assertFalse(plugin_tab_mod.default_folded(page_task))
@@ -118,11 +119,11 @@ class PluginFoldTest(unittest.TestCase):
     def test_overrides_and_sanitizing(self):
         task_only = {"tasks": [object()]}
         custom_only = {"tasks": [], "custom_tabs": [("WorkshopTab", "CharacterCodeTab")]}
-        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {}), "folded")
-        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {"a": "pinned"}), "pinned")
+        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {}), "pinned")
+        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {"a": "folded"}), "folded")
         self.assertEqual(plugin_tab_mod.plugin_nav_state("b", custom_only, {}), "pinned")
         self.assertEqual(plugin_tab_mod.plugin_nav_state("b", custom_only, {"b": "folded"}), "folded")
-        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {"a": "bad"}), "folded")
+        self.assertEqual(plugin_tab_mod.plugin_nav_state("a", task_only, {"a": "bad"}), "pinned")
 
         self.nav_path.parent.mkdir(parents=True, exist_ok=True)
         self.nav_path.write_text(json.dumps({"overrides": {"ok_cube_duel": "pinned", "x": "weird"}}),
@@ -154,13 +155,21 @@ class PluginFoldTest(unittest.TestCase):
         }
         fake_og = types.SimpleNamespace(task_manager=types.SimpleNamespace(imported_scripts=entries))
         with mock.patch.object(plugin_tab_mod, "og", fake_og):
+            # 默认不收纳：所有插件页都留在侧边栏
             plugin_tab_mod.apply_plugin_fold(window)
-            self.assertEqual(window._gb_folded_nav_keys, {"tasks_page_ok_cube_duel"})
+            self.assertEqual(window._gb_folded_nav_keys, set())
+            for key in keys:
+                self.assertTrue(nav.item(key).isVisible(), key)
+            self.assertGreaterEqual(nav.updated, 1)
+
+            # 手动收纳一个纯任务插件 -> 只隐藏它
+            plugin_tab_mod.save_nav_overrides({"ok_cube_duel": "folded"})
+            plugin_tab_mod.apply_plugin_fold(window)
             self.assertFalse(nav.item("tasks_page_ok_cube_duel").isVisible())
             self.assertTrue(nav.item("tasks_page_ok_coco_battle").isVisible())
             self.assertTrue(nav.item("plugin_home").isVisible())
             self.assertTrue(nav.item("plugin_workshop").isVisible())
-            self.assertGreaterEqual(nav.updated, 1)
+            self.assertEqual(window._gb_folded_nav_keys, {"tasks_page_ok_cube_duel"})
 
             # 当前页正好被收走 -> 切回插件页
             nav._current = "tasks_page_ok_cube_duel"
@@ -174,12 +183,12 @@ class PluginFoldTest(unittest.TestCase):
             self.assertFalse(nav.item("plugin_workshop").isVisible())
             self.assertEqual(window._gb_folded_nav_keys, {"plugin_workshop"})
 
-            # 覆盖清空 -> 回到默认策略
+            # 覆盖清空 -> 回到默认（全部显示）
             plugin_tab_mod.save_nav_overrides({})
             plugin_tab_mod.apply_plugin_fold(window)
-            self.assertFalse(nav.item("tasks_page_ok_cube_duel").isVisible())
+            self.assertTrue(nav.item("tasks_page_ok_cube_duel").isVisible())
             self.assertTrue(nav.item("plugin_workshop").isVisible())
-            self.assertEqual(window._gb_folded_nav_keys, {"tasks_page_ok_cube_duel"})
+            self.assertEqual(window._gb_folded_nav_keys, set())
 
         # 没有 navigation 的窗口（单元测试/独立组件）应安全跳过
         plugin_tab_mod.apply_plugin_fold(types.SimpleNamespace())
