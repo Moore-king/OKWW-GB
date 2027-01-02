@@ -109,7 +109,9 @@ class ImportedTabs(QObject):
     def _add(self, widget, name, icon):
         if not widget.objectName():
             widget.setObjectName(f'plugin_{id(widget)}')
-        self.window.add_page(widget, icon, self.window.app.tr(name), "run")
+        # 插件页面单独归到「插件运行」分组，不和原版页面混在「原版运行」里
+        from ok.ui.qt.MainWindow import SECTION_PLUGIN_RUN
+        self.window.add_page(widget, icon, self.window.app.tr(name), SECTION_PLUGIN_RUN)
 
     def refresh(self):
         if self._closed:

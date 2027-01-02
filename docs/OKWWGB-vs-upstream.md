@@ -4,7 +4,7 @@
 > 本项目版本：**v4.0.7.00**（版本规则：`<官方三段>.<两位修订位>`；2027-01-02 同步官方 v4.0.7，修订位归零；上一已发布 v4.0.5.00：tag `v4.0.5.00`→`7d13d1e`）。
 > 比对口径：`git ls-files` 的 `ok-ww/data/apps/ok-ww/working/` 与官方 zip 同前缀
 > 逐文件比对，内容先做 CRLF→LF 归一；不含 `python/` 运行时与 `__pycache__`/`.pyc`。
-> 本次实测（2027-01-02 21:10 工坊 v1.4.1 移除自更新残留后口径）：**上游改动文件 18 个；自有新增/替换文件 324 个（`git ls-files working/`
+> 本次实测（2027-01-02 21:45 rev3 后口径）：**上游改动文件 20 个（新增登记 MainWindow.py、imported_tabs.py）；自有新增/替换文件 324 个（`git ls-files working/`
 > 中官方 zip 无同名路径者：内置插件 242 个 = coco 172 + 工坊 16 + ok_cube_duel 42 + ok_cloud_pointer_lock 4 + ok_darts 8、stealthfw 25 个、其它 6 个、`assets/images/` 51 张角色特性参考图）+
 > `assets/char_heads/` 121 张（随包且受保护；含 2026-12-24 补的 Anna.png、2026-12-30 补的 `circles/Baizhi.png`、2027-01-01 补的 `cards/` 46 张实拍卡面；合计 445 个跟踪文件）；上游缺失 0 个**
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
@@ -27,11 +27,11 @@
 | 工坊特性参考图 | 51 png | `working/assets/images/`（coco-ww 角色特性参考图，`coco_annotations.json` 引用） | `PROTECTED_SUBPATHS`（2027-01-02 rev6 补，随包发布） |
 | 内置插件 | 5 个插件 | `working/ok_import/ok_coco_battle`（v3.0.7，内置 172 文件与插件仓一致）；`ok_team_workshop`（v1.4.1，16 文件，无自更新代码）；`ok_cube_duel`（上游 Ryshcyn/ok-cube-duel v1.2.5 适配版，42 文件）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.0.0 适配版，4 文件）；`ok_darts`（上游 Ryshcyn/ok-darts v1.0.3 适配版，8 文件，默认关） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后三个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 15 py、`docs/release-notes` 42 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | `tools/` 18 py、`docs/` 9 md（另有 `tools/tests` 16 py、`docs/release-notes` 42 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
-## 二、上游原文件改动（18 个，全部已登记 host_patches）
+## 二、上游原文件改动（20 个，全部已登记 host_patches）
 
-登记表 `tools/host_patches/manifest.json` 共 19 条：18 条针对上游存在文件 + 1 条
+登记表 `tools/host_patches/manifest.json` 共 21 条：20 条针对上游存在文件 + 1 条
 `src/task/GalGameTask.py`（上游 v3.8.39 已删除，按维护者 2026-12-24 要求保留，转为保护文件）。
 每条含 `base_sha1`（官方 zip 内容 LF 归一）与 `patched_sha1`，副本在 `tools/host_patches/files/<path>`。
 
@@ -41,8 +41,8 @@
 | 2 | `i18n/zh_CN/LC_MESSAGES/ok.po` | gettext 文案：Auto Start Game → 自动启动游戏；新增「游戏未运行，请先手动启动游戏」+ BossBook/特异梦魇文案 + 角色名等 15 条；并入上游新增条目（v4.0.3.00：并入上游 v4.0.3 新增 100+ 条与 5 条文案修订） |；**v4.0.5.00**：并入上游新条目、去掉已废弃的「Cultivation Target requires Simplified Chinese」旧条，保留 GB 15 条
 | 3 | `i18n/zh_CN/LC_MESSAGES/ok.mo` | 上条 po 的编译产物（自写 GNU mo 编译器，v4.0.3.00：742 条，gettext 回读通过） |；**v4.0.5.00**：按合并后 po 重建 743 条，gettext 回读 PASS
 | 4 | `ok/core/plugins.py` | 插件启停开关：`plugin_enabled` / `set_plugin_enabled` / `read_plugin_switches` / `forget_plugin_modules`，状态存 `configs/plugin_switches.json`；v4.0.1.13 新增战斗提供者注册表（`register_combat_provider`/`unregister_combat_provider`/`get_combat_providers`，通用契约，宿主不 import 插件代码） |
-| 5 | `ok/ui/qt/plugins/PluginTab.py` | **v4.0.7.00 重写 + 21:05 修订（`4bc9c7b0…`）**：左右两栏插件页（左 搜索+插件行（固定行高+底部 stretch）/ 右 详情：复用 `TaskDetail` 直接启停/触发开关/配置/实时信息）；**任务与自定义页合并一个 pill 条**（任务在前、自定义页在后，自定义页内嵌显示+展开全宽+独立页面；「打开独立页面」按钮仅在选中自定义页时出现）；启用/停用、检查更新/更新到新版/取消待生效、删除集中在右栏头部；**侧边栏收纳改为手动可选**（默认全部插件保留侧边栏入口，每插件「从侧边栏收起 / 显示在侧边栏」，状态存 `configs/plugin_nav.json`，隐藏 `NavItem` + 反射 `ImportedTabs.refresh` 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）；全部文案改走 `og.app.tr`（ok.po/ok.mo 新增 55 条 zh_CN 译文，mo 866 条含 header）。（旧：每卡片加「启用/停用插件」按钮） |
-| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）→ `48`（12-25 反馈 64 仍宽：图标 18px + 左右各 15px 居中）；折叠档 `NavItem` 左右边距对称 `ICON_LEFT=5`、图文间距 `0`，隐藏折叠档滚动条（仍可滚轮）避免占宽裁切/挤偏；角标改叠加图标右上角；展开档图标 `x=15` |
+| 5 | `ok/ui/qt/plugins/PluginTab.py` | **v4.0.7.00 重写 + 21:05 修订 + 21:45 修订 3（`46bcdddc…`）**：**只保留 左侧插件列表（搜索 + 固定行高插件行，底部 stretch）+ 右侧头部操作条**（标题/版本/来源 `本地导入`/描述 + 停用插件/启用插件、从侧边栏收起/显示在侧边栏、打开独立页面（仅带自定义页的插件）、取消待生效、删除插件）；**不内嵌 TaskDetail 设置详情 / 自定义页 / 展开全宽 / 合并页签**（插件功能页本来就在左侧边栏）；**不含任何检查更新 / 更新到新版 / 后台自动检查**（维护者口径：所有插件不允许自动更新，只随整包更新）；插件管理仍含 ZIP / GitHub 安装（staging）、启用/停用、手动收纳（默认全部保留侧边栏，`configs/plugin_nav.json`，反射 `ImportedTabs.refresh` 重应用）；全部文案走 `og.app.tr`（ok.mo）|
+| 6 | `ok/ui/qt/kit/navigation.py` | 左侧导航栏图标档宽度：`COMPACT_WIDTH 60 → 78`（12-14）→ `64`（12-24 反馈 78 偏宽）→ `48`（12-25 反馈 64 仍宽：图标 18px + 左右各 15px 居中）；折叠档 `NavItem` 左右边距对称 `ICON_LEFT=5`、图文间距 `0`，隐藏折叠档滚动条（仍可滚轮）避免占宽裁切/挤偏；角标改叠加图标右上角；展开档图标 `x=15`；**21:45**：栏目右键菜单与移动（`move_item`/`section_items`/`item_section`/`refresh_sections`/`reset_layout`，上移/下移/移动到分组/重置布局）+ 布局持久化函数（`snapshot_nav_layout`/`apply_nav_layout`/`save_nav_layout`/`load_nav_layout`，存 `configs/nav_layout.json`）、空分组自动隐藏（`144c532f…`） |
 | 7 | `ok/core/start_controller.py` | 自动启动游戏门禁 `_may_launch_game`：Basic Options 开关关闭且游戏未运行时 `_do_start` 不代启、提示手动启动；任务内 `start_device` 重启路径不受影响；**v4.0.3.00**：并入上游 `_start_child_session` 子会话已连接重试修复（`AGENT_TIMEOUT_SECONDS`），门禁保留 |；**v4.0.5.00**：并入上游 macOS `_start_macos`/`start_device` macos 分支（不经过 Windows 门禁），GB 门禁保留
 | 8 | `ok/util/GlobalConfig.py` | `Auto Start Game When App Starts` 默认 `False → True`（2026-12-16 维护者要求）；v4.0.1.14：`register_basic_options` 建 Config 前 `_keep_saved_plugin_basic_options()` 把已保存但不在宿主默认里的 Basic Options 键（插件的 悬浮按键框/按键框位置 等）按保存值并进默认并先标 hidden（插件 `add_settings` 加载后覆盖正式元数据）——修启动时 `verify_config` 丢弃插件键并覆盖文件导致每次重启重置插件设置 |
 | 9 | `pyappify/package_apply.py` | `_is_package_file/_top_folder` 支持两级顶层（包根 `OKWW-GB/ok-ww/...`）；`_root_writes` 根级文件写入计划；apply 写 `root_files` + 清理旧根级 + 错位副本清理；成功后推进 `app.json current_version`；并入上游 validate_identity/恢复/严格 manifest |
@@ -55,6 +55,8 @@
 | 16 | `src/task/AutoPickTask.py` | v4.0.1.14：`combat_task()` 按类找不到自动战斗任务时退回 `executor.get_task_by_class_name('AutoCombatTask')`（战斗提供者把宿主 AutoCombatTask 换成 coco_src 任务，类对象不同）；新增 `_check_abyss_start(combat, has_f)` 在 combat 为 None 时返回 False——修「自动拾取开启后被自动关掉」（`'NoneType' object has no attribute 'check_abyss_start'`，触发器异常被 TaskExecutor disable） |
 | 17 | `src/task/BaseCombatTask.py` | v4.0.1.14：`switch_healer_enabled` 在 `owns_switch_healer_config=False` 时按类查 `AutoCombatTask` 失败（同上被 coco 任务替换）→ 加 `get_task_by_class_name('AutoCombatTask')` 兜底，否则宿主任务读不到「Switch to Healer before and after Combat」 |
 | 18 | `src/task/DailyTask.py` | v4.0.1.14：每日任务附加「Teleport and Farm 4C Echo」在 coco 接管（宿主 FarmEchoTask 被换成 `coco_src.combat_tasks.FarmEchoTask`）后 `get_task_by_class(FarmEchoTask)` 返回 None → `.config` / `run_task_by_class` 抛 AttributeError；新增 `farm_echo_task()`（按类找不到时 `executor.get_task_by_class_name('FarmEchoTask')` 兜底）与 `run_farm_echo_task()`（用解析到的实例跑、`info` 共享/还原同 `run_task_by_class`），`validate_additional_tasks` 对 None 容错；`run_additional_tasks` 改走 `run_farm_echo_task`；**v4.0.3.00**：并入上游 `post_init`（`guide.install_target_editor`）与 `game_lang` 判断（CultivationTask 按游戏语言），GB 兜底保留 |；**v4.0.5.00**：并入上游 `mac_foreground` 入口分支与培养目标提示区分（未加载/非简中），GB COCO 兜底保留
+| 19 | `ok/ui/qt/MainWindow.py` | **21:45 新增登记（`acbcc001…`）**：侧边栏分组拆分——原「运行」标题改「原版运行」（`Original Run`）、新增「插件运行」分组（`SECTION_PLUGIN_RUN="plugin_run"`，`Plugin Run`）；接 `navigation.layout_changed` 写 `configs/nav_layout.json`，启动与 `update_imported_tabs` 后回放布局（`_apply_saved_nav_layout`/`_save_nav_layout`/`_nav_layout_path`） |
+| 20 | `ok/ui/qt/plugins/imported_tabs.py` | **21:45 新增登记（`934191fc…`）**：插件贡献的任务页 / 自定义页由 `add_page(..., "run")` 改归 `SECTION_PLUGIN_RUN`（「插件运行」分组） |
 
 ### 已移除的加密专用补丁（2026-12-24 取消加密发行）
 `src/OnnxYolo8Detect.py`、`src/OpenVinoYolo8Detect.py`、`ok/ui/qt/tasks/EditTaskTab.py` 三条
@@ -96,7 +98,7 @@
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
-  `首次使用.txt`、以及仓库侧 `tools/`（18 py + `tools/tests/` 15 py，不进包）、`docs/`、`.github/workflows/checks.yml` 等。
+  `首次使用.txt`、以及仓库侧 `tools/`（18 py + `tools/tests/` 16 py，不进包）、`docs/`、`.github/workflows/checks.yml` 等。
 
 ### 上游已删除、本项目跟随删除
 - `working/src/task/RahaiBlocksTask.py`、`working/src/task/rahai_blocks.py`（官方 v3.8.39 移除

@@ -1,8 +1,13 @@
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QRect, QRectF, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPixmap
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
+                               QSizePolicy, QVBoxLayout, QWidget)
 
+import json
+import os
+from pathlib import Path
+
+from ok import og
 from ok.ui.qt.kit.icons import icon as kit_icon, is_single_color, tinted_icon
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.motion import SlidingIndicator, paint_rounded
@@ -204,6 +209,7 @@ class NavigationView(QWidget):
 
     current_changed = Signal(str)
     compact_changed = Signal(bool)
+    layout_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -211,6 +217,8 @@ class NavigationView(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._items = {}
         self._sections = {}
+        self._default_section = {}
+        self._default_order = []
         self._compact = False
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
@@ -297,6 +305,10 @@ class NavigationView(QWidget):
             box, box_layout, _header = self._sections[section]
             box_layout.addWidget(item)
             box.show()
+            self._default_section[key] = section
+            self._default_order.append(key)
+            item.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            item.customContextMenuRequested.connect(lambda pos, k=key: self._show_item_menu(k, pos))
         return item
 
     def remove_item(self, key: str) -> None:
@@ -306,12 +318,122 @@ class NavigationView(QWidget):
         self._group.removeButton(item)
         if self._indicator.item() is item:
             self._indicator.set_item(self._group.checkedButton(), animate=False)
-        container = item.parentWidget()
         item.setParent(None)
         item.deleteLater()
-        for box, box_layout, _header in self._sections.values():
-            if box is container:
-                box.setVisible(box_layout.count() > 1)
+        self.refresh_sections()
+
+    # --- sidebar layout: move items between sections / reorder (right-click menu) ---
+
+    def section_keys(self) -> list:
+        return list(self._sections)
+
+    def section_title(self, section: str) -> str:
+        entry = self._sections.get(section)
+        if entry is None:
+            return ''
+        header = entry[2]
+        return str(header.property("fullText") or header.text() or section)
+
+    def section_items(self, section: str) -> list:
+        entry = self._sections.get(section)
+        if entry is None:
+            return []
+        _box, layout, _header = entry
+        items = []
+        for index in range(1, layout.count()):
+            widget = layout.itemAt(index).widget()
+            if isinstance(widget, NavItem):
+                items.append(widget.key)
+        return items
+
+    def item_section(self, key: str):
+        item = self._items.get(key)
+        if item is None:
+            return None
+        for section, (box, _layout, _header) in self._sections.items():
+            if item.parentWidget() is box:
+                return section
+        return None
+
+    def refresh_sections(self) -> None:
+        """A section is shown only while it has at least one visible item."""
+        for box, layout, _header in self._sections.values():
+            has_visible = False
+            for index in range(1, layout.count()):
+                widget = layout.itemAt(index).widget()
+                if isinstance(widget, NavItem) and not widget.isHidden():
+                    has_visible = True
+                    break
+            box.setVisible(has_visible)
+
+    def move_item(self, key: str, section: str, before: str = None, emit: bool = True) -> bool:
+        """Move ``key`` into ``section`` before ``before`` (or to its end); reorders inside a section too."""
+        item = self._items.get(key)
+        if item is None or section not in self._sections:
+            return False
+        box, layout, _header = self._sections[section]
+        order = [k for k in self.section_items(section) if k != key]
+        if before in order:
+            order.insert(order.index(before), key)
+        else:
+            order.append(key)
+        for other in order:
+            widget = self._items[other]
+            layout.removeWidget(widget)
+        for index, other in enumerate(order):
+            widget = self._items[other]
+            old_parent = widget.parentWidget()
+            if old_parent is not box:
+                if old_parent is not None and old_parent.layout() is not None:
+                    old_parent.layout().removeWidget(widget)
+                widget.setParent(box)
+            layout.insertWidget(1 + index, widget)
+            widget.show()
+        self.refresh_sections()
+        self.update()
+        if emit:
+            self.layout_changed.emit()
+        return True
+
+    def reset_layout(self, emit: bool = True) -> None:
+        """Put every item back to the section and order it was registered with."""
+        for key in self._default_order:
+            if key in self._items and self._default_section.get(key) in self._sections:
+                self.move_item(key, self._default_section[key], emit=False)
+        if emit:
+            self.layout_changed.emit()
+
+    def _show_item_menu(self, key: str, pos) -> None:
+        item = self._items.get(key)
+        section = self.item_section(key)
+        if item is None or section is None:
+            return
+        items = self.section_items(section)
+        index = items.index(key) if key in items else -1
+
+        def label(text):
+            try:
+                return og.app.tr(text) if getattr(og, 'app', None) is not None else text
+            except Exception:
+                return text
+
+        menu = QMenu(self)
+        up = menu.addAction(label('Move up'))
+        up.setEnabled(index > 0)
+        up.triggered.connect(lambda: self.move_item(key, section, before=items[index - 1]))
+        down = menu.addAction(label('Move down'))
+        down.setEnabled(0 <= index < len(items) - 1)
+        down.triggered.connect(lambda: self.move_item(
+            key, section, before=items[index + 2] if index + 2 < len(items) else None))
+        submenu = menu.addMenu(label('Move to'))
+        for target in self._sections:
+            action = submenu.addAction(self.section_title(target))
+            action.setEnabled(target != section)
+            action.triggered.connect(lambda _checked=False, t=target: self.move_item(key, t))
+        menu.addSeparator()
+        reset = menu.addAction(label('Reset sidebar layout'))
+        reset.triggered.connect(lambda: self.reset_layout())
+        menu.exec(item.mapToGlobal(pos))
 
     def item(self, key: str) -> NavItem:
         return self._items[key]
@@ -411,3 +533,49 @@ class NavigationView(QWidget):
             item.set_compact(not visible)
         for _box, _layout, header in self._sections.values():
             header.setText(header.property("fullText") if visible else "")
+
+
+def snapshot_nav_layout(nav: NavigationView) -> dict:
+    """Current item order per section: {"sections": {"run": [keys...], ...}}."""
+    return {"sections": {section: nav.section_items(section) for section in nav.section_keys()}}
+
+
+def load_nav_layout(path) -> dict:
+    try:
+        raw = json.loads(Path(path).read_text(encoding='utf-8'))
+    except Exception:
+        return {}
+    sections = raw.get("sections") if isinstance(raw, dict) else None
+    if not isinstance(sections, dict):
+        return {}
+    result = {}
+    for section, keys in sections.items():
+        if isinstance(keys, list):
+            result[str(section)] = [str(key) for key in keys if isinstance(key, str)]
+    return {"sections": result}
+
+
+def save_nav_layout(path, layout: dict) -> None:
+    try:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def apply_nav_layout(nav: NavigationView, layout: dict) -> bool:
+    """Apply a saved layout (unknown keys/sections are ignored; new items keep their default)."""
+    sections = (layout or {}).get("sections") or {}
+    if not sections:
+        return False
+    before = snapshot_nav_layout(nav)
+    for section, keys in sections.items():
+        if section not in nav._sections:
+            continue
+        for key in keys:
+            if key in nav._items:
+                nav.move_item(key, section, emit=False)
+    return snapshot_nav_layout(nav) != before

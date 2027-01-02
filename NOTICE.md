@@ -34,11 +34,12 @@
 
 1. 已登记的上游文件补丁（18 个文件，`tools/host_patches/` 升级自动重打）：
    - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.7.NN`、设置页/配置组适配；
-   - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
-   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页左右两栏（右栏复用任务详情 + 任务/自定义页合并页签、内嵌自定义页、展开全宽）、手动侧边栏收纳（默认全部保留侧边栏，`configs/plugin_nav.json`）；
+   - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（872 条含 header，含 GB 自有提示与插件页/侧边栏文案）；
+   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页＝左侧插件列表 + 右侧操作条（停用/启用、从侧边栏收起/显示、打开独立页面、取消待生效、删除；不内嵌设置详情、不含任何更新检查或更新入口——插件只随整包更新）、手动侧边栏收纳（默认全部保留侧边栏，`configs/plugin_nav.json`）；
    - `ok/core/task_manager.py`：已停用插件重启后不再加载、战斗提供者任务替换/还原；
    - `ok/ui/qt/tasks/tasks_page.py`：插件任务页不列重复的插件名分组页签；
-   - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；
+   - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；栏目右键移动（上移/下移/移动到分组/重置布局，`configs/nav_layout.json`）、空分组自动隐藏；
+   - `ok/ui/qt/MainWindow.py`、`ok/ui/qt/plugins/imported_tabs.py`：侧边栏「原版运行 / 插件运行」分组与布局记忆、插件页面归入插件运行分组；
    - `ok/core/start_controller.py`、`ok/util/GlobalConfig.py`：自动启动游戏门禁与默认值；
    - `pyappify/package_apply.py`、`pyappify/package_range.py`：更新器适配多层外壳/根级文件、
      向独立更新窗口报告阶段/文件进度与失败回滚结果、增量下载进度回调；

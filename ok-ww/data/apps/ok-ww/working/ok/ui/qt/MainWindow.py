@@ -1,5 +1,6 @@
 import os
 import threading
+from pathlib import Path
 
 import pyappify
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, QTimer, Signal
@@ -52,6 +53,7 @@ from ok.util.logger import Logger
 logger = Logger.get_logger(__name__)
 
 SECTION_RUN = "run"
+SECTION_PLUGIN_RUN = "plugin_run"
 SECTION_GAME = "game"
 SECTION_DEVELOP = "develop"
 
@@ -109,10 +111,12 @@ class MainWindow(KitWindow):
 
         self.navigation = NavigationView()
         kit_theme.install(self.navigation)
-        self.navigation.add_section(SECTION_RUN, QCoreApplication.translate("MainWindow", "Run"))
+        self.navigation.add_section(SECTION_RUN, self.app.tr('Original Run'))
+        self.navigation.add_section(SECTION_PLUGIN_RUN, self.app.tr('Plugin Run'))
         self.navigation.add_section(SECTION_GAME, QCoreApplication.translate("MainWindow", "Game"))
         self.navigation.add_section(SECTION_DEVELOP, QCoreApplication.translate("MainWindow", "Develop"))
         self.navigation.current_changed.connect(lambda key: self.switch_to(self._pages[key]))
+        self.navigation.layout_changed.connect(self._save_nav_layout)
         self.navigation.compact_changed.connect(self._save_navigation_state)
         self.stack = AnimatedStackedWidget(Qt.Orientation.Vertical)
         # The run bar is a toolbar fused to the title bar, so the executor state is always in view.
@@ -195,6 +199,7 @@ class MainWindow(KitWindow):
         # Initial load of imported tabs
         self.update_imported_tabs()
         communicate.task_list_updated.connect(self.update_imported_tabs)
+        QTimer.singleShot(0, self._apply_saved_nav_layout)
 
         # Resolve this launch from local metadata; Windows migration runs in
         # ScheduleTaskTab's worker so COM cannot block window construction.
@@ -289,6 +294,30 @@ class MainWindow(KitWindow):
         communicate.global_config.connect(self.goto_global_config)
 
         logger.info('main window __init__ done')
+
+    # --- sidebar layout (user data: configs/nav_layout.json; right-click a sidebar item to move it) ---
+
+    @staticmethod
+    def _nav_layout_path():
+        from ok.core.script_packager import get_ok_import_folder
+        return Path(get_ok_import_folder()).resolve().parent / 'configs' / 'nav_layout.json'
+
+    def _apply_saved_nav_layout(self):
+        try:
+            from ok.ui.qt.kit.navigation import apply_nav_layout, load_nav_layout
+            layout = load_nav_layout(self._nav_layout_path())
+            if layout:
+                apply_nav_layout(self.navigation, layout)
+                self.navigation.refresh_sections()
+        except Exception as error:
+            logger.error('Failed to apply sidebar layout', error)
+
+    def _save_nav_layout(self):
+        try:
+            from ok.ui.qt.kit.navigation import save_nav_layout, snapshot_nav_layout
+            save_nav_layout(self._nav_layout_path(), snapshot_nav_layout(self.navigation))
+        except Exception as error:
+            logger.error('Failed to save sidebar layout', error)
 
     # --- pages ----------------------------------------------------------------
 
@@ -475,6 +504,8 @@ class MainWindow(KitWindow):
         if not hasattr(self, '_imported_tab_controller'):
             self._imported_tab_controller = ImportedTabs(self)
         self._imported_tab_controller.refresh()
+        if hasattr(self, 'navigation') and hasattr(self, '_nav_layout_path'):
+            self._apply_saved_nav_layout()
 
     def _add_plugin_tab(self):
         if self.config.get('plugin', False):

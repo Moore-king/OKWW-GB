@@ -254,7 +254,7 @@ def run_probe(app):
                 kb["settings_page_error"] = repr(exc)
             STATE["home"] = home
             STATE["bar"] = bar
-        # ---- 插件页（v4.0.7.00）：侧边栏收纳 + 右栏 TaskDetail/内嵌自定义页 + 展开全宽 ----
+        # ---- 插件页（v4.0.7.00 rev3）：左列插件 + 右头部操作条（无内嵌详情、无更新入口）；侧边栏分组 ----
         ptp2 = {"folded_nav": sorted(getattr(win, "_gb_folded_nav_keys", ()) or ())}
         nav = getattr(win, "navigation", None)
         def _nav_hidden(key):
@@ -265,6 +265,14 @@ def run_probe(app):
         ptp2["hidden_flags"] = {k: _nav_hidden(k) for k in ("tasks_page_ok_cube_duel", "tasks_page_ok_darts",
                                                              "tasks_page_ok_cloud_pointer_lock",
                                                              "tasks_page_ok_coco_battle")}
+        try:
+            ptp2["sections"] = {
+                "run": list(nav.section_items("run")),
+                "plugin_run": list(nav.section_items("plugin_run")),
+                "titles": {k: nav.section_title(k) for k in nav.section_keys()},
+            }
+        except Exception:
+            ptp2["sections"] = {"error": traceback.format_exc()}
         try:
             tab = win.plugin_tab
             def _shot(name):
@@ -279,70 +287,47 @@ def run_probe(app):
                     tab.grab().save(os.path.join(folder, name + ".png"))
                 except Exception:
                     pass
+            ptp2["no_detail"] = {"has_task_detail": hasattr(tab, "task_detail"),
+                                 "has_detail_stack": hasattr(tab, "detail_stack"),
+                                 "has_update_btn": hasattr(tab, "hdr_update_btn"),
+                                 "has_task_tabs": hasattr(tab, "task_tabs")}
             tab.select_plugin("ok_cube_duel")
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.04)
-            ptp2["cube"] = {"stack_index": tab.detail_stack.currentIndex(),
-                            "task": type(tab.task_detail.task).__name__ if tab.task_detail.task is not None else None,
-                            "is_trigger": bool(tab.task_detail.is_trigger),
-                            "title": tab.hdr_title.text(),
+            ptp2["cube"] = {"title": tab.hdr_title.text(),
                             "fold_text": tab.hdr_fold_btn.text(),
                             "fold_visible": not tab.hdr_fold_btn.isHidden(),
                             "open_visible": not tab.hdr_open_btn.isHidden(),
                             "toggle_text": tab.hdr_toggle_btn.text(),
-                            "search_placeholder": tab.search_edit.placeholderText()}
+                            "search_placeholder": tab.search_edit.placeholderText(),
+                            "header_visible": not tab.plugin_header_card.isHidden()}
             _shot("plugin_cube")
             tab.select_plugin("ok_team_workshop")
-            for _ in range(8):
-                QApplication.processEvents(); time.sleep(0.05)
-            emb = tab._embedded_widget
-            ptp2["workshop"] = {"stack_index": tab.detail_stack.currentIndex(),
-                                "embedded_type": type(emb).__name__ if emb is not None else None,
-                                "in_stack_while_embedded": bool(emb is not None and win.stack.indexOf(emb) >= 0),
+            for _ in range(6):
+                QApplication.processEvents(); time.sleep(0.04)
+            ptp2["workshop"] = {"title": tab.hdr_title.text(),
                                 "open_visible": not tab.hdr_open_btn.isHidden(),
-                                "expand_visible": not tab.hdr_expand_btn.isHidden(),
                                 "fold_visible": not tab.hdr_fold_btn.isHidden()}
             _shot("plugin_workshop")
-            tab.hdr_expand_btn.click()
-            for _ in range(4):
-                QApplication.processEvents(); time.sleep(0.03)
-            ptp2["workshop"]["left_hidden_full"] = bool(tab.left_panel.isHidden())
-            _shot("plugin_workshop_full")
-            tab.hdr_back_btn.click()
-            for _ in range(4):
-                QApplication.processEvents(); time.sleep(0.03)
-            ptp2["workshop"]["left_restored"] = not tab.left_panel.isHidden()
-            tab.select_plugin("ok_cube_duel")
-            for _ in range(5):
-                QApplication.processEvents(); time.sleep(0.04)
-            ptp2["workshop"]["returned_to_stack"] = bool(emb is not None and win.stack.indexOf(emb) >= 0)
-            ptp2["workshop"]["embed_cleared"] = tab._embedded_widget is None
-            # 任务 + 自定义页合并 pill：COCO（3 个任务 + 4 个自定义页）
             tab.select_plugin("ok_coco_battle")
-            for _ in range(8):
-                QApplication.processEvents(); time.sleep(0.05)
-            tab_keys = sorted((tab.task_tabs._items or {}).keys(), key=lambda s: int(s))
-            coco = {"tab_count": len(tab_keys),
-                    "tabs": [tab.task_tabs._items[k].text() for k in tab_keys],
-                    "stack_index": tab.detail_stack.currentIndex()}
-            task_count = len(tab._current_tasks)
-            if len(tab_keys) > task_count:
-                page_key = tab_keys[task_count]
-                tab.task_tabs._items[page_key].click()
-                for _ in range(6):
-                    QApplication.processEvents(); time.sleep(0.05)
-                emb2 = tab._embedded_widget
-                coco["page_index"] = int(page_key)
-                coco["page_stack_index"] = tab.detail_stack.currentIndex()
-                coco["page_embedded_type"] = type(emb2).__name__ if emb2 is not None else None
-                coco["page_expand_visible"] = not tab.hdr_expand_btn.isHidden()
-                coco["page_in_stack"] = bool(emb2 is not None and win.stack.indexOf(emb2) >= 0)
-                tab.task_tabs._items[tab_keys[0]].click()
+            for _ in range(6):
+                QApplication.processEvents(); time.sleep(0.04)
+            ptp2["coco"] = {"title": tab.hdr_title.text(),
+                            "open_visible": not tab.hdr_open_btn.isHidden(),
+                            "fold_visible": not tab.hdr_fold_btn.isHidden()}
+            # 「打开独立页面」：COCO → 它自己的侧栏页面（任务页）
+            target = None
+            if not tab.hdr_open_btn.isHidden():
+                tab.hdr_open_btn.click()
                 for _ in range(5):
-                    QApplication.processEvents(); time.sleep(0.05)
-                coco["back_to_task_stack"] = tab.detail_stack.currentIndex()
-                coco["back_to_task_embed_cleared"] = tab._embedded_widget is None
-            ptp2["coco_combined"] = coco
+                    QApplication.processEvents(); time.sleep(0.04)
+                cur = win.stack.currentWidget()
+                target = cur.objectName() if cur is not None else None
+                win.switch_to(tab)
+                for _ in range(4):
+                    QApplication.processEvents(); time.sleep(0.04)
+            ptp2["open_target"] = target
+            # 列表布局：末尾 stretch 还在 + 行固定高度
             try:
                 last_item = tab.list_layout.itemAt(tab.list_layout.count() - 1)
                 row_policies = {ns: str(row.sizePolicy().verticalPolicy().name) for ns, row in tab._rows.items()}
@@ -354,8 +339,7 @@ def run_probe(app):
             tab.select_plugin("ok_darts")
             for _ in range(5):
                 QApplication.processEvents(); time.sleep(0.04)
-            ptp2["darts"] = {"stack_index": tab.detail_stack.currentIndex(),
-                             "task": type(tab.task_detail.task).__name__ if tab.task_detail.task is not None else None,
+            ptp2["darts"] = {"title": tab.hdr_title.text(),
                              "fold_text": tab.hdr_fold_btn.text(),
                              "nav_hidden_before": _nav_hidden("tasks_page_ok_darts")}
             _shot("plugin_darts")
@@ -373,9 +357,43 @@ def run_probe(app):
                 ptp2["nav_file"] = json.load(open(os.path.join(WORK, "configs", "plugin_nav.json"), encoding="utf-8"))
             except Exception as exc:
                 ptp2["nav_file_error"] = repr(exc)
+            # 侧边栏栏目右键移动：把「命运博弈」任务页移到「游戏」分组，落盘后再重置布局
+            cube_key = "tasks_page_ok_cube_duel"
+            moved = nav.move_item(cube_key, "game")
+            ptp2["move"] = {"moved": bool(moved), "section": nav.item_section(cube_key)}
+            try:
+                ptp2["move"]["file"] = json.load(open(os.path.join(WORK, "configs", "nav_layout.json"), encoding="utf-8"))
+            except Exception as exc:
+                ptp2["move"]["file_error"] = repr(exc)
+            nav.reset_layout()
+            ptp2["move"]["reset_section"] = nav.item_section(cube_key)
+            ptp2["move"]["reset_order_ok"] = nav.section_items("plugin_run")[:1] == ["tasks_page_ok_cloud_pointer_lock"]
         except Exception:
             ptp2["error"] = traceback.format_exc()
         report["plugin_tab_ui"] = ptp2
+        # ---- 按 F 开始战斗：隐藏兼容壳 FStartCombatTask 读取「自动战斗」实时设置 ----
+        fk = {}
+        try:
+            ex = og.executor
+            shell = next((t for t in list(ex.trigger_tasks) if type(t).__name__ == 'FStartCombatTask'), None)
+            auto = ex.get_task_by_class_name('AutoCombatTask')
+            fk['shell'] = type(shell).__name__ if shell is not None else None
+            fk['auto'] = type(auto).__name__ if auto is not None else None
+            if shell is not None and auto is not None:
+                key_on, key_delay = '按 F 开始战斗', 'F 之后等待(秒)'
+                old_on = auto.config.get(key_on, True)
+                old_delay = auto.config.get(key_delay, 0.0)
+                auto.config[key_on] = False
+                auto.config[key_delay] = 0.5
+                fk['off_delay'] = [bool(shell.enabled), float(shell.f_start_delay)]
+                auto.config[key_on] = True
+                auto.config[key_delay] = 0.7
+                fk['on_delay'] = [bool(shell.enabled), float(shell.f_start_delay)]
+                auto.config[key_on] = old_on
+                auto.config[key_delay] = old_delay
+        except Exception:
+            fk['error'] = traceback.format_exc()
+        report['fkey_shell'] = fk
         sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
         report["switch_file_initial"] = os.path.isfile(sw)
 
@@ -688,6 +706,23 @@ def main() -> int:
               "workshop host team-code hook should be disabled")
         ptu = report.get("plugin_tab_ui") or {}
         check(not ptu.get("error"), f"plugin tab ui probe error: {ptu.get('error')}")
+        sec = ptu.get("sections") or {}
+        run_items = sec.get("run") or []
+        plugin_items = sec.get("plugin_run") or []
+        titles = sec.get("titles") or {}
+        check(not sec.get("error"), f"sidebar sections probe error: {sec.get('error')}")
+        check("TasksPage" in run_items and "tasks_page_ok_cube_duel" not in run_items
+              and "tasks_page_ok_darts" not in run_items,
+              f"original Run section should only hold host pages: {run_items}")
+        check(all(k in plugin_items for k in ("tasks_page_ok_cloud_pointer_lock", "tasks_page_ok_cube_duel",
+                                              "tasks_page_ok_darts", "tasks_page_ok_coco_battle"))
+              and "TasksPage" not in plugin_items,
+              f"plugin pages should sit in the Plugin Run section: {plugin_items}")
+        check(titles.get("run") == "原版运行" and titles.get("plugin_run") == "插件运行",
+              f"sidebar section titles should be zh_CN: {titles}")
+        nd = ptu.get("no_detail") or {}
+        check(all(v is False for v in nd.values()),
+              f"plugin page must not embed task detail / update entry: {nd}")
         check(ptu.get("folded_nav") == [],
               f"no plugin should be folded from the sidebar by default: {ptu.get('folded_nav')}")
         hf = ptu.get("hidden_flags") or {}
@@ -695,33 +730,20 @@ def main() -> int:
                                                "tasks_page_ok_cloud_pointer_lock", "tasks_page_ok_coco_battle")),
               f"all plugin pages should stay on the sidebar by default: {hf}")
         cube_ui = ptu.get("cube") or {}
-        check(cube_ui.get("stack_index") == 0 and cube_ui.get("task") == "CubeDuelBattleTask"
-              and cube_ui.get("is_trigger") is True and cube_ui.get("fold_visible") is True
-              and cube_ui.get("open_visible") is False,
-              f"plugin detail should embed TaskDetail for task plugins: {cube_ui}")
-        check(cube_ui.get("toggle_text") == "停用插件" and cube_ui.get("search_placeholder") == "搜索插件…"
-              and cube_ui.get("fold_text") == "从侧边栏收起",
-              f"plugin page labels should be localized to zh_CN: {cube_ui}")
+        check(cube_ui.get("title") == "命运博弈" and cube_ui.get("fold_visible") is True
+              and cube_ui.get("open_visible") is False and cube_ui.get("header_visible") is True
+              and cube_ui.get("fold_text") == "从侧边栏收起"
+              and cube_ui.get("toggle_text") == "停用插件" and cube_ui.get("search_placeholder") == "搜索插件…",
+              f"plugin page header/actions (localized, no detail) wrong: {cube_ui}")
         ws = ptu.get("workshop") or {}
-        check(ws.get("stack_index") == 1 and ws.get("embedded_type") == "CharacterCodeTab"
-              and ws.get("in_stack_while_embedded") is False,
-              f"plugin detail should embed custom tab pages: {ws}")
-        check(ws.get("open_visible") is True and ws.get("expand_visible") is True
-              and ws.get("fold_visible") is True,
-              f"embedded custom page buttons: {ws}")
-        check(ws.get("left_hidden_full") is True and ws.get("left_restored") is True,
-              f"full-width focus toggle: {ws}")
-        check(ws.get("returned_to_stack") is True and ws.get("embed_cleared") is True,
-              f"embedded page should be restored when leaving the plugin: {ws}")
-        coco_c = ptu.get("coco_combined") or {}
-        check(coco_c.get("tab_count") == 7 and coco_c.get("stack_index") == 0,
-              f"coco detail should list tasks and custom pages in one pill strip: {coco_c}")
-        check(coco_c.get("page_index") == 3 and coco_c.get("page_stack_index") == 1
-              and coco_c.get("page_embedded_type") in ("HomeTab", "DashboardTab", "EndgameTab", "AxisRecorderTab")
-              and coco_c.get("page_expand_visible") is True and coco_c.get("page_in_stack") is False,
-              f"coco custom page should embed when its pill is selected: {coco_c}")
-        check(coco_c.get("back_to_task_stack") == 0 and coco_c.get("back_to_task_embed_cleared") is True,
-              f"selecting a task pill should restore the task detail: {coco_c}")
+        check(ws.get("title") == "队伍工坊" and ws.get("open_visible") is True and ws.get("fold_visible") is True,
+              f"workshop header actions: {ws}")
+        coco_ui = ptu.get("coco") or {}
+        check(coco_ui.get("title") == "COCO 战斗与打本" and coco_ui.get("open_visible") is True
+              and coco_ui.get("fold_visible") is True,
+              f"coco header actions: {coco_ui}")
+        check(ptu.get("open_target") == "tasks_page_ok_coco_battle",
+              f"open page should jump to the plugin's own sidebar page: {ptu.get('open_target')}")
         lst = ptu.get("list") or {}
         check(lst.get("stretch") is True,
               f"plugin list should end with a stretch so rows keep their height: {lst}")
@@ -729,16 +751,29 @@ def main() -> int:
         check(bool(rp) and all(v == "Fixed" for v in rp.values()),
               f"plugin rows should have a fixed vertical size policy: {lst}")
         darts_ui = ptu.get("darts") or {}
-        check(darts_ui.get("stack_index") == 0 and darts_ui.get("task") == "DartsBattleTask"
+        check(darts_ui.get("title") == "飞镖自动对局"
               and darts_ui.get("nav_hidden_before") is False
               and darts_ui.get("fold_text") == "从侧边栏收起",
-              f"ok_darts plugin detail / nav visible by default: {darts_ui}")
+              f"ok_darts header / nav visible by default: {darts_ui}")
         check(darts_ui.get("nav_hidden_after_fold") is True
               and darts_ui.get("fold_text_after_fold") == "显示在侧边栏"
               and darts_ui.get("nav_hidden_after_pin") is False,
               f"manual fold/pin toggle should hide and show the nav item: {darts_ui}")
         check((ptu.get("nav_file") or {}).get("overrides", {}).get("ok_darts") == "pinned",
               f"fold/pin overrides should persist in configs/plugin_nav.json: {ptu.get('nav_file')}")
+        mv = ptu.get("move") or {}
+        check(mv.get("moved") is True and mv.get("section") == "game",
+              f"sidebar item should move to another section: {mv}")
+        check(("tasks_page_ok_cube_duel" in ((mv.get("file") or {}).get("sections", {}).get("game") or [])),
+              f"moved sidebar layout should be saved in configs/nav_layout.json: {mv}")
+        check(mv.get("reset_section") == "plugin_run" and mv.get("reset_order_ok") is True,
+              f"reset sidebar layout should restore default sections/order: {mv}")
+        fk = report.get("fkey_shell") or {}
+        check(not fk.get("error"), f"fkey shell probe error: {fk.get('error')}")
+        check(fk.get("shell") == "FStartCombatTask" and fk.get("auto") == "AutoCombatTask",
+              f"FStartCombatTask shell / AutoCombatTask missing in executor: {fk}")
+        check(fk.get("off_delay") == [False, 0.5] and fk.get("on_delay") == [True, 0.7],
+              f"FStartCombatTask shell should mirror AutoCombatTask F settings live: {fk}")
         check(report.get("coco_tabs") == ["AxisRecorderTab", "DashboardTab", "EndgameTab", "HomeTab"],
               f"coco tabs: {report.get('coco_tabs')}")
         check(report.get("workshop_tabs") == ["CharacterCodeTab"], f"workshop tabs: {report.get('workshop_tabs')}")

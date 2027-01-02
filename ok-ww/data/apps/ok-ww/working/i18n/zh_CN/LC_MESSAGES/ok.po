@@ -2831,3 +2831,22 @@ msgstr "更新至 {}"
 
 msgid "Working…"
 msgstr "正在处理…"
+
+# --- 2027-01-02 侧边栏分组（原版运行/插件运行）与右键移动栏目 ---
+msgid "Original Run"
+msgstr "原版运行"
+
+msgid "Plugin Run"
+msgstr "插件运行"
+
+msgid "Move up"
+msgstr "上移"
+
+msgid "Move down"
+msgstr "下移"
+
+msgid "Move to"
+msgstr "移动到"
+
+msgid "Reset sidebar layout"
+msgstr "重置侧边栏布局"
