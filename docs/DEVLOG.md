@@ -25,6 +25,7 @@
 - **图二 F 防护实测**：对维护者给的夜之城 NPC 对话截图（1920×1080）放大到 3840×2160 做模板匹配：`btn_auto_play_dialog` 0.995、`btn_dialog_eye` 0.986（阈值 0.75 命中；`btn_dialog_close` 0.444 未命中，但前两枚已足够触发防护）；原分辨率（缩放 0.5）下 0.960 / 0.922 仍命中。
 - **工坊场景分类口径**：矩阵/深塔/海墟/刷4C/通用 五项来自上游 coco-ww v4.0.19 `src/char/TeamDetails.py` `SCENES`（`matrix/tower/wastes/farm4c/general`）；「未标注」来自上游 `CharacterCodeTab.py` 筛选的 `Untagged`（`WORKSHOP_UNTAGGED`，没有场景标记的老包/未填配置）；工坊只照搬，无自有场景分类。定位列（椰果/进阶/轮椅/海墟上半/刷4C）同样来自上游 `STYLES`。
 - **构建/文档**：CHANGELOG（rev6 小节）、NOTICE（cube 规则补丁 rev1）、README、PACKAGE、vs-upstream、release-notes（1500 字内改写 cube 句）；内置副本与本地仓 `diff -rq` 零差异。
+- **构建**：同号重建 dist 四文件——share `OKWW-GB_v4.0.7.00_share.zip` **325,632,605 B** sha256 `591368f51509064608cf9d7dc994682193613729493d8934ced573d396009a3e` + sidecar 95 B；update **325,629,876 B** sha256 `d0ccf3913aeda494646d88874460030350a9324dff3753633dd0d6ffc84cd557`；index **4,050 B**（notes 1494 字）；zip 实测 share 7908 / update 7899 条目、manifest 7844 / root_files 52；五套 E2E 全 PASS；`check_release_ready` 40/40（首跑 38/40 因发行说明含内部词「补丁」→ 改「含规则修正」重编）。
 2027-01-02 23:00 v4.0.7.00 同号重建 rev5（维护者 22:33：群里反馈的人在夜之城副本；「这个可以修复的，要我给你提供什么图片吗？」；原版 coco-ww 更新 v4.0.19；要求完整重讲三个方块对决方案；待审核，未打 tag/未发布）：
 - **F 对话防护（修复夜之城副本过剧情按 F 自动攻击）**：`coco_src/combat_tasks.py` 桥接 AutoCombatTask 覆盖 `should_start_combat_by_key`：有新 F（`pressed > _f_consumed`）且检测到对话/剧情界面（宿主模板 `btn_dialog_close` / `btn_auto_play_dialog` / `btn_dialog_eye`，阈值 0.75）→ 作废本次 F（`_f_consumed = pressed`）+ 日志「F 开始战斗: 对话/剧情界面, 忽略」+ 返回 False；否则交给上游。夜之城剧情副本在 `in_realm()` 里算副本，上游未区分对话，故误开战。
 - **同步 coco-ww v4.0.19（两插件）**：
