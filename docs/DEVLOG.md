@@ -4,13 +4,21 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 20:30（同号重建）/ 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 新增内置飞镖自动对局插件 ok-darts + 插件页重做（左右两栏 / 内嵌 TaskDetail 与自定义页 / 侧边栏收纳）+ 上游 Mac 口径修正；待审核 |
+| v4.0.7.00 | 2027-01-02 21:15（同号重建 rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 新增内置飞镖自动对局插件 ok-darts + 插件页重做与修订（默认不收纳 / 中文文案 / 任务+自定义页合并页签 / 列表行高）+ 工坊 v1.4.1（移除自更新残留）+ 上游 Mac 口径修正；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 21:15 v4.0.7.00 同号重建 rev2（维护者 20:53 四问：所有插件都不允许自动更新；ok-darts 那句改动解释没懂；插件页改造不满意；ok-cube-duel 动了吗；三方案段依旧没懂；待审核，未打 tag/未发布）：
+- **所有插件不允许自动更新 → 工坊 v1.4.1（`ok-team-workshop-GB` 提交 `f84ce1f`，本地仓，未推/未 tag/未发 Release）**：删除残留 `ok_team_workshop/WorkshopExtras.py`（305 行自更新器；v1.2.2 起 `attach()` 已空操作、界面无按钮，但文件与挂载 hook 一直在包内）与 `WorkshopTab.py` 尾部 `# >>> ok-workshop extras` 挂载块（`_install_workshop_extras`）；包 16 文件；`manifest.json` 1.4.0→1.4.1；CHANGELOG/NOTICE/README/`docs/对上游coco-ww的改动总账.md` 同步；新增 `tests/test_no_self_update.py` 4 项（工坊 33→**37 项**）；内置副本同步（`working/ok_import/ok_team_workshop`，git 跟踪 17→16）；dist `ok_team_workshop-1.4.1.zip` 16 文件 345,685 B sha256 `b15ab6a3…` + sidecar 95 B。核查其余 4 个内置插件（coco 3.0.7 / cube-duel 1.2.5 / cloud-pointer-lock 1.0.0 / darts 1.0.3）均无自更新代码；宿主插件页的「检查更新/更新到新版」只对 GitHub 来源手动触发（自动那一步只提示不安装）。
+- **插件页修订（`PluginTab.py` patched_sha1 `8b115e08…`→`4bc9c7b0…`；维护者 20:53 截图反馈「不是很满意」）**：① **默认不收纳**——上一版默认把纯任务插件收进插件页等于替全用户改了默认行为，改回所有插件保留侧边栏（截图 3 三个插件页还在侧栏 = 用户点了 4 次固定回来，配置 `configs/plugin_nav.json` 4 条 pinned @20:43）；收纳改为手动「从侧边栏收起 / 显示在侧边栏」；② **修左列插件行被拉高**——`_rebuild_rows` 清空后补回底部 stretch + `PluginRow` 垂直 `Fixed`；③ **中文文案补全**——PluginTab 全部文案改走 `og.app.tr`，`ok.po`/`ok.mo` 新增 55 条 zh_CN 译文（mo 814→**866** 条含 header，gettext 回读 PASS；`host_patches/files/` 同步、`patched_sha1` po `016813ac…` / mo `4ec0fe45…`）；按钮改「停用插件/启用插件」「从侧边栏收起/显示在侧边栏」「打开独立页面」「搜索插件…」；④ **任务+自定义页合并一个 pill 条**（任务在前、自定义页在后）：COCO 3 任务 + 首页/详细面板/结束挑战/跑轴记录 4 页在插件页里直接切换（内嵌显示、展开全宽、独立页面；「打开独立页面」仅选中自定义页时显示）。
+- **ok-cube-duel**：本轮一字节未改（本地仓 HEAD `49b8882` 干净，内置副本与仓一致；git 历史最后一次动它在 v4.0.2.02 带入 v1.2.5）。
+- **解释项（回复维护者）**：ok-darts 改动的大白话（旧内核私有鼠标接口被新版删掉 → 换成公开的鼠标移动接口，玩法逻辑不变，只做了源码级+假鼠标单测，实机待验）；三方案大白话（官方原生 SquareUpTask = 全流程一条龙主用；ok-cube-duel = 只管战斗内更细的备选、与官方二选一；WuwaSquareUp = 独立桌面程序不进包；三者不能合一，只能把共用的计分/规则事实校对一致）。
+- **验证**：宿主 77 + 插件 184 + 工坊 37 = **298 项**全过；`compileall` / `check_version` / `sync_framework --check` / `check_runtime_deps` / version_rule doctest 过；`test_plugin_fold.py` 默认策略改全 pinned；`e2e_isolated_host.py` 断言改「默认无收纳 / 中文文案 / COCO 7 pill 切换 / 列表 stretch+Fixed / 手动收纳往返 / 文件存 pinned」；五套 E2E 全 PASS；`check_release_ready` 干净树 **40/40**；zip 实测：share 7904 / update 7895 条目、manifest 7840 / root_files 52、工坊 zip 内 14 文件无 WorkshopExtras 且与仓 HEAD 逐字节一致、mo 866 条回读、PluginTab/CHANGELOG/NOTICE 新内容在位、notes 1005 字含 1.4.1、sidecar 95 B、sha 三方一致。
+- **构建**（同号覆盖，dist 仍四文件）：share `OKWW-GB_v4.0.7.00_share.zip` **325,557,432 B** sha256 `07160170b217f9f95fefb983752df24bdc716e7ac911020ccde6c0ea8d26af26` + sidecar 95 B；update **325,554,703 B** sha256 `4435250f34f2abc05ced8a03da975c21d94d1f4040ab936469e90cefb6fdaaa6`；index **2,774 B**。
+- **提交**：`40d10d6`（代码+测试+in-zip 文档）→ 文档/记忆提交并推 master（未打 tag/未发 Release）；工坊仓 `f84ce1f`（本地，未推）。
 2027-01-02 20:30 v4.0.7.00 同号重建（维护者 20:10：上游 Mac 与 OKWW-GB 无关；清理候选可以清理；ok-darts 与 ok-plugin-workshop 借鉴两点「可以行动起来」并解释；另问三种方块对决方案如何抉择/能否合一；待审核，未推送/未打 tag/未发布）：
 - **清理（维护者「可以清理」）**：5 个升级备份目录 `OKWW-GB_backup_20270102_{185849,190028,190050,190327,190428}_v4.0.5.00` + `归档/OKWW-GB_v4.0.2.03_本地旧构建` 共 6 项经 `SHFileOperationW` 送回收站（逐项 rc=0 aborted=0 复核不存在）；归档保留 v3.8.31 特殊包 / v3.8.37.03 旧加密包 / v4.0.3.00 / v4.0.5.00。另清掉上轮超时遗留 `%TEMP%/okww_e2e_upd_th5t_x22`。
 - **ok-darts 本地仓（`D:/automated software/ok-darts`，无远端）**：基线 `b7baba2` = 上游 v1.0.3 原样；适配 `69a8521`：`input_driver.py` 去掉已移除的 Playwright 私有接口（`mouse._x/_y/_dispatch`），驱动自持 `_cdp_x/_cdp_y` + `page.mouse.move()`，`recenter_cdp_cursor` 只复位驱动字段；补上游 `main` 的 MIT `LICENSE`；新增 `README.md` 适配说明。仅静态+假 Mouse 单测验证（实机待验）。
