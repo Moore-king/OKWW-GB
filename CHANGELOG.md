@@ -16,14 +16,16 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 
 ## v4.0.7.00 — 2027-01-02
 
-**同步官方 ok-ww v4.0.7（含 v4.0.6：新增「方块对决·命运博弈」自动任务 / 4C 首领头像滚动与图鉴坐标缩放修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160 窗口 / ok-script 3.0.40）+ 保留全部 GB 自有改动**
+**同步官方 ok-ww v4.0.7（含 v4.0.6：新增「方块对决·命运博弈」自动任务 / 4C 首领头像滚动与图鉴坐标缩放修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160 窗口 / ok-script 3.0.40）+ 新增内置「飞镖自动对局」插件 + 插件页重做与侧边栏收纳 + 保留全部 GB 自有改动**
 
 - 同步官方 ok-ww **v4.0.7**（含 v4.0.6，`upgrade_from_zip.py --apply`：预览 新增 13 / 变更 54 / 删除 469（均为 `__pycache__` 等非源码）；6 个冲突补丁文件人工三方合并，其余 13 条自动重打）：
-  - **上游新变化**：新增 4.0 骰子活动「方块对决·命运博弈」触发任务（`src/task/SquareUpTask.py` + `src/task/square_up/`：简中/英文客户端，走到对手前打开挑战详情 → 自动配装/选难度（含困难→对决连打与对决押注）→ 打完收尾；含教学引导、曼弗雷德六徽记连打、结算自动继续、2 倍速）；修复 PC 窗口窄于 16:9 时 Boss 血条位置偏移检测（#2014）；修复 4C 声骸首领头像列表滚动校验与图鉴坐标按分辨率缩放（#2020）；噩梦巢穴支持继续完成已有进度的指定巢穴并在推进前复核一次缺失进度（#2019）；云游戏领取奖励弹窗重试 ESC 前重新读取一帧（#2009）；窗口大小新增 3840×2160；ok-script 升 3.0.40（Windows 子会话代理提权/就绪校验、本地源码检出跳过启动更新检查并说明不支持更新的环境）；附带 v4.0.6 的 Mac 实验入口源码（`src/gui/MacForegroundTab.py`、`src/macos_gui.py` 等，Windows 包不启用）。
+  - **上游新变化**：新增 4.0 骰子活动「方块对决·命运博弈」触发任务（`src/task/SquareUpTask.py` + `src/task/square_up/`：简中/英文客户端，走到对手前打开挑战详情 → 自动配装/选难度（含困难→对决连打与对决押注）→ 打完收尾；含教学引导、曼弗雷德六徽记连打、结算自动继续、2 倍速）；修复 PC 窗口窄于 16:9 时 Boss 血条位置偏移检测（#2014）；修复 4C 声骸首领头像列表滚动校验与图鉴坐标按分辨率缩放（#2020）；噩梦巢穴支持继续完成已有进度的指定巢穴并在推进前复核一次缺失进度（#2019）；云游戏领取奖励弹窗重试 ESC 前重新读取一帧（#2009）；窗口大小新增 3840×2160；ok-script 升 3.0.40（Windows 子会话代理提权/就绪校验、本地源码检出跳过启动更新检查并说明不支持更新的环境）。（上游 v4.0.6 另附 Mac 入口源码，属上游自身内容、与 OKWW-GB 无关，不属于本包改动。）
   - **三方合并（以官方 v4.0.5 正式 zip 为基线）**：`config.py`（版本行 `v4.0.7.00`，并入 `trigger_tasks` 的 `SquareUpTask`，GB 全部自有段保留）、`ok/core/start_controller.py`（保留自动启动游戏门禁）、`ok/ui/qt/tasks/tasks_page.py`（保留插件任务页去重分组 + 分区收紧）、`src/task/FarmEchoTask.py`（并入上游 `_open_portrait_tab` 等，保留 GB 特异梦魇按名字选/旧名字迁移/重挑复核）、`i18n/zh_CN/LC_MESSAGES/ok.po`（并入 SquareUp 等新文案，保留 GB 15 条）；`ok.mo` 用自写 GNU mo 编译器按合并后 po 重编（814 条含 header，gettext 回读校验 PASS）。GB 自有行存活核查：config 222 / start_controller 23 / tasks_page 14 / FarmEchoTask 135 / po 30 行全部保留（仅版本行按规则换新）。
   - **工具**：`tools/upgrade_from_zip.py` 的 `PROTECTED_SUBPATHS` 增 `assets/images/`（工坊 51 张角色特性参考图；上游 zip 不带，未保护会被「官方没有就删」清掉）。
-  - **内置插件不变**：ok_coco_battle v3.0.7、ok-team-workshop-GB v1.4.0、ok-cube-duel v1.2.5、ok-cloud-pointer-lock v1.0.0。**注意**：上游新增的「方块对决·命运博弈」任务与内置 ok-cube-duel 插件功能重叠（均已随包、默认关闭），请只启用其中一个；比较与建议见 `开发者工作流程.md` §53 / DEVLOG 当轮记录。
-  - 版本号 `v4.0.7.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`、E2E 默认包名、NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.7.00.md 同步。
+  - **内置插件**：原有 4 个版本不变（ok_coco_battle v3.0.7、ok-team-workshop-GB v1.4.0、ok-cube-duel v1.2.5、ok-cloud-pointer-lock v1.0.0）。**注意**：上游新增的「方块对决·命运博弈」任务与内置 ok-cube-duel 插件功能重叠（均已随包、默认关闭），请只启用其中一个；比较与建议见 `开发者工作流程.md` §53 / DEVLOG 当轮记录。
+  - **新增第 5 个内置第三方插件 `ok-darts`（飞镖台·旧伊甸 自动对局；上游 Ryshcyn/ok-darts v1.0.3，MIT，本地仓 `ok-darts` 适配提交 `69a8521`）**：`ok_import/ok_darts/` 8 文件（`DartsBattleTask.py` / `geometry.py` / `vision.py` / `input_driver.py` / `__init__.py` / `manifest.json` + 上游仓库 main 补入的 `LICENSE` + 适配说明 `README.md`），任务名「飞镖自动对局」，TriggerTask 默认关；301/501/701 最优收尾 + 闭环准星伺服 + 黄色完美区/白针追踪 + 结算自动退出（需游戏内金色稳定性最高飞镖）。相对上游唯一行为改动：云鸣潮后台相对移动不再用 Playwright 1.65 已移除的私有接口（`Mouse._x/_y/_dispatch`），改为驱动自持虚拟光标 + `page.mouse.move()`（桥接 `__okDartsAimBridge` 照旧接管 movementX/Y）。
+  - **插件页重做 + 侧边栏收纳**（思路借鉴 Ryshcyn/ok-plugin-workshop，按宿主结构重写，不引入其在线商店/自更新/Git 分支通道）：`ok/ui/qt/plugins/PluginTab.py` 重写为左右两栏——左列可搜索已装插件列表，右栏复用宿主 `TaskDetail` 直接启停/触发开关/配置/实时信息（多任务带页签），纯自定义页插件页面内嵌显示并支持「展开全宽」「独立页面」；启用/停用、检查更新/更新到新版/取消待生效、删除集中在右栏头部并显示加载错误/待生效/更新提示。**侧边栏收纳**：只带任务页的插件默认收进插件页、不再在左侧边栏各占入口（当前：命运博弈、云鸣潮视角锁、飞镖自动对局），带自定义页的插件默认保留（COCO 战斗与打本、队伍工坊）；每个插件可单独「固定到侧边栏 / 收纳到插件页」，状态存 `configs/plugin_nav.json`（用户数据，不进包、不改插件目录）；热加载/启停插件后自动重新应用（反射 `ImportedTabs.refresh`）。
+  - 版本号 `v4.0.7.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`（`PluginTab.py` 重写、`AboutTab.py` 加 ok-darts 上游）、E2E 默认包名与断言、NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.7.00.md 同步。
 
 ## v4.0.5.00 — 2027-01-01
 

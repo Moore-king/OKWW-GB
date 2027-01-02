@@ -267,6 +267,18 @@ def run_probe(app):
                                                              "tasks_page_ok_coco_battle")}
         try:
             tab = win.plugin_tab
+            def _shot(name):
+                folder = os.environ.get("E2E_SHOT_DIR") or ""
+                if not folder:
+                    return
+                try:
+                    os.makedirs(folder, exist_ok=True)
+                    win.resize(1280, 820)
+                    for _ in range(5):
+                        QApplication.processEvents(); time.sleep(0.06)
+                    tab.grab().save(os.path.join(folder, name + ".png"))
+                except Exception:
+                    pass
             tab.select_plugin("ok_cube_duel")
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.04)
@@ -277,6 +289,7 @@ def run_probe(app):
                             "fold_text": tab.hdr_fold_btn.text(),
                             "fold_visible": not tab.hdr_fold_btn.isHidden(),
                             "open_visible": not tab.hdr_open_btn.isHidden()}
+            _shot("plugin_cube")
             tab.select_plugin("ok_team_workshop")
             for _ in range(8):
                 QApplication.processEvents(); time.sleep(0.05)
@@ -287,10 +300,12 @@ def run_probe(app):
                                 "open_visible": not tab.hdr_open_btn.isHidden(),
                                 "expand_visible": not tab.hdr_expand_btn.isHidden(),
                                 "fold_visible": not tab.hdr_fold_btn.isHidden()}
+            _shot("plugin_workshop")
             tab.hdr_expand_btn.click()
             for _ in range(4):
                 QApplication.processEvents(); time.sleep(0.03)
             ptp2["workshop"]["left_hidden_full"] = bool(tab.left_panel.isHidden())
+            _shot("plugin_workshop_full")
             tab.hdr_back_btn.click()
             for _ in range(4):
                 QApplication.processEvents(); time.sleep(0.03)
@@ -308,6 +323,7 @@ def run_probe(app):
                              "task": type(tab.task_detail.task).__name__ if tab.task_detail.task is not None else None,
                              "fold_text": tab.hdr_fold_btn.text(),
                              "nav_hidden_before": _nav_hidden("tasks_page_ok_darts")}
+            _shot("plugin_darts")
             tab.hdr_fold_btn.click()
             for _ in range(4):
                 QApplication.processEvents(); time.sleep(0.03)
@@ -532,6 +548,7 @@ def main() -> int:
             "PYAPPIFY_UPGRADEABLE": "0",
             "PYTHONIOENCODING": "utf-8",
             "E2E_REPORT": str(report_path),
+            "E2E_SHOT_DIR": os.environ.get("OKWW_E2E_SHOTS", ""),
         })
         proc = subprocess.run([str(py), str(probe)], cwd=work, env=env,
                               capture_output=True, text=True, encoding="utf-8",
@@ -650,11 +667,11 @@ def main() -> int:
               and cube_ui.get("open_visible") is False,
               f"plugin detail should embed TaskDetail for task plugins: {cube_ui}")
         ws = ptu.get("workshop") or {}
-        check(ws.get("stack_index") == 1 and ws.get("embedded_type") == "WorkshopTab"
+        check(ws.get("stack_index") == 1 and ws.get("embedded_type") == "CharacterCodeTab"
               and ws.get("in_stack_while_embedded") is False,
               f"plugin detail should embed custom tab pages: {ws}")
         check(ws.get("open_visible") is True and ws.get("expand_visible") is True
-              and ws.get("fold_visible") is False,
+              and ws.get("fold_visible") is True,
               f"embedded custom page buttons: {ws}")
         check(ws.get("left_hidden_full") is True and ws.get("left_restored") is True,
               f"full-width focus toggle: {ws}")

@@ -13,28 +13,29 @@
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.7（coco_src 命名空间） |
 | ok-cube-duel 插件 | https://github.com/Ryshcyn/ok-cube-duel | MIT | 随包版本 1.2.5（适配版：移除插件自更新） |
 | ok-cloud-pointer-lock 插件 | https://github.com/Ryshcyn/ok-cloud-pointer-lock | MIT | 随包版本 1.0.0（适配版：移除插件自更新、默认关闭） |
+| ok-darts 插件 | https://github.com/Ryshcyn/ok-darts | MIT | 随包版本 1.0.3（适配版：云鸣潮后台移动改为公开鼠标接口、默认关闭） |
 | 本项目的集成与修复 | https://github.com/Moore-king/OKWW-GB | AGPL-3.0 | 集成、已登记的上游文件补丁、运行时补丁、配置与文档 |
 
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
-按 PSF 许可证分发，不属于本项目的 AGPL 范围。内置的 ok-cube-duel / ok-cloud-pointer-lock 为 MIT 许可（Copyright (c) 2026 Ryshcyn），随包保留各自 `LICENSE`。
+按 PSF 许可证分发，不属于本项目的 AGPL 范围。内置的 ok-cube-duel / ok-cloud-pointer-lock / ok-darts 为 MIT 许可（Copyright (c) 2026 Ryshcyn），随包保留各自 `LICENSE`。
 
 相对官方 ok-ww v4.0.7 的改动分三层：①已登记的上游文件补丁（18 个文件；另有 1 条保留记录，manifest 共 19 条，逐条列于仓库
 `docs/OKWWGB-vs-upstream.md` 与 `tools/host_patches/manifest.json`，升级脚本自动重打；
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
 ②本项目自带/替换文件（`BossBook.py`、`BookSelect.py`、`GalGameTask.py`、`stealthfw/`
-隐蔽层、启动器与文档）；③内置插件（工坊 1.4.0、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0）。
+隐蔽层、启动器与文档）；③内置插件（工坊 1.4.0、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0、ok-darts 1.0.3）。
 识别模型与其余游戏逻辑保持上游原样。
 
 ## 二、修改记录（相对官方 ok-ww v4.0.7）
 
-改动时间：2026-12-09 至 2026-12-27。完整逐文件清单与哈希见仓库
+改动时间：2026-12-09 至 2027-01-02。完整逐文件清单与哈希见仓库
 `docs/OKWWGB-vs-upstream.md`、`tools/host_patches/manifest.json`；版本历史见 `CHANGELOG.md`。
 
 1. 已登记的上游文件补丁（18 个文件，`tools/host_patches/` 升级自动重打）：
    - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.7.NN`、设置页/配置组适配；
    - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
-   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；
+   - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页左右两栏（右栏复用任务详情/内嵌自定义页、展开全宽）、侧边栏收纳（`configs/plugin_nav.json`）；
    - `ok/core/task_manager.py`：已停用插件重启后不再加载、战斗提供者任务替换/还原；
    - `ok/ui/qt/tasks/tasks_page.py`：插件任务页不列重复的插件名分组页签；
    - `ok/ui/qt/kit/navigation.py`：左侧导航栏折叠宽度 48px 居中；
@@ -47,7 +48,7 @@
    - `src/task/AutoPickTask.py`、`src/task/BaseCombatTask.py`、`src/task/DailyTask.py`：coco 战斗任务接管后，
      按类查 `AutoCombatTask` / `FarmEchoTask` 取不到时按类名兜底（自动拾取不再被自动关闭、每日任务附加刷 4C 可用）；
    - `ok/util/GlobalConfig.py`：启动建 Basic Options 时保留已保存的插件键（悬浮按键框/位置等重启不再被重置）；
-   - `ok/ui/qt/about/AboutTab.py`、`config.py` 等：关于页链接与相关项目、版本行等。
+   - `ok/ui/qt/about/AboutTab.py`、`config.py` 等：关于页链接与相关项目（含 ok-darts 上游）、版本行等。
 2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
    `working/stealthfw/`（隐蔽层与独立更新窗口，25 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
@@ -57,7 +58,8 @@
    队伍配置 details/定位、存档库 custom_team_variants）；工坊角色特性参考图 51 张（`working/assets/images/`，源自 coco-ww）；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.5，42 文件，命运博弈自动对局，默认关）、
-   `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
+   `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）、
+   `ok_import/ok_darts/`（ok-darts v1.0.3，8 文件，飞镖台·旧伊甸自动对局，默认关）。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
 5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.7 补齐所需库）；不含 pip 的
    `distlib/t32.exe`、`w32.exe`（Defender 长期误报，运行时不使用）。
