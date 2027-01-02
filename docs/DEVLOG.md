@@ -4,7 +4,7 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.01 | 2027-01-03 01:35（实施轮：内置 coco v3.0.9 快速刹停 / 工坊 v1.4.2 已导入标注 / 云视角锁 v1.1.0；待审核） |
+| v4.0.7.01 | 2027-01-03 02:05（**发布轮**：tag v4.0.7.01 发布 + 三源独立复核；ok_coco_battle v3.0.9 / 工坊 v1.4.2 Release）/ 01:35（实施轮：内置 coco v3.0.9 快速刹停 / 工坊 v1.4.2 已导入标注 / 云视角锁 v1.1.0） |
 | v4.0.7.00 | 2027-01-03 00:58（**发布轮**：rev9 发布构建 → tag v4.0.7.00 发布 + 三源复核；ok_coco_battle v3.0.8 / 工坊 v1.4.1 Release；工作流程整理）/ 00:36（rev8：改动记录补齐 + 临时文件清理，无代码改动）/ 00:30（rev7：方块对决双任务强制互斥 + ok-cube-duel 1.2.6）/ 2027-01-02 23:40（rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + ok-cube-duel 规则补丁 rev1 + **方块对决双任务互斥 / ok-cube-duel 1.2.6**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
@@ -12,6 +12,13 @@
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-03 02:05 v4.0.7.01 发布轮（维护者 01:48「审核通过」；tag v4.0.7.01 发布 + 三仓 Release + 三源同步）：
+- **发布前复核**：OKWW-GB master `84c9ff0` 与远端一致、工作树干净；`check_release_ready` 干净树 **40/40**；dist 产物与实施轮构建一致（share 325,643,603 B `1c7719f4…` + sidecar 95 B、update 325,640,874 B `d415cff3…`、index 1,292 B notes 421 字）。
+- **OKWW-GB 发布**：tag `v4.0.7.01` → `84c9ff0`；`publish_release.py --tag v4.0.7.01 --zip dist/OKWW-GB_v4.0.7.01_share.zip --yes` 上传四资产：share **325,643,603 B** `sha256 1c7719f4c16aa868ddcff5ad3e08f2d5a6ff40963bb8c699b448aa9522a8c2f4` + sidecar 95 B；update **325,640,874 B** `d415cff36fda5e1565f899a9b5c5c8114029376e25e76a0a19f75b11090a164b`；index **1,292 B** `sha256 378e877932ba04b054616bfa3e6c3536f625843fb2db295e11a3ef0705bb88ac`；API 复核 latest=`v4.0.7.01`、4 资产 size+digest 与本地一致、正文内部词 0。`sync_mirrors.py` 推 CNB/AtomGit master+tag 与 stable 四资产全 [OK]。
+- **三源独立复核（全部 PASS）**：GitHub / CNB / AtomGit 三源拉 `okww-gb-win32-update.json` 均 1,292 B sha256 `378e8779…` 与本地一致；三源四资产 HEAD Content-Length 与本地一致；CNB/AtomGit 四资产**全量流式 sha256** 与本地相等（share 1c7719f4… 325,643,603 B、update d415cff3… 325,640,874 B、sidecar 82af0016… 95 B、index 378e8779… 1,292 B）；三源 `master` 与 `v4.0.7.01` 均指向 `84c9ff0`。
+- **插件发版（审核通过；zip 从已提交源码重建，文件集合与上一版一致）**：① `ok_coco_battle` **v3.0.9**：176 文件 **1,130,227 B** `sha256 d6c44d2aa6a4167eb3c8db7ff812fa35fa976201dc0a118d690f82000e72d72a` + sidecar 93 B；包内 manifest 3.0.9、`_GbAbortWatcher`、总账 v3.0.9 均在；push main `872ae52..4f5b961`、tag `v3.0.9`→`4f5b961`；Release `ok_coco_battle v3.0.9`（zip+sidecar，API digest 一致）；发布后文档提交 `f3ca1a6`。② `ok-team-workshop-GB` **v1.4.2**：16 文件 **347,321 B** `sha256 24395cdb170c7c9e757eb86d8b4bc994c45e809e1a1d541e6f9f7b6777de1db7` + sidecar 95 B；包内 manifest 1.4.2、`local_team_import_status`、CHANGELOG 1.4.2 均在；push main `89ce527..fc4516e`、tag `v1.4.2`→`fc4516e`；Release `队伍工坊 v1.4.2`（zip+sidecar，API digest 一致）；发布后文档提交 `3375e60`。
+- **发布后收尾**：dist 旧版 v4.0.7.00 四文件移入 `归档/OKWW-GB_v4.0.7.00_本地旧构建/`（dist 只留 v4.0.7.01 四文件）；归档超期项 `OKWW-GB_v4.0.3.00_本地旧构建/` 送回收站清理（归档保留：v3.8.31 特殊包 / v3.8.37.03 旧加密包 / v4.0.5.00 / v4.0.7.00）；`check_release_ready` 仍 40/40。
+- **文档**：本文件；`docs/OKWWGB-vs-upstream.md` 发布状态；工作流程手册当前状态/§2/§2.1/§13/§13b/附录 §66；历史复盘 §66；`改动总账索引.md`；`.workbuddy/memory/2027-01-03.md`；两插件仓发布状态文档提交（docs-only，tag 不变）。
 2027-01-03 01:35 v4.0.7.01 实施轮（维护者 01:25「都可以开动」：实施上一轮评估的 ① coco 快速刹停、② 云视角锁 1.1.0、③ 工坊已导入标注、④ 评估 Wuwa 新包；待审核，未打 tag/未发布）：
 - **① ok_coco_battle v3.0.8 → v3.0.9（176 文件；仅改 `coco_src/combat_tasks.py`）**：新增「重开 / 暂停菜单快速刹停 + 清空角色实例」——`_GbAbortWatcher` 后台 50ms 线程（物理 ESC 上升沿，脚本自按 ESC 用 send_key/send_key_down/send_key_up 时间窗过滤；非前台/F9 暂停不计）+ 每 200ms 对 `executor._last_frame` 32 步长纯黑采样（`max<12`，连续 ≥0.35s）；`AutoCombatTask.sleep()`/`next_frame()` 末尾只查两个布尔位，ESC 后 0.15s 核对 `in_team()[0]`（2s 窗口）→ `reset_auto_combat`（清 `chars`/`freeze_durations`）+ 抛 `NotInCombatException`；`run_auto_combat` 正常结束清 `chars`/`freeze_durations`；不镜像改动、不加设置项、不改默认值。新增 `tests/test_combat_fast_abort.py` 10 项（14 模块 215 项）；E2E `fast_abort` 探针。
 - **② ok-cloud-pointer-lock v1.0.0 → v1.1.0（4 文件）**：本地仓 `66c68c1` 上游 v1.1.0 基线（zip 原样）→ `679c57e` 适配（删 `plugin_updater.py` 与 `install_updater_ui()` 接线、`_enabled=False`、桥接初始 `fake` 上游已自带、README 适配说明 v1.1.0；MIT LICENSE 保留）。新增宿主单测 `tools/tests/test_ok_cloud_pointer_lock.py` 2 项（manifest/许可、无自更新 + 默认关/初始 fake）。
