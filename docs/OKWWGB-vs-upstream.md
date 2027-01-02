@@ -10,6 +10,7 @@
 > （上游 v4.0.1 自身已删除 `RahaiBlocksTask.py` / `rahai_blocks.py`，本项目不再携带；
 > `GalGameTask.py` 按维护者要求保留，见下）。
 >
+> **发布状态（2027-01-03 00:58）**：v4.0.7.00 维护者审核通过并已发布（tag `v4.0.7.00` → `31ac9fd`，rev9 发布构建；含内置 ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2 / ok-cube-duel 1.2.6 等）；下文各增补里的「待审核」为当时快照。
 > 本文件是"改了上游什么"的逐文件权威清单，与 `开发者工作流程.md` **§2.1**（一页摘要）/§12、
 > `tools/host_patches/manifest.json` 配套。同步上游后必须按本表核对；`host_patches` 哈希一律 LF 归一口径（`norm_sha`）。
 > 加密发行方案已停用并存档于 `docs/加密发行方案存档-2026-12-24.md`（不在本表范围）。
@@ -267,3 +268,4 @@
    rev6（2027-01-02，同号重建，待审核）：插件镜像 `task/WWOneTimeTask.py`（深塔/矩阵/海墟开跑切前台）+ `manifest.json` 注册隐藏兼容壳 `FStartCombatTask`（旧队伍代码读按 F 开始战斗设置）→ 插件 172 文件、184 项测试；工坊 33 项；宿主 `assets/images/` 51 张；自有跟踪 434（313 + 头像 121）。
 
 - **rev8（2027-01-03 00:36，无代码改动）**：仅文档记账口径修正（工坊 v1.4.1 rev2/16 文件、cube 1.2.6、补 `ok_darts` 段、tools/docs/test 计数、更新清单 7844 条、五插件 246 文件、增补 6/7）与临时文件清理；宿主补丁/包内程序文件与 rev7 相同（dist 因 NOTICE/CHANGELOG 文档修正重建，share 325,635,539 B / update 325,632,810 B / index 4,038 B）。
+- **rev9 / 发布（2027-01-03 00:58，无代码改动）**：订正 `.gitignore` `cache/playwright` 注释（用户登录数据，禁止清理）与 CHANGELOG rev8 措辞后重建发布包；`check_release_ready` 40/40；GitHub Release 四资产（share 325,635,673 B `ca1a305f…` / update 325,632,944 B `c9878d86…` / index 4,038 B）+ CNB/AtomGit stable 同步并三源复核一致；ok_coco_battle v3.0.8 / 工坊 v1.4.1 同日发 Release。
