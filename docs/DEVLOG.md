@@ -4,13 +4,24 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6：方块对决·命运博弈任务 / 4C 首领滚动与坐标修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160；6 条补丁三方合并；另有上游新任务 vs ok-cube-duel 对比分析；待审核） |
+| v4.0.7.00 | 2027-01-02 20:30（同号重建）/ 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 新增内置飞镖自动对局插件 ok-darts + 插件页重做（左右两栏 / 内嵌 TaskDetail 与自定义页 / 侧边栏收纳）+ 上游 Mac 口径修正；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 20:30 v4.0.7.00 同号重建（维护者 20:10：上游 Mac 与 OKWW-GB 无关；清理候选可以清理；ok-darts 与 ok-plugin-workshop 借鉴两点「可以行动起来」并解释；另问三种方块对决方案如何抉择/能否合一；待审核，未推送/未打 tag/未发布）：
+- **清理（维护者「可以清理」）**：5 个升级备份目录 `OKWW-GB_backup_20270102_{185849,190028,190050,190327,190428}_v4.0.5.00` + `归档/OKWW-GB_v4.0.2.03_本地旧构建` 共 6 项经 `SHFileOperationW` 送回收站（逐项 rc=0 aborted=0 复核不存在）；归档保留 v3.8.31 特殊包 / v3.8.37.03 旧加密包 / v4.0.3.00 / v4.0.5.00。另清掉上轮超时遗留 `%TEMP%/okww_e2e_upd_th5t_x22`。
+- **ok-darts 本地仓（`D:/automated software/ok-darts`，无远端）**：基线 `b7baba2` = 上游 v1.0.3 原样；适配 `69a8521`：`input_driver.py` 去掉已移除的 Playwright 私有接口（`mouse._x/_y/_dispatch`），驱动自持 `_cdp_x/_cdp_y` + `page.mouse.move()`，`recenter_cdp_cursor` 只复位驱动字段；补上游 `main` 的 MIT `LICENSE`；新增 `README.md` 适配说明。仅静态+假 Mouse 单测验证（实机待验）。
+- **内置进 OKWW-GB**：`ok_import/ok_darts/` 8 文件（与本地仓 HEAD 逐文件一致；打包时 README 被 SKIP_NAMES 规则排除，随包 7 文件）；TriggerTask 默认关（`DartsBattleTask`）；`AboutTab._other_projects` 加 `ok-darts（上游）`（`files/` 同步、`patched_sha1 7e50b748…`）；E2E `imported_plugins` 增 `ok_darts` + 默认关断言；新增 `tools/tests/test_ok_darts_adapter.py` 6 项（manifest/LICENSE、TriggerTask、仓库一致、无私有 API、假 Mouse 走 `_move_cdp_relative` 事件序、geometry 收尾/落点）。
+- **plugin-workshop 借鉴（不内置它）**：`PluginTab.py` 重写（`patched_sha1 8b115e08…`）——左右两栏（左搜索+插件行、右头部操作+`TaskDetail`/内嵌自定义页/占位）、多任务页签、启用/停用、检查更新/更新到新版/取消待生效、删除、加载错误提示；自定义页内嵌（宿主 `stack` 临时移除 + 可逆适配/还原、`展开全宽` 隐藏左栏与顶栏、`独立页面` 跳转、点侧栏该页自动归还）；**侧边栏收纳**：只带任务页的插件默认 folded（现为 ok_cube_duel / ok_cloud_pointer_lock / ok_darts），带自定义页默认 pinned（coco / 工坊）；每插件固定/收纳存 `configs/plugin_nav.json`（用户数据不进包）；`apply_plugin_fold` 隐藏/恢复 `NavItem`、当前页被收走时切回插件页、反射 `ImportedTabs.refresh` 重应用。新增 `tools/tests/test_plugin_fold.py` 3 项；E2E isolated_host 增插件页 UI/收纳断言（含可选 `OKWW_E2E_SHOTS` 截图钩子，已实测截图检查布局）。
+- **Mac 口径**：CHANGELOG/README/`release-notes/v4.0.7.00.md` 去掉「Mac 实验入口源码」表述；内部文档注明属上游自身内容、与 OKWW-GB 无关（上游文件随 zip 原样保留、Windows 不启用）。
+- **三方案抉择（详见 工作流程 §54/§55 与回复）**：推荐官方 SquareUpTask 作全流程主方案（默认关、双语、随官方维护）；ok-cube-duel 作战斗内进阶备选（规则/计分纠错 A 类 + 视觉校验 B 类可按许可口径并入 → 待拍板）；WuwaSquareUp-Assistant 不进包（AGPL、独立桌面、只云鸣潮简中、48MB .NET 推演），只作规则修正来源。三者不能合成一个可运行体（同一场战斗只能一个控制器；改官方任务每版同步冲突且缺双语/体积大），现实上限是「官方主用 + 插件进阶备选 + 共享规则事实」。
+- **文档**：CHANGELOG v4.0.7.00 增补；README 当前摘要；`release-notes/v4.0.7.00.md`（975 字，公开措辞零内部词）；NOTICE（加 ok-darts 行/组成/内置列表/PluginTab 说明/日期至 2027-01-02）；PACKAGE；本 DEVLOG；vs-upstream（计数 446/243、行 5/表行/增补条）；工作流程状态块/§2.1/§13c/§14/附录 §55；历史复盘 §55；日记忆。
+- **验证**：宿主 77（+9）+ 插件 184 + 工坊 33 = **294 项**全过；compileall / check_version / sync_framework --check / check_runtime_deps / version_rule doctest 过；五套 E2E 全 PASS（isolated_host 含新增插件页/收纳断言、switch_persist、updater_local、updater_window、upgrade `归档 v4.0.5.00→v4.0.7.00` ranged+full `hard_diffs=0 soft_diffs=5`）；`check_release_ready` 干净树 40/40；zip 实测（share 7905 / update 7896 条目、manifest 7841 / root_files 52、ok_darts 7 文件与仓 HEAD 逐字节一致、PluginTab/AboutTab/CHANGELOG/NOTICE 含新内容、索引 notes 974 字无 Mac、sidecar 95 B、sha 三方一致）。
+- **构建**：share `OKWW-GB_v4.0.7.00_share.zip` **325,558,113 B** sha256 `36fb84d770af70fb8ca8345d5831207ae8c43b77b54ceb2e39e85074321f876f` + sidecar 95 B；update **325,555,384 B** `bc4629535b12c8060fbf1b5a84d67da9ae333a09b81ac6c9e8279718c48d84ff`；index **2,701 B**；旧 v4.0.7.00 构建被同号覆盖（未留归档）。
+- **提交**：`9f4022b`（代码+测试）→ 文档提交（CHANGELOG/README/NOTICE/PACKAGE/release-notes/vs-upstream/DEVLOG/工作流程/历史复盘/记忆）；未推送/未打 tag/未发布。
 2027-01-02 03:15 OKWW-GB v4.0.5.00 发布轮（维护者 03:09「okwwgb 攒够了可以发布了，我审核已经通过了」；正式发 GitHub Release + CNB/AtomGit 镜像）：
 - **发布**：tag `v4.0.5.00` → `7d13d1e`（构建包与 HEAD 树一致，7d13d1e 仅多 docs/DEVLOG.md 不在包内）；`tools/publish_release.py --tag v4.0.5.00 --zip dist/OKWW-GB_v4.0.5.00_share.zip --yes` 成功 → https://github.com/Moore-king/OKWW-GB/releases/tag/v4.0.5.00
   四资产：share **325,431,121 B** sha256 `48dae9224096f3ff639e9e954af59644f8c94cf390965901e8adbe76c2dec538`；update **325,428,391 B** `37102e8002ed10ee1abe20d7f949b6d23a352a58f4b124dbd447ad882214c10f`；sidecar 95 B `4fb691db…`；index **5,330 B** `843c520ab8deb899eb009a27e119f484e8f1cd732e04f8eb397c7a29adaee243`；正文=release-notes（3001 字符含 tips）无内部词。
