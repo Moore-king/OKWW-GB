@@ -19,7 +19,7 @@
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
 按 PSF 许可证分发，不属于本项目的 AGPL 范围。内置的 ok-cube-duel / ok-cloud-pointer-lock / ok-darts 为 MIT 许可（Copyright (c) 2026 Ryshcyn），随包保留各自 `LICENSE`。
 
-相对官方 ok-ww v4.0.7 的改动分三层：①已登记的上游文件补丁（18 个文件；另有 1 条保留记录，manifest 共 19 条，逐条列于仓库
+相对官方 ok-ww v4.0.7 的改动分三层：①已登记的上游文件补丁（22 个文件；另有 1 条保留记录 GalGameTask.py，manifest 共 23 条，逐条列于仓库
 `docs/OKWWGB-vs-upstream.md` 与 `tools/host_patches/manifest.json`，升级脚本自动重打；
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
@@ -32,7 +32,7 @@
 改动时间：2026-12-09 至 2027-01-02。完整逐文件清单与哈希见仓库
 `docs/OKWWGB-vs-upstream.md`、`tools/host_patches/manifest.json`；版本历史见 `CHANGELOG.md`。
 
-1. 已登记的上游文件补丁（18 个文件，`tools/host_patches/` 升级自动重打）：
+1. 已登记的上游文件补丁（22 个文件，`tools/host_patches/` 升级自动重打）：
    - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.7.NN`、设置页/配置组适配；
    - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（872 条含 header，含 GB 自有提示与插件页/侧边栏文案）；
    - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；插件页＝左侧插件列表 + 右侧操作条（停用/启用、从侧边栏收起/显示、打开独立页面、取消待生效、删除；不内嵌设置详情、不含任何更新检查或更新入口——插件只随整包更新）、手动侧边栏收纳（默认全部保留侧边栏，`configs/plugin_nav.json`）；

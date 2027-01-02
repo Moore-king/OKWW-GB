@@ -154,7 +154,7 @@
 2. `python tools\check_version.py`；`python -m doctest tools/version_rule.py`；
 3. `python tools\sync_framework.py --check`；`python tools\check_runtime_deps.py`；
 4. `python -m compileall -q ok-ww/data/apps/ok-ww/working/src ...` + 宿主/插件导入冒烟；
-5. 按 §二–§五 逐类核对：18 个上游文件改动（manifest 19 条含 GalGame 保护）+ 3 个自有 task 文件 + 25 stealthfw +
+5. 按 §二–§五 逐类核对：22 个上游文件改动（manifest 23 条含 GalGame 保护）+ 3 个自有 task 文件 + 25 stealthfw +
    char_heads 121 张 + assets/images 51 张 + home_background + ok_import 四插件（235 文件）逐文件一致 + config/root_files；
 6. 版本三方一致（config.py / app.json / CHANGELOG / README / DEVLOG 首行）；
 7. 工作区干净、临时目录清理（只读扫描列清单后按确切路径删）、`dist` 只留最新。
