@@ -55,6 +55,7 @@ PRESERVE = {
 # “官方没有就删”的清理跳过这些前缀；新增/变更仍按官方 zip 走。
 PROTECTED_SUBPATHS = (
     "assets/char_heads/",
+    "assets/images/",             # 工坊角色特性参考图 51 张（自上游 coco-ww 补入；官方 ok-ww zip 不带）
     "assets/home_background.jpg",  # 我们的首页背景（§17.2 总账），官方 zip 不带
     "src/task/GalGameTask.py",  # 维护者 2026-12-24 要求保留 GalGame（上游 v3.8.39 已移除）
     "src/task/BossBook.py",     # 2026-12-24 自带：F2 书列表名字工具（Boss 传送修复依赖）
