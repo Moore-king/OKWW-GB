@@ -53,10 +53,10 @@
 2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
    `working/stealthfw/`（隐蔽层与独立更新窗口，25 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。
-3. 内置插件：`ok_import/ok_team_workshop/`（v1.4.0，17 文件；vendor/ 内含 coco-ww v4.0.18 的
+3. 内置插件：`ok_import/ok_team_workshop/`（v1.4.1 rev2，16 文件，已移除自更新模块；vendor/ 内含 coco-ww v4.0.19 的
    CustomCharLoader/TeamDetails/TeamVariants/MacroKit/team_details_i18n 与 builtin_code_history，AGPL-3.0）、
-   `ok_import/ok_coco_battle/`（v3.0.8，176 文件），与各自独立仓库逐文件一致（工坊与 coco-ww v4.0.18 / v4.0.19 同源数据层：
-   队伍配置 details/定位、存档库 custom_team_variants）；工坊角色特性参考图 51 张（`working/assets/images/`，源自 coco-ww）；
+   `ok_import/ok_coco_battle/`（v3.0.8，176 文件），与各自独立仓库逐文件一致（工坊与 coco 插件同源上游 coco-ww v4.0.19：
+   定位「刷4C」/场景 code_scenes、队伍配置 details/定位、存档库 custom_team_variants）；工坊角色特性参考图 51 张（`working/assets/images/`，源自 coco-ww）；
    第三方内置插件（上游 Ryshcyn，MIT 许可，随包保留各自 `LICENSE`，适配版移除插件自更新）：
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.6 = 上游 v1.2.5 + OKWW-GB 规则补丁 rev1，42 文件，命运博弈战斗内自动对局，默认关；与官方原生「方块对决·命运博弈」任务互斥——开启一个自动停用另一个；插件页描述注明二选一的分工）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）、

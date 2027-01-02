@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | **基于** | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) v4.0.7（整合层对上游文件的已登记补丁见 [docs/OKWWGB-vs-upstream.md](docs/OKWWGB-vs-upstream.md)；新增功能以插件形式加入） |
-| **附带** | 队伍工坊插件 [1.4.0](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
+| **附带** | 队伍工坊插件 [1.4.1](https://github.com/Moore-king/ok-team-workshop-GB)（多源并集：coco-ww-char-code 主源持续更新 + 快照备源，随发行包内置更新）、stealth 运行时处理（进程名 / 窗口 / 输入 / 痕迹） |
 | **形态** | 便携目录，解压即用；自带 Python 3.12 运行时，不需要装环境 |
 | **更新** | 软件内一键更新（v4.0.5.00 起：确认后主程序退出，独立更新窗口显示下载/校验/替换进度，完成后自动重启；GitHub → CNB → AtomGit 三源自动切换）；手动整包保留为兜底 |
 

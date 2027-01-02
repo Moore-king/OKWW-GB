@@ -46,7 +46,7 @@ _✨ OK-WW「云鸣潮视角锁」插件 · 云鸣潮真实鼠标锁 / 假指针
   - **关闭**：立即切回 OK-WW 原版假指针锁定，适合后台自动挂机刷日常/副本，不抢占系统焦点。
 - **手动模式自动恢复菜单光标**：开启真实鼠标锁时自动临时关闭云游戏设置的 `Hide System Cursor`，保证按 `Alt` / `Esc` 打开菜单时光标可见；关闭开关时自动还原原设置。
 - **零侵入纯内存桥接**：仅在加载时于内存中替换 `FAKE_POINTER_LOCK_JS`，不修改任何官方文件，OK-WW 升级后无残留冲突。
-- **插件内一键更新**：页面右上角「更新插件」按钮直接检查 GitHub Release、下载并交给主程序暂存，重启 OK-WW 生效，不依赖被隐藏的 Plugins 页。
+- **随 OKWW-GB 整包更新**：已移除插件内自更新入口，随 OKWW-GB 发行包整包更新。
 
 ---
 
@@ -63,7 +63,7 @@ _✨ OK-WW「云鸣潮视角锁」插件 · 云鸣潮真实鼠标锁 / 假指针
 > **OK-WW v3.8.4 起「插件」页默认隐藏**
 >
 > v3.8.4 把 `working/config.py` 里的 `'plugin'` 设为 `False`，左侧不再创建 Plugins 页。已安装的插件仍会加载，只是没有图形入口安装/更新。
-> - **v3.8.4 及更新**：按下方「手动安装」解压放入 `working\ok_import\ok_cloud_pointer_lock\` 即可；安装后可直接用插件内的 **「更新插件」** 按钮在线更新。
+> - **v3.8.4 及更新**：按下方「手动安装」解压放入 `working\ok_import\ok_cloud_pointer_lock\` 即可；OKWW-GB 已内置本插件，随 OKWW-GB 整包更新（无插件内更新入口）。
 > - **v3.8.3 及更早**（或手动恢复 Plugins 页）：可通过 Plugins 页 **Add from GitHub** / **Add from ZIP** 安装。
 
 ### 推荐方式：手动安装（OK-WW v3.8.4+，无需 Plugins 页）
@@ -100,10 +100,9 @@ D:\ok-ww\data\apps\ok-ww\python\python.exe scripts\build_plugin.py --install
 
 ## 🔄 更新与卸载
 
-- **插件内一键更新（推荐，v3.8.4+ 无需 Plugins 页）**：在左侧 **「云鸣潮视角锁」** 页面右上角点击 **「更新插件」**——插件会自动检查 GitHub Release、下载新版压缩包并交给 OK-WW 主程序暂存，重启 OK-WW 后自动应用生效。
-- **有 Plugins 页**：点 **Update to vX.Y.Z** 暂存更新，按提示重启 OK-WW 生效；重启前可点 **Cancel pending change** 取消。
-- **手动覆盖更新**：到 [Releases](https://github.com/Ryshcyn/ok-cloud-pointer-lock/releases) 下载新版 ZIP，完全退出 OK-WW，解压覆盖 `working\ok_import\ok_cloud_pointer_lock` 后重启。
-- **卸载插件**：完全退出 OK-WW，直接删除 `working\ok_import\ok_cloud_pointer_lock` 文件夹即可。
+- **随 OKWW-GB 整包更新**：OKWW-GB 内置副本随每次发行包整包更新（已移除插件内自更新入口，不再自行从 GitHub 下载）。
+- **手动覆盖更新**：到 [Releases](https://github.com/Ryshcyn/ok-cloud-pointer-lock/releases) 下载新版 ZIP，完全退出 OKWW-GB，解压覆盖 `working\ok_import\ok_cloud_pointer_lock` 后重启。
+- **卸载插件**：完全退出 OKWW-GB，直接删除 `working\ok_import\ok_cloud_pointer_lock` 文件夹即可。
 
 ---
 
