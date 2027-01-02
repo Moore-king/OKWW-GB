@@ -3,6 +3,7 @@
 > **发布状态**：待维护者审核（未打 tag / 未发 Release）；随 OKWW-GB 下一版整包内置。
 - **移除自更新残留（维护者口径：所有插件都不允许自动更新）**：删除 `ok_team_workshop/WorkshopExtras.py`（305 行自更新器：查 GitHub Release、下载新包、合并本地块并交给宿主 staging；自 v1.2.2 起 `attach()` 已是空操作、界面上并没有更新按钮，但文件与挂载钩子一直还在包内），同时删除 `WorkshopTab.py` 尾部 `# >>> ok-workshop extras` 挂载块（`_install_workshop_extras` / `load_sibling('WorkshopExtras')`）。插件内不再有任何更新检查、下载、暂存或自升级代码；要更新只走 OKWW-GB 整包更新或宿主插件页。
 - `manifest.json` 版本 1.4.0 → **1.4.1**。
+- `manifest.json` 补 `description` 字段（插件页卡片展示：「鸣潮队伍工坊插件：浏览与搜索队伍代码（按主 C / 场景 / 定位筛选）、查看队伍配置详情与角色头像 / 特性图、导入导出配队与多存档、一键拉取同队代码；数据源跟随上游 coco-ww（coco-ww-char-code 等三源并集）。」）。
 - 测试：新增 `tests/test_no_self_update.py`（不进包）——断言包内没有 `WorkshopExtras.py`、`WorkshopTab.py` 无自更新引用/宿主 staging 调用、manifest 为 1.4.1 且无 update 字段、CHANGELOG 顶部是 1.4.1。
 
 ## 1.4.0 — 2027-01-01
