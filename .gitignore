@@ -31,8 +31,5 @@ _backup_*/
 ok-ww/data/apps/ok-ww/working/assets/char_heads/
 ok-ww/data/apps/ok-ww/working/configs/home_background.*
 
-# 测试/工具在仓库根误生成的浏览器缓存(只挡 working/cache/ 不够)
-cache/
-
-# 测试/工具在仓库根误生成的浏览器缓存(只挡 working/cache/ 不够)
+# CDP / 浏览器串流持久化浏览器资料（cache/playwright：登录 Cookies、Local Storage 等用户数据；见 开发者工作流程 §5-9，绝不可当测试缓存清理）
 cache/
