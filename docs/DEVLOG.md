@@ -4,7 +4,7 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 19:xx | 同步官方 ok-ww v4.0.7（含 v4.0.6：方块对决·命运博弈任务 / 4C 首领滚动与坐标修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160；6 条补丁三方合并；待审核） |
+| v4.0.7.00 | 2027-01-02 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6：方块对决·命运博弈任务 / 4C 首领滚动与坐标修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160；6 条补丁三方合并；另有上游新任务 vs ok-cube-duel 对比分析；待审核） |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
@@ -18,6 +18,17 @@
 - **三源独立复核**（不依赖脚本自报，全 PASS）：GitHub latest=`v4.0.5.00`、四资产 size+digest 与本地相等、master/tag=`7d13d1e`；CNB stable 四资产 size+`hash_value` sha256 全对、index/sidecar 下载逐字节等于本地、master/tag refs=`7d13d1e`；AtomGit stable 四资产 size 全对、四文件全量流式 sha256 与本地相等（share 15.9s / update 13.9s）、master/tag refs=`7d13d1e`。
 - **docs**：`docs/OKWWGB-vs-upstream.md` 标已发布；本 DEVLOG；工作流程/历史复盘 §51/改动总账索引/记忆同步；文档提交推 master。
 - **状态**：v4.0.5.00 已发布（GitHub+CNB+AtomGit）；清理候选未动（等维护者确认）；四仓干净。
+
+2027-01-02 19:18 同步官方 ok-ww v4.0.7（含 v4.0.6）→ v4.0.7.00（维护者 18:42 给出 ok-ww-win32-China-full-v4.0.7.zip 与 Release 截图要求 okwwgb 同步；另要求分析上游新「方块对决·命运博弈」与内置 ok-cube-duel 谁更好；待审核，未推送/未打 tag/未发布）：
+- **同步**：`upgrade_from_zip.py --apply`（先补工具保护）：预览 新增 13 / 变更 54 / 删除 469（非源码，均 `__pycache__` 等；`assets/images` 51 张在加保护后保住未删）。新增上游文件：`src/task/SquareUpTask.py`、`src/task/square_up/` 10 文件（含 digits.png）、`src/gui/MacForegroundTab.py`、`src/macos_gui.py`。
+- **6 条 host_patches 人工三方合并**（以官方 v4.0.5 正式 zip 为基线，取自 GitHub release 对应文件/`stealth/restore`；`ok` 内文件 base=ok-script v3.0.39 tag 同名文件，sha 校验与 manifest base_sha1 全等）：`config.py`（版本 `v4.0.7.00` + `SquareUpTask` 注册；`cc7472bd…`）、`ok/core/start_controller.py`（`e76c616e…`）、`ok/ui/qt/tasks/tasks_page.py`（`28640467…`）、`src/task/FarmEchoTask.py`（保留特异梦魇按名选 + 并入上游 `_open_portrait_tab`；`a06bb867…`）、`i18n/zh_CN/LC_MESSAGES/ok.po`（并入 SquareUp 等新文案 + 保留 GB 15 条；`2b285ef3…`）/ `ok.mo`（自写 GNU mo 编译器重编 814 条含 header，gettext 回读 PASS；`c1eed6d0…`）。其余 13 条自动重打；manifest 19 条校验一致、files/ 副本同步；GB 自有行存活核对 config 222 / start_controller 23 / tasks_page 14 / FarmEchoTask 135 / po 30，仅版本行换新（0 丢失）。`stealth/restore/data/apps/ok-ww/working/config.py` 按官方 v4.0.7 重建（另 13 文件未变）。
+- **工具**：`tools/upgrade_from_zip.py` `PROTECTED_SUBPATHS` 增 `assets/images/`（`bb2f4fb`）——首次 apply 时发现 51 张特性图会被「官方没有就删」清掉（上游 zip 无此目录），加保护后复跑通过；`assets/char_heads/` 121、`assets/images/` 51 完好。
+- **文档/版本**：CHANGELOG 新增 v4.0.7.00 小节 + 当前版本；README 基于 v4.0.7/当前版本块/示例目录；NOTICE 基线 v4.0.7；PACKAGE；`docs/OKWWGB-vs-upstream.md` 头部 + v4.0.7.00 条目；新增 `docs/release-notes/v4.0.7.00.md`（655 字）；E2E 默认包名/版本改 v4.0.7.00；旧 v4.0.5.00 三件包移入 `归档/OKWW-GB_v4.0.5.00_本地旧构建/`。
+- **分析（上游 SquareUp vs ok-cube-duel v1.2.5，详历史复盘 §53）**：官方原生胜在端到端（走到 NPC 开页→自动配装→难度/押注/困难→对决→曼弗雷德六徽记链、教学引导、简中/英文、官方维护）；ok-cube-duel 胜在战斗内识别/策略深度（0–9 专用字库、29 类 3D 骰子 NN、310KB 图标库、2 帧防抖/剩余池减法/高亮闭环、预计算 Bellman DP 表 + `face_probs` 精确枚举 + 3 风格 + 42 场地/47 收藏品、诊断快照）。结论：整体官方更完善，插件作进阶备选；两者均默认关、**必须二选一**。未改包内容/默认，等维护者决定。
+- **验证**：宿主 68 + 插件 184 + 工坊 33 = 285 项全过；compileall / check_version / sync_framework --check / check_runtime_deps / version_rule doctest 过；五套 E2E 全 PASS（isolated_host 报告含 `src.task.SquareUpTask.SquareUpTask`；switch_persist；updater_window；updater_local 首次 191s 超时（runner_rc=0 无 marker/log）判瞬时，`--keep` 重跑 13.5s PASS 并清临时目录；upgrade `归档 v4.0.5.00→v4.0.7.00` ranged+full `hard_diffs=0 soft_diffs=5`）；`check_release_ready` 干净树 40/40；zip 实测（share 7898 / update 7889 条目；SquareUp 11 文件、assets/images 51、config version v4.0.7.00/SquareUpTask、mo 含「方块对决·命运博弈」、CHANGELOG 当前版本、manifest 7834 / root_files 52、四插件在包、索引 notes 655 字、sidecar 95 B）。
+- **构建**：share `OKWW-GB_v4.0.7.00_share.zip` **325,528,048 B** sha256 `63f9bf65e5371c5fb39c72673ca1d5076e483b15b7964510cb377c3e0706f175` + sidecar 95 B；update **325,525,319 B** `44f957af164648bd1136f7e5bbf03522314790768f7cfe8e931a21fce7d26a06`；index **1,832 B** `487e29ce12cbdbdea1dcee4cdc4d59b730bb7ae761ad4717fb3fa36d83e67271`；dist 只留 v4.0.7.00 四文件。
+- **提交**：`bb2f4fb`（工具保护）+ `600c653`（同步 + 文档）+ 本 DEVLOG/工作流程/历史复盘文档提交（见后续）；未推送/未打 tag/未发布。
+- **清理候选（未动）**：5 个升级自动备份目录 `OKWW-GB_backup_20270102_185849_v4.0.5.00`/`_190028_`/`_190050_`/`_190327_`/`_190428_`；`归档/OKWW-GB_v4.0.2.03_本地旧构建/`（归档现 3 个旧构建，`.03` 超期）。
 
 2027-01-02 03:05 审核通过发布轮（维护者 02:54「整理下开发者工作流程，审核通过」；两插件发 GitHub Release；OKWW-GB 按攒版政策只推 master，不 tag / 不发 Release / 不动镜像）：
 - **插件发布**：
