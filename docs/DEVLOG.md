@@ -4,13 +4,24 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 22:00（同号重建 rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置飞镖自动对局插件 ok-darts + 侧边栏「原版运行/插件运行」分组与栏目右键移动 + 插件页最终形态（列表+操作条；打开独立页面对全插件；无内嵌详情无更新入口）+ 工坊 v1.4.1（移除自更新残留）+ 工坊/COCO 插件描述 + 关于页括号表述统一；待审核 |
+| v4.0.7.00 | 2027-01-02 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + **内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 23:00 v4.0.7.00 同号重建 rev5（维护者 22:33：群里反馈的人在夜之城副本；「这个可以修复的，要我给你提供什么图片吗？」；原版 coco-ww 更新 v4.0.19；要求完整重讲三个方块对决方案；待审核，未打 tag/未发布）：
+- **F 对话防护（修复夜之城副本过剧情按 F 自动攻击）**：`coco_src/combat_tasks.py` 桥接 AutoCombatTask 覆盖 `should_start_combat_by_key`：有新 F（`pressed > _f_consumed`）且检测到对话/剧情界面（宿主模板 `btn_dialog_close` / `btn_auto_play_dialog` / `btn_dialog_eye`，阈值 0.75）→ 作废本次 F（`_f_consumed = pressed`）+ 日志「F 开始战斗: 对话/剧情界面, 忽略」+ 返回 False；否则交给上游。夜之城剧情副本在 `in_realm()` 里算副本，上游未区分对话，故误开战。
+- **同步 coco-ww v4.0.19（两插件）**：
+  - `ok_coco_battle` **v3.0.7 rev5 → v3.0.8**（176 文件；提交 `054e170`；dist `dist/ok_coco_battle-3.0.8.zip` 176 文件 1,130,007 B sha256 `03a9941288d2dffd2e85186f2e4a831cabd522c7886c648aee49ff3a6f331357` + sidecar 93 B）。上游 v4.0.18→v4.0.19：上游 23 改 + 2 新增（`char/kits.py`、`task/kit_switch.py`）；镜像 20 文件三方合并（3 冲突：BaseCombatTask 导入合并 `CombatCheck` 宏兜底导入 + `MacroKit.send_input_left` + `kit_switch`；CombatCheck 保留 GB `wait_target_visible` 并加 `char_cannot_lock_on`；Anna 导入 Path + `statistics.median`），`gui/CharacterCodeTab.py`/`Labels.py` 不镜像（`CharacterCodeTab` 改动同步进工坊）。预检 上游 200 / 镜像 147 = clean 108 / adapted 25 / 已知不镜像 67 / new 0 / mirror-only 0。
+  - **GB 适配（旧宿主 ok-script 3.0.40 兼容）**：`BaseCombatTask` 加 `before_input` 调用（click/send_key/send_key_down/mouse_down）、`send_key` 用 `check_key_interval`（AutoCombatTask 每键独立间隔）、`catch_up_pause` 在无 `executor.paused_seconds` 时用 `pause_start` 变化补算暂停时长（`resume_held_inputs` 同步标记）、`_gb_pause_start`；新特征模板 `lily_heavy_tale` / `youhu_no_antique` 放插件 `assets/templates/`，`Lily.py`/`Youhu.py` 改用 `_plugin_ns()` 前缀常量（同 Anna 方案，不改宿主 Labels/assets）。
+  - `ok-team-workshop-GB` **v1.4.1 rev2**（16 文件；提交 `6df687b`；dist 重建 16 文件 346,504 B sha256 `879bf1281a9f22283ec7999a85161863ee5f7febe185f92c7230d407761fa04d` + sidecar 95 B）：`vendor/TeamDetails.py` 三方合并（无冲突）同步 v4.0.19：STYLE_FARM `farm4c`「刷4C」+ `code_scenes`；`WorkshopTab.py` 筛选/列表/搜索/悬停 `_scenes_text` 改 `code_scenes`（老包按工坊索引显示场景）。
+  - 测试：`tests/test_upstream_v4_0_19.py` 16 项 + `tests/test_upstream_v4_0_19_pause.py` 5 项（改编上游 `test_auto_combat_pause.py`：旧宿主 TaskExecutor 无 `paused_seconds` 下 5 项暂停恢复全过）→ 插件 13 模块 **205 项**；工坊 `test_workshop_coco_ww418.py` 更新 STYLES 五选一 + `code_scenes` 回退 → **38 项**；宿主 82 项不变。
+- **文档**：插件仓 CHANGELOG/README/总账 §2.20/上游同步与宿主适配；OKWW-GB CHANGELOG/NOTICE/PACKAGE/README/release-notes（1500 字）/vs-upstream（增补 5：跟踪 449 / 插件 246 / coco 176）；内置副本与插件仓逐文件一致（176 / 16）。
+- **回复（三方案完整版 + 图片诉求）**：完整讲清方块对决玩法与三种方案（官方原生 / ok-cube-duel / WuwaSquareUp-Assistant）、各自分工与推荐（官方主用 + cube 进阶备选 + Wuwa 不进包、规则事实对齐）；修复已用现有对话 UI 模板完成，若夜之城副本里还有别的界面形态（对话按钮不显示）可提供全屏原图。
+- **验证**：待构建后补。
+- **构建**：同号重建包哈希见历史复盘 §59 / 工作流程状态块。
 2027-01-02 22:00 v4.0.7.00 同号重建 rev4（维护者 21:56 五问：三方案怎么办；上文三条解释没看懂；群聊「过剧情按 F 自动攻击」截图提取关键信息并分析有没有 bug；插件页「打开独立页面」应给所有插件 + 工坊/COCO 缺插件描述；相关项目括号表述优化；待审核，未打 tag/未发布）：
 - **插件页「打开独立页面」全插件可见**（`PluginTab.py` 修订 4，`patched_sha1 c9366720…`）：`hdr_open_btn.setVisible(True)`、`setEnabled(not busy and has_pages)`；点击优先跳插件任务页（`tasks_page_<ns>`），否则第一个自定义页（工坊 `CharacterCodeTab…`）；未加载/停用置灰。
 - **工坊 / COCO 补插件描述**：`ok_coco_battle/manifest.json` 与 `ok-team-workshop-GB/ok_team_workshop/manifest.json` 增 `description`（插件页 `hdr_desc` 读取展示）；插件仓同步提交（coco：manifest + CHANGELOG rev5；工坊：manifest + CHANGELOG 1.4.1 补条 + 重建 dist `ok_team_workshop-1.4.1.zip` 16 文件 346,044 B sha256 `27a5eebd…` + sidecar 95 B）；内置副本同步。

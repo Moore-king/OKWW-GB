@@ -87,7 +87,8 @@ from src.char.CustomCharLoader import (
 from src.char.TeamDetails import (
     DETAILS_KEY, MAX_CHAIN, MAX_REFINE, MAX_WEAPON_NAME, ROVER, ROVER_FORMS, ROVER_FORM_TEXT, ROVER_FORM_ZH,
     SCENES, SCENE_GENERAL, SCENE_TEXT, SCENE_ZH, STYLES, STYLE_TEXT, STYLE_ZH, WEAPON_ANY, WEAPON_OTHER,
-    WEAPON_SIGNATURE, DetailsError, bump_version, card_html, clean_details as clean_team_details, code_style,
+    WEAPON_SIGNATURE, DetailsError, bump_version, card_html, clean_details as clean_team_details, code_scenes,
+    code_style,
     compose_description, guess_rover_form, has_signature, load_export_drafts, parse_legacy_description,
     read_details, rover_form_element, save_export_draft,
 )
@@ -2140,12 +2141,11 @@ class WorkshopDialog(TranslatedDialog):
                 if selected_char.casefold() not in members:
                     continue
             if selected_scene:
-                details = self._code_details(code)
+                scenes = code_scenes(code, self._code_details(code))
                 if selected_scene == WORKSHOP_UNTAGGED:
-                    if details is not None:
+                    if scenes:
                         continue
-                elif details is None or not (selected_scene in details["scenes"]
-                                             or SCENE_GENERAL in details["scenes"]):
+                elif selected_scene not in scenes and SCENE_GENERAL not in scenes:
                     continue
 
             if query:
@@ -2175,8 +2175,7 @@ class WorkshopDialog(TranslatedDialog):
         return translate_ui(STYLE_TEXT[style]) if style else ""
 
     def _scenes_text(self, code):
-        details = self._code_details(code)
-        scenes = details["scenes"] if details is not None else code.get("scenes") or []
+        scenes = code_scenes(code, self._code_details(code))
         return "/".join(translate_ui(SCENE_TEXT[scene]) for scene in scenes if scene in SCENE_TEXT)
 
     def _update_table(self):
@@ -2200,7 +2199,7 @@ class WorkshopDialog(TranslatedDialog):
             # Take only the first non-empty line for a crisp single-line preview in table
             lines = [line.strip() for line in raw_desc.splitlines() if line.strip()]
             desc = lines[0] if lines else ""
-            scenes = "/".join(self.tr(SCENE_TEXT[scene]) for scene in details["scenes"]) if details else "—"
+            scenes = "/".join(self.tr(SCENE_TEXT[scene]) for scene in code_scenes(code, details)) or "—"
             style = code_style(code)
             style = self.tr(STYLE_TEXT[style]) if style else "—"
             # 悬停: 有配置的是卡片(头像+号位+链数+共效+武器+说明), 旧包照旧是整段原文
