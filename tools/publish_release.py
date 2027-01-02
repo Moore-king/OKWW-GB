@@ -35,6 +35,8 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import http.client
 import json
 import mimetypes
 import os
@@ -42,6 +44,7 @@ import re
 import ssl
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -195,6 +198,40 @@ class Client:
             raise SystemExit(f"GitHub API {method} {url} -> {error.code}\n{detail}")
 
 
+def upload_stream(client: Client, url: str, path: Path, mime: str) -> tuple[int, str]:
+    """流式上传单个资产（不把 300MB 读进内存，可并发）。返回 (HTTP 状态码, 响应摘要)。"""
+    parts = urllib.parse.urlsplit(url)
+    target = parts.path + ("?" + parts.query if parts.query else "")
+    size = path.stat().st_size
+    cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    if parts.scheme == "https":
+        conn = cls(parts.hostname, parts.port, timeout=1800, context=client.context)
+    else:
+        conn = cls(parts.hostname, parts.port, timeout=1800)
+    try:
+        conn.putrequest("POST", target)
+        conn.putheader("Authorization", f"Bearer {client.token}")
+        conn.putheader("Accept", "application/vnd.github+json")
+        conn.putheader("User-Agent", "OKWW-GB-release")
+        conn.putheader("X-GitHub-Api-Version", "2022-11-28")
+        conn.putheader("Content-Type", mime)
+        conn.putheader("Content-Length", str(size))
+        conn.endheaders()
+        sent = 0
+        with path.open("rb") as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    break
+                conn.send(chunk)
+                sent += len(chunk)
+        resp = conn.getresponse()
+        body = resp.read(400).decode("utf-8", "replace")
+        return resp.status, body
+    finally:
+        conn.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="发布 GitHub Release")
     parser.add_argument("--tag", default="")
@@ -274,21 +311,42 @@ def main() -> int:
     if (release.get("body") or "").strip() != body.strip():
         print("  注意：说明文字与 CHANGELOG 不完全一致，请到网页确认")
 
+    todo: list[Path] = []
+    same = {asset["name"]: asset for asset in release.get("assets", [])}
     for path in assets:
-        same = {asset["name"]: asset for asset in release.get("assets", [])}
         if path.name in same:
             if not args.replace:
                 print(f"跳过已存在的资产：{path.name}（要覆盖就加 --replace）")
                 continue
             print(f"删除旧资产：{path.name}")
             client.request("DELETE", f"{API}/repos/{slug}/releases/assets/{same[path.name]['id']}", allow=(500,))
+        todo.append(path)
+    upload_base = f"https://uploads.github.com/repos/{slug}/releases/{release['id']}/assets?name="
+
+    def do_upload(path: Path) -> tuple[Path, int, str]:
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        url = f"https://uploads.github.com/repos/{slug}/releases/{release['id']}/assets?name={path.name}"
-        print(f"上传 {path.name}（{path.stat().st_size/1024/1024:.0f} MB）...")
-        client.request("POST", url, data=path.read_bytes(), content_type=mime, allow=(500,))
-        status, release = client.request("GET", f"{endpoint}/tags/{tag}")
-        names = {asset["name"] for asset in release.get("assets", [])}
-        print("  完成" if path.name in names else "  上传未确认，请到网页核对")
+        print(f"上传 {path.name}（{path.stat().st_size / 1024 / 1024:.0f} MB）...")
+        status, text = upload_stream(client, upload_base + urllib.parse.quote(path.name), path, mime)
+        return path, status, text
+
+    errors: list[str] = []
+    if todo:
+        # 并行流式上传：share/update 各 300MB，串行上传 3 分多钟；并行 + 不整读进内存（2027-01-03 优化）
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(todo))) as pool:
+            for path, status, text in pool.map(do_upload, todo):
+                if status in (200, 201):
+                    print(f"  完成 {path.name}")
+                else:
+                    print(f"  失败 {path.name}：HTTP {status} {text[:160]!r}")
+                    errors.append(path.name)
+    status, release = client.request("GET", f"{endpoint}/tags/{tag}")
+    names = {asset["name"] for asset in release.get("assets", [])}
+    missing = [p.name for p in todo if p.name not in names]
+    for name in missing:
+        print(f"  上传未确认，请到网页核对：{name}")
+    if missing or errors:
+        print(f"\n发布未全部确认：{release.get('html_url')}")
+        return 1
     print(f"\n发布完成：{release.get('html_url')}")
     return 0
 

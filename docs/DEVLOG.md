@@ -4,7 +4,7 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.01 | 2027-01-03 02:05（**发布轮**：tag v4.0.7.01 发布 + 三源独立复核；ok_coco_battle v3.0.9 / 工坊 v1.4.2 Release）/ 01:35（实施轮：内置 coco v3.0.9 快速刹停 / 工坊 v1.4.2 已导入标注 / 云视角锁 v1.1.0） |
+| v4.0.7.01 | 2027-01-03 02:40（流程优化轮：发布工具并行化 + 工作流程 §17，无包体变化）/ 02:05（**发布轮**：tag v4.0.7.01 发布 + 三源独立复核；ok_coco_battle v3.0.9 / 工坊 v1.4.2 Release）/ 01:35（实施轮：内置 coco v3.0.9 快速刹停 / 工坊 v1.4.2 已导入标注 / 云视角锁 v1.1.0） |
 | v4.0.7.00 | 2027-01-03 00:58（**发布轮**：rev9 发布构建 → tag v4.0.7.00 发布 + 三源复核；ok_coco_battle v3.0.8 / 工坊 v1.4.1 Release；工作流程整理）/ 00:36（rev8：改动记录补齐 + 临时文件清理，无代码改动）/ 00:30（rev7：方块对决双任务强制互斥 + ok-cube-duel 1.2.6）/ 2027-01-02 23:40（rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + ok-cube-duel 规则补丁 rev1 + **方块对决双任务互斥 / ok-cube-duel 1.2.6**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
@@ -12,6 +12,15 @@
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-03 02:40 流程优化与文档整理轮（维护者 02:06：「你这是误删了什么？整理下开发者工作流程以及其他文档…处理时间都很长，不优化下工作流程吗？自己复盘下」；tools 不进包，版本/包体不变仍 v4.0.7.01）：
+- **误删范围（回答维护者）**：rev8 清理误删的是 `OKWW-GB/cache/playwright/`（12.7 MB，CDP / 浏览器串流的持久化 Chromium 浏览器资料：登录 Cookies / Local Storage / IndexedDB；代码引用 `src/user_data_transfer.py` `LOGIN_DIRS`、`browser.py` `user_data_dir`）。影响仅限本机该 profile 的云鸣潮/浏览器串流登录态（目录当前不存在，下次使用自动重建并需重新登录一次）；未波及游戏账号、`working/configs/`、游戏代码或其他用户数据；送回收站但无条目、不可恢复。误判根源：`.gitignore` 旧注释把它写成缓存 + 清理扫描按目录名；已改正注释并在 §1/§5/§10/§16 固化红线，本轮 §17 再固化"永不清理区"。
+- **耗时复盘（v4.0.7.01 发布轮 ~17 分钟）**：GitHub 串行上传 4 资产 210s + 镜像串行同步 154s + 内联脚本串行三源全量校验 162s ≈ 9 分钟；另有 3 次返工：① 归档时把当前 v4.0.7.01 索引一并移出 dist；② 发布后改插件 CHANGELOG 使 40/40→39/40；③ 工坊 `test_no_self_update.py` 版本断言漏改。
+- **工具并行化（`tools/`，不进包）**：
+  1. `publish_release.py`：新增 `upload_stream`（http.client 1MB 分块流式上传，不整读 300MB）+ `ThreadPoolExecutor` 四资产并行上传；失败/缺资产时返回非 0。
+  2. `sync_mirrors.py`：新增 `stream_upload`；CNB/AtomGit 两镜像 × 四资产 4 并发上传（单资产失败不影响其余，合并汇总）；`--git-only` 不再 stat 资产（dist 缺文件也能只推 git）；AtomGit 重试加 2s 间隔。
+  3. 新增 `verify_release.py`：一条命令 33 项三源复核（本地自洽 / GitHub API size+digest / 三源 index sha256 / 三源 HEAD Content-Length / CNB+AtomGit 四资产全量流式 sha256 / 三源 master 与 tag refs），轻请求与流式分别并行；`--skip-stream` / `--dry-run`；实测 **33/33 PASS，64.2s**（原内联脚本 ~180s）。
+- **工作流程/文档整理**：`开发者工作流程.md` 新增 **§17 效率与文档治理**（哈希绑定复用 / 发布后只改非包内文件 / 并行化 / 文档单一事实源 / 发布轮标准节奏 / 文档分工表 / 不假装优化项）；§0-6、§5-3/6/7/9、§8-6 引用 §17；§10 补 4 条踩坑（归档误移 index、发布后改插件 CHANGELOG、工坊版本断言漏改、三源校验/上传慢）；§14 加 `verify_release.py`；§2.1 tools 顶层 13→14 py；附录补 §64、§67；`docs/OKWWGB-vs-upstream.md` 三处 `13 py`→`14 py`；历史复盘 §67；`改动总账索引.md` 加发布效率行与 §67；`.workbuddy/memory/2027-01-03.md`。
+- **验证**：`compileall tools` 过；`publish_release.py --dry-run`、`sync_mirrors.py --dry-run`、`sync_mirrors.py --git-only --dry-run`、`verify_release.py --dry-run` 正常；`verify_release.py --tag v4.0.7.01` 实跑 33/33 PASS（64.2s）；`check_release_ready` 40/40；上传并发路径本轮未实发（无发布动作），待下次发布首用验证并记录。
 2027-01-03 02:05 v4.0.7.01 发布轮（维护者 01:48「审核通过」；tag v4.0.7.01 发布 + 三仓 Release + 三源同步）：
 - **发布前复核**：OKWW-GB master `84c9ff0` 与远端一致、工作树干净；`check_release_ready` 干净树 **40/40**；dist 产物与实施轮构建一致（share 325,643,603 B `1c7719f4…` + sidecar 95 B、update 325,640,874 B `d415cff3…`、index 1,292 B notes 421 字）。
 - **OKWW-GB 发布**：tag `v4.0.7.01` → `84c9ff0`；`publish_release.py --tag v4.0.7.01 --zip dist/OKWW-GB_v4.0.7.01_share.zip --yes` 上传四资产：share **325,643,603 B** `sha256 1c7719f4c16aa868ddcff5ad3e08f2d5a6ff40963bb8c699b448aa9522a8c2f4` + sidecar 95 B；update **325,640,874 B** `d415cff36fda5e1565f899a9b5c5c8114029376e25e76a0a19f75b11090a164b`；index **1,292 B** `sha256 378e877932ba04b054616bfa3e6c3536f625843fb2db295e11a3ef0705bb88ac`；API 复核 latest=`v4.0.7.01`、4 资产 size+digest 与本地一致、正文内部词 0。`sync_mirrors.py` 推 CNB/AtomGit master+tag 与 stable 四资产全 [OK]。

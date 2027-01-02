@@ -29,7 +29,7 @@
 | 工坊特性参考图 | 51 png | `working/assets/images/`（coco-ww 角色特性参考图，`coco_annotations.json` 引用） | `PROTECTED_SUBPATHS`（2027-01-02 rev6 补，随包发布） |
 | 内置插件 | 5 个插件 | `working/ok_import/ok_coco_battle`（v3.0.9，内置 176 文件与插件仓一致：镜像 v4.0.19 + 2 新特征模板 + 桥接层快速刹停）；`ok_team_workshop`（v1.4.2，16 文件，无自更新代码，v4.0.19 定位「刷4C」/老包场景，列表已导入/将覆盖标注）；`ok_cube_duel`（发布版 1.2.6 = 上游 Ryshcyn/ok-cube-duel v1.2.5 + OKWW-GB 规则补丁 rev1，42 文件，与官方原生任务 `exclusive_group` 互斥，插件页描述注明分工）；`ok_cloud_pointer_lock`（上游 Ryshcyn/ok-cloud-pointer-lock v1.1.0 适配版，4 文件）；`ok_darts`（上游 Ryshcyn/ok-darts v1.0.3 适配版，8 文件，默认关） | `PRESERVE`；前两个走插件仓两步同步（§13/§13b），后三个是第三方上游、只在工作区本地仓维护（§13c，不推本项目 GitHub） |
 | 包根文件/目录 | 7 项 + `stealth/` | 见 §五 | `root_files` 登记 + 启动器对账 |
-| 仓库 tools / docs | `tools/` 顶层 13 py + 2 cmd、`host_patches/files/` 21 py + po/mo/清单；`docs/` 9 md（另有 `tools/tests` 19 py、`docs/release-notes` 44 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
+| 仓库 tools / docs | `tools/` 顶层 14 py + 2 cmd、`host_patches/files/` 21 py + po/mo/清单；`docs/` 9 md（另有 `tools/tests` 19 py、`docs/release-notes` 44 md） | `tools/`、`docs/` | 不进包，随仓库走；发布正文只用 `docs/release-notes/<tag>.md` |
 
 ## 二、上游原文件改动（22 个，全部已登记 host_patches）
 
@@ -103,7 +103,7 @@
 - `working/configs/` 的默认配置（`ui_config.json`、`Basic Options.json` 等）属用户数据区，不计入 diff。
 - 包根/其他新增：`stealth/` 目录（`apply.ps1`、`Run-OkWW.cmd`、`files/` 部署种子等）、
   `ok-ww/STEALTH.md`、`OKWW-GB 启动.cmd`、`OKWW-GB一键更新.cmd`、`seed_rotator.py`、
-  `首次使用.txt`、以及仓库侧 `tools/`（顶层 13 py + 2 cmd、`host_patches/` 21 py + po/mo/清单；`tools/tests/` 19 py，均不进包）、`docs/`、`.github/workflows/checks.yml` 等。
+  `首次使用.txt`、以及仓库侧 `tools/`（顶层 14 py + 2 cmd、`host_patches/` 21 py + po/mo/清单；`tools/tests/` 19 py，均不进包）、`docs/`、`.github/workflows/checks.yml` 等。
 
 ### 上游已删除、本项目跟随删除
 - `working/src/task/RahaiBlocksTask.py`、`working/src/task/rahai_blocks.py`（官方 v3.8.39 移除

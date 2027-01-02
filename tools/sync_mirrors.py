@@ -22,13 +22,17 @@ GitHub 主仓由 publish_release.py 负责，这里只管镜像。
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import http.client
 import json
 import mimetypes
 import re
 import ssl
 import subprocess
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -89,6 +93,35 @@ def request(method: str, url: str, *, token: str = "", headers: dict | None = No
         return 0, str(error).encode()
 
 
+def stream_upload(method: str, url: str, headers: dict, path: Path, timeout: int = 1800) -> tuple[int, bytes]:
+    """流式 PUT 文件到对象存储（不把 300MB 读进内存；可并发上传多个资产）。"""
+    parts = urllib.parse.urlsplit(url)
+    target = parts.path + ("?" + parts.query if parts.query else "")
+    cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    kwargs = {"context": ctx} if parts.scheme == "https" else {}
+    conn = cls(parts.hostname, parts.port, timeout=timeout, **kwargs)
+    try:
+        conn.putrequest(method, target)
+        for key, value in (headers or {}).items():
+            if key.lower() in ("host", "content-length"):
+                continue
+            conn.putheader(key, str(value))
+        conn.putheader("Content-Length", str(path.stat().st_size))
+        conn.endheaders()
+        with path.open("rb") as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    break
+                conn.send(chunk)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    except OSError as error:
+        return 0, str(error).encode()
+    finally:
+        conn.close()
+
+
 def current_version() -> str:
     return json.loads((APP / "app.json").read_text(encoding="utf-8-sig"))["current_version"]
 
@@ -112,29 +145,26 @@ def cnb_release(token: str, tag: str) -> dict | None:
     return json.loads(body) if status == 200 else None
 
 
-def cnb_upload_asset(token: str, release_id: str, path: Path) -> bool:
+def cnb_upload_asset(token: str, release_id: str, path: Path) -> tuple[bool, str]:
     status, body = request(
         "POST", f"{CNB_API}/{CNB_REPO}/-/releases/{release_id}/asset-upload-url", token=token,
         payload={"asset_name": path.name, "overwrite": True, "size": path.stat().st_size, "ttl": 180})
     if status not in (200, 201):  # CNB 成功创建上传会话时返回 201
-        print(f"  [FAIL] CNB 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
-        return False
+        return False, f"取上传地址 HTTP {status} {body[:150]!r}"
     info = json.loads(body)
     upload_url = info.get("upload_url") or info.get("url")
     verify_url = info.get("verify_url") or ""
     headers = {"Content-Type": mimetypes.guess_type(path.name)[0] or "application/octet-stream"}
     if info.get("headers"):
         headers.update(info["headers"])
-    status, _ = request("PUT", upload_url, headers=headers, data=path.read_bytes())
+    status, _ = stream_upload("PUT", upload_url, headers, path)
     if status not in (200, 201):
-        print(f"  [FAIL] CNB PUT {path.name}: HTTP {status}")
-        return False
+        return False, f"PUT HTTP {status}"
     if verify_url:
         s3, b3 = request("POST", verify_url, token=token)  # CNB 确认必须 POST，GET 404
         if s3 not in (200, 201):
-            print(f"  [FAIL] CNB 确认 {path.name}: HTTP {s3} {b3[:150]!r}")
-            return False
-    return True
+            return False, f"确认 HTTP {s3} {b3[:150]!r}"
+    return True, ""
 
 
 def cnb_ensure_stable(token: str) -> str | None:
@@ -172,13 +202,13 @@ def _atomgit_assets(token: str, tag: str) -> dict[str, int]:
             for a in json.loads(body).get("assets", []) if isinstance(a, dict)}
 
 
-def atomgit_upload_asset(token: str, tag: str, path: Path, retries: int = 3) -> bool:
+def atomgit_upload_asset(token: str, tag: str, path: Path, retries: int = 3) -> tuple[bool, str]:
     repo = GITHUB_REPO.split("/")[-1]
     # 幂等：同名且同大小的附件已在 → 跳过（AtomGit 对"覆盖已有附件"的 PUT 回调
     # 会返回 203，传是传上去了但状态码不可靠，不如直接不复传）
     assets = _atomgit_assets(token, tag)
     if assets.get(path.name) == path.stat().st_size:
-        return True
+        return True, ""
     if path.name in assets:
         # 同名不同内容：AtomGit 的覆盖上传回调会回 203 且内容可能没换，
         # 先删旧附件再当新附件传（DELETE /releases/{tag}/attach_files/{id}）
@@ -190,22 +220,25 @@ def atomgit_upload_asset(token: str, tag: str, path: Path, retries: int = 3) -> 
                     request("DELETE", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}"
                                       f"/releases/{tag}/attach_files/{a['id']}?access_token={token}")
                     break
+    detail = ""
     for attempt in range(1, retries + 1):
         status, body = request("GET", f"{ATOMGIT_API}/repos/{ATOMGIT_NS}/{repo}/releases/{tag}/upload_url"
                                       f"?access_token={token}&file_name={path.name}")
         if status != 200:
-            print(f"  [FAIL] AtomGit 取上传地址 {path.name}: HTTP {status} {body[:150]!r}")
-            return False
+            detail = f"取上传地址 HTTP {status} {body[:120]!r}"
+            continue
         info = json.loads(body)
         headers = info.get("headers") or {}
         url = info.get("url")
-        status, resp = request("PUT", url, headers=headers, data=path.read_bytes())
+        status, resp = stream_upload("PUT", url, headers, path)
         # 203 = OBS 已收到、平台回调确认失败：以资产列表实查为准
         if status in (200, 201, 203):
             if _atomgit_assets(token, tag).get(path.name) == path.stat().st_size:
-                return True
-        print(f"  [重试 {attempt}/{retries}] AtomGit PUT {path.name}: HTTP {status} {resp[:120]!r}")
-    return False
+                return True, ""
+        detail = f"PUT HTTP {status} {resp[:120]!r}"
+        if attempt < retries:
+            time.sleep(2)
+    return False, detail
 
 
 def atomgit_ensure_stable(token: str) -> bool:
@@ -256,8 +289,10 @@ def main() -> int:
     tag = version
     plan_git = [f"push master 与 {tag} -> CNB {CNB_REPO}",
                 f"push master 与 {tag} -> AtomGit {ATOMGIT_NS}/{GITHUB_REPO.split('/')[-1]}"]
-    plan_assets = [f"上传 {a.name} ({a.stat().st_size/1024/1024:.1f} MB) -> 两镜像 stable Release"
-                   for a in assets]
+    plan_assets = []
+    if not args.git_only:
+        plan_assets = [f"上传 {a.name} ({a.stat().st_size/1024/1024:.1f} MB) -> 两镜像 stable Release"
+                       for a in assets if a.is_file()]
     print("计划：")
     for line in plan_git + plan_assets:
         print("  -", line)
@@ -275,24 +310,39 @@ def main() -> int:
                 rc = 1
 
     if not args.git_only:
-        print("\n== 上传更新产物到 stable ==")
-        print("-- CNB --")
+        print("\n== 上传更新产物到 stable（两镜像并行流式）==")
         release_id = cnb_ensure_stable(tokens["CNB_TOKEN"])
+        ag_ok = atomgit_ensure_stable(tokens["ATOMGIT_TOKEN"])
+        jobs: list[tuple[str, str, object]] = []
         if release_id:
-            for path in assets:
-                ok = cnb_upload_asset(tokens["CNB_TOKEN"], release_id, path)
-                print(f"  [{'OK' if ok else 'FAIL'}] {path.name}")
-                rc = rc or (0 if ok else 1)
+            jobs += [("CNB", a.name, (lambda p=a: cnb_upload_asset(tokens["CNB_TOKEN"], release_id, p)))
+                     for a in assets]
         else:
             rc = 1
-        print("-- AtomGit --")
-        if atomgit_ensure_stable(tokens["ATOMGIT_TOKEN"]):
-            for path in assets:
-                ok = atomgit_upload_asset(tokens["ATOMGIT_TOKEN"], STABLE_TAG, path)
-                print(f"  [{'OK' if ok else 'FAIL'}] {path.name}")
-                rc = rc or (0 if ok else 1)
+        if ag_ok:
+            jobs += [("AtomGit", a.name, (lambda p=a: atomgit_upload_asset(tokens["ATOMGIT_TOKEN"], STABLE_TAG, p)))
+                     for a in assets]
         else:
             rc = 1
+        results: dict[tuple[str, str], tuple[bool, str]] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {pool.submit(fn): (mirror, name) for mirror, name, fn in jobs}
+            for fut in concurrent.futures.as_completed(futures):
+                key = futures[fut]
+                try:
+                    results[key] = fut.result()
+                except Exception as exc:  # noqa: BLE001 单资产失败不影响其余资产
+                    results[key] = (False, repr(exc))
+        for mirror in ("CNB", "AtomGit"):
+            rows = [(name, results.get((mirror, name), (False, "未执行")))
+                    for m, name, _ in jobs if m == mirror]
+            if not rows:
+                continue
+            print(f"-- {mirror} --")
+            for name, (ok, detail) in rows:
+                extra = f"  {detail}" if not ok and detail else ""
+                print(f"  [{'OK' if ok else 'FAIL'}] {name}{extra}")
+                rc = rc or (0 if ok else 1)
     print("\n完成" if rc == 0 else "\n有失败项，请检查上面的 FAIL")
     return rc
 
