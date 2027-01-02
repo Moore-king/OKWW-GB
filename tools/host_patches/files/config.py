@@ -9,7 +9,7 @@ from src.task.process_feature import process_feature
 from src.task.redeem_codes import codes_active
 from src.task.task_icons import task_icon
 
-version = "v4.0.5.00"
+version = "v4.0.7.00"
 
 
 def _find_most_recently_run_pc_exe():
@@ -495,7 +495,7 @@ config = {
     },
     'supported_resolution': {
         'ratio': '16:9',
-        'resize_to': [(2560, 1440), (1920, 1080), (1600, 900), (1280, 720)],
+        'resize_to': [(3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1280, 720)],
         'min_size': (1280, 720)
     },
     'links': {
@@ -556,6 +556,7 @@ config = {
         ["src.task.SkipDialogTask", "AutoDialogTask"],
         ["src.task.FastTravelTask", "FastTravelTask"],
         ["src.task.MouseResetTask", "MouseResetTask"],
+        ["src.task.SquareUpTask", "SquareUpTask"],
     ], 'scene': ["src.scene.WWScene", "WWScene"],
     'update_pyappify': {
         'to_version': '1.2.3',

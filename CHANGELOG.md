@@ -12,7 +12,18 @@ OKWW-GB 版本 = <ok-ww 官方版本>.<两位修订位>
 - 官方版本不变、本项目又改了东西 → 修订位 +1，固定两位：**v3.8.28.01**、`v3.8.28.02`……`v3.8.28.99`。
 - 修订位**只在本项目内**有意义，不表示任何官方改动。
 
-当前版本：**v4.0.5.00**（上游基线 ok-ww v4.0.5，2027-01-01 更新）
+当前版本：**v4.0.7.00**（上游基线 ok-ww v4.0.7，2027-01-02 更新）
+
+## v4.0.7.00 — 2027-01-02
+
+**同步官方 ok-ww v4.0.7（含 v4.0.6：新增「方块对决·命运博弈」自动任务 / 4C 首领头像滚动与图鉴坐标缩放修复 / 噩梦巢穴续刷 / 云游戏领奖重读帧 / 3840×2160 窗口 / ok-script 3.0.40）+ 保留全部 GB 自有改动**
+
+- 同步官方 ok-ww **v4.0.7**（含 v4.0.6，`upgrade_from_zip.py --apply`：预览 新增 13 / 变更 54 / 删除 469（均为 `__pycache__` 等非源码）；6 个冲突补丁文件人工三方合并，其余 13 条自动重打）：
+  - **上游新变化**：新增 4.0 骰子活动「方块对决·命运博弈」触发任务（`src/task/SquareUpTask.py` + `src/task/square_up/`：简中/英文客户端，走到对手前打开挑战详情 → 自动配装/选难度（含困难→对决连打与对决押注）→ 打完收尾；含教学引导、曼弗雷德六徽记连打、结算自动继续、2 倍速）；修复 PC 窗口窄于 16:9 时 Boss 血条位置偏移检测（#2014）；修复 4C 声骸首领头像列表滚动校验与图鉴坐标按分辨率缩放（#2020）；噩梦巢穴支持继续完成已有进度的指定巢穴并在推进前复核一次缺失进度（#2019）；云游戏领取奖励弹窗重试 ESC 前重新读取一帧（#2009）；窗口大小新增 3840×2160；ok-script 升 3.0.40（Windows 子会话代理提权/就绪校验、本地源码检出跳过启动更新检查并说明不支持更新的环境）；附带 v4.0.6 的 Mac 实验入口源码（`src/gui/MacForegroundTab.py`、`src/macos_gui.py` 等，Windows 包不启用）。
+  - **三方合并（以官方 v4.0.5 正式 zip 为基线）**：`config.py`（版本行 `v4.0.7.00`，并入 `trigger_tasks` 的 `SquareUpTask`，GB 全部自有段保留）、`ok/core/start_controller.py`（保留自动启动游戏门禁）、`ok/ui/qt/tasks/tasks_page.py`（保留插件任务页去重分组 + 分区收紧）、`src/task/FarmEchoTask.py`（并入上游 `_open_portrait_tab` 等，保留 GB 特异梦魇按名字选/旧名字迁移/重挑复核）、`i18n/zh_CN/LC_MESSAGES/ok.po`（并入 SquareUp 等新文案，保留 GB 15 条）；`ok.mo` 用自写 GNU mo 编译器按合并后 po 重编（814 条含 header，gettext 回读校验 PASS）。GB 自有行存活核查：config 222 / start_controller 23 / tasks_page 14 / FarmEchoTask 135 / po 30 行全部保留（仅版本行按规则换新）。
+  - **工具**：`tools/upgrade_from_zip.py` 的 `PROTECTED_SUBPATHS` 增 `assets/images/`（工坊 51 张角色特性参考图；上游 zip 不带，未保护会被「官方没有就删」清掉）。
+  - **内置插件不变**：ok_coco_battle v3.0.7、ok-team-workshop-GB v1.4.0、ok-cube-duel v1.2.5、ok-cloud-pointer-lock v1.0.0。**注意**：上游新增的「方块对决·命运博弈」任务与内置 ok-cube-duel 插件功能重叠（均已随包、默认关闭），请只启用其中一个；比较与建议见 `开发者工作流程.md` §53 / DEVLOG 当轮记录。
+  - 版本号 `v4.0.7.00`：`working/config.py`、`app.json`、`host_patches/files/config.py` + `manifest.json`、E2E 默认包名、NOTICE / README / PACKAGE / vs-upstream / release-notes/v4.0.7.00.md 同步。
 
 ## v4.0.5.00 — 2027-01-01
 

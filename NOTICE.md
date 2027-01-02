@@ -7,7 +7,7 @@
 
 | 组件 | 来源 | 许可证 | 说明 |
 |---|---|---|---|
-| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.5 |
+| ok-ww 本体 | https://github.com/ok-oldking/ok-wuthering-waves | AGPL-3.0 | 基线版本 v4.0.7 |
 | stealth 隐蔽层 | https://github.com/luisy686/OKWW-GB（原作者仓库） | 原作者未声明许可证 | 影子运行时、进程/窗口/输入/痕迹处理（本项目持续维护） |
 | 队伍工坊插件 | https://github.com/Moore-king/ok-team-workshop-GB（基于 Ryshcyn/ok-team-workshop 1.1.4） | AGPL-3.0 | 随包版本 1.4.0 |
 | ok_coco_battle 插件 | https://github.com/Moore-king/ok_coco_battle（基于 xiancil/ok_coco_battle 1.1.0） | AGPL-3.0 | 随包版本 3.0.7（coco_src 命名空间） |
@@ -18,7 +18,7 @@
 因整体包含 AGPL-3.0 代码，**本包整体按 AGPL-3.0 分发**。`python/` 目录是 CPython 运行时，
 按 PSF 许可证分发，不属于本项目的 AGPL 范围。内置的 ok-cube-duel / ok-cloud-pointer-lock 为 MIT 许可（Copyright (c) 2026 Ryshcyn），随包保留各自 `LICENSE`。
 
-相对官方 ok-ww v4.0.5 的改动分三层：①已登记的上游文件补丁（18 个文件；另有 1 条保留记录，manifest 共 19 条，逐条列于仓库
+相对官方 ok-ww v4.0.7 的改动分三层：①已登记的上游文件补丁（18 个文件；另有 1 条保留记录，manifest 共 19 条，逐条列于仓库
 `docs/OKWWGB-vs-upstream.md` 与 `tools/host_patches/manifest.json`，升级脚本自动重打；
 含刷 4C 首领传送修复 `src/task/FarmEchoTask.py` / `src/task/BookSelect.py`（按 Boss 名选择、
 「限时提前开放」提示确认与直达副本）、版本行与插件开关、插件停用过滤、侧栏宽度等）；
@@ -26,13 +26,13 @@
 隐蔽层、启动器与文档）；③内置插件（工坊 1.4.0、ok_coco_battle 3.0.7、ok-cube-duel 1.2.5、ok-cloud-pointer-lock 1.0.0）。
 识别模型与其余游戏逻辑保持上游原样。
 
-## 二、修改记录（相对官方 ok-ww v4.0.5）
+## 二、修改记录（相对官方 ok-ww v4.0.7）
 
 改动时间：2026-12-09 至 2026-12-27。完整逐文件清单与哈希见仓库
 `docs/OKWWGB-vs-upstream.md`、`tools/host_patches/manifest.json`；版本历史见 `CHANGELOG.md`。
 
 1. 已登记的上游文件补丁（18 个文件，`tools/host_patches/` 升级自动重打）：
-   - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.5.NN`、设置页/配置组适配；
+   - `config.py`：`'plugin': True`、删除 `'mirrorchyan_rid'`、版本号 `v4.0.7.NN`、设置页/配置组适配；
    - `i18n/zh_CN/LC_MESSAGES/ok.po` / `ok.mo`：中文化（713 条）；
    - `ok/core/plugins.py`、`ok/ui/qt/plugins/PluginTab.py`：插件启停开关与配置持久化、战斗提供者注册表；
    - `ok/core/task_manager.py`：已停用插件重启后不再加载、战斗提供者任务替换/还原；
@@ -59,10 +59,10 @@
    `ok_import/ok_cube_duel/`（ok-cube-duel v1.2.5，42 文件，命运博弈自动对局，默认关）、
    `ok_import/ok_cloud_pointer_lock/`（ok-cloud-pointer-lock v1.0.0，4 文件，云鸣潮视角锁，默认关）。
 4. `app.json`：`update_method` 与版本号同步；更新源指向本仓库与 CNB / AtomGit 镜像。
-5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.5 补齐所需库）；不含 pip 的
+5. 运行时：`python/` 为 CPython 3.12 + 依赖库（按官方 v4.0.7 补齐所需库）；不含 pip 的
    `distlib/t32.exe`、`w32.exe`（Defender 长期误报，运行时不使用）。
 
-除上述文件外，其余 ok-ww 文件为官方 v4.0.5 原件。隐蔽层机制（identity / input / window /
+除上述文件外，其余 ok-ww 文件为官方 v4.0.7 原件。隐蔽层机制（identity / input / window /
 artifacts / capture / proc）在本项目内继续维护，最新改动见 CHANGELOG。
 
 ## 三、对应源码
