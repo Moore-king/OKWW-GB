@@ -146,8 +146,11 @@ def die_face_distribution(
     did = die.dice_id
     if not did:
         return UNIFORM_6
-    # 深黄方块 (80893035): rolling 1/5 locks to that face on reroll
-    if did == 80893035 and die.pip in (1, 5):
+    if did == 80893036 and 1 <= die.pip <= 6:
+        # 橙红方块：重投必出与上次不同的点数（其余五面各 0.2）。
+        return tuple(0.0 if p == die.pip else 0.2 for p in range(1, 7))
+    if did == 80893035 and 1 <= die.pip <= 6:
+        # 深黄方块：重投锁定上次结果（每回合仅首次重投生效，调用方在第二次起按普通骰处理）。
         probs = [0.0] * 6
         probs[die.pip - 1] = 1.0
         return tuple(probs)
@@ -365,7 +368,7 @@ def evaluate_remaining_dice_exact(
             else:
                 v = dp.state_value(t_after, rem_after, core_badge, core_badge_level, blazing_state)
             if w.damage_cap_active:
-                v = min(v, 1650.0)
+                v = min(v, float(w.damage_limit))
             if v > best_val:
                 best_val = v
         expected_v += prob * best_val

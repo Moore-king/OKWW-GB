@@ -8,19 +8,54 @@ from .rules_loader import RulesRepository
 
 # Default scoring table fallback (matches BinData/DiceGame/dicegamescorelist.json)
 BASE_THREE_KIND = {1: 1000, 2: 200, 3: 300, 4: 400, 5: 500, 6: 600}
-PAIR_SCORE_RESONANCE = {1: 200, 2: 100, 3: 150, 4: 200, 5: 250, 6: 300}
+# 2027-01 规则核对（游戏内计分面板 BV12WSxzxEE7 p34/p35；WuwaSquareUp-Assistant 亦按同一面板核对）：
+# 聚响徽记各点数对子基础分与旧表不同。
+PAIR_SCORE_RESONANCE = {1: 350, 2: 100, 3: 120, 4: 150, 5: 200, 6: 250}
+# 共舞徽记顺子：只按连数给分、与起点无关（3 连 600 / 4 连 750 / 5 连 900 / 6 连 1250）。
 DANCE_STRAIGHT_SCORES = {
-    (1, 2, 3): 150,
-    (2, 3, 4): 200,
-    (3, 4, 5): 250,
-    (4, 5, 6): 300,
-    (1, 2, 3, 4): 350,
-    (2, 3, 4, 5): 400,
-    (3, 4, 5, 6): 450,
-    (1, 2, 3, 4, 5): 500,
-    (2, 3, 4, 5, 6): 750,
-    (1, 2, 3, 4, 5, 6): 1500,
+    tuple(range(first, first + n)): base
+    for n, base in ((3, 600), (4, 750), (5, 900), (6, 1250))
+    for first in range(1, 8 - n)
 }
+
+
+def combo_face_groups(labels, pips):
+    """Return three pip bitmasks describing which faces belong to which scoring group.
+
+    - same_faces: pip faces whose die is in a 对子 / 三对 / 同点 group
+    - straight_single_faces: pip faces whose die is in a 顺子 or 单方块 group
+    - no_one_five_faces: pip faces whose own group contains neither 1 nor 5
+
+    Special dice bonuses (e.g. 铸铁方块) only apply to the die that itself sits in such a
+    group, not to every selected die whenever the selection happens to contain one.
+    """
+    same = straight = single = no_one_five = 0
+    for text in labels:
+        label = text.rsplit(":", 1)[-1]
+        if label.startswith("顺子"):
+            a, b = map(int, label[2:].split("-"))
+            for x in range(a, b + 1):
+                straight |= 1 << x
+                if a > 1 and b < 5:
+                    no_one_five |= 1 << x
+        elif label == "三对":
+            mask = 0
+            for x in pips:
+                mask |= 1 << x
+            same |= mask
+            if all(x not in (1, 5) for x in pips):
+                no_one_five |= mask
+        elif label.startswith("对子") or "个" in label:
+            x = int(label[-1])
+            same |= 1 << x
+            if x not in (1, 5):
+                no_one_five |= 1 << x
+        elif label.startswith(("单", "灵药")):
+            x = int(label[-1])
+            single |= 1 << x
+            if x not in (1, 5):
+                no_one_five |= 1 << x
+    return same, straight | single, no_one_five
 
 
 class ScoringEngine:
@@ -143,7 +178,8 @@ class ScoringEngine:
 
         # 1. Whole-subset special combos (6-straight, 3-pairs)
         if n == 6 and sorted_pips == (1, 2, 3, 4, 5, 6):
-            base = self.score_table.get(sorted_pips, 1500)
+            base = (DANCE_STRAIGHT_SCORES[sorted_pips] if core_badge == CoreBadgeArchetype.DANCE
+                    else self.score_table.get(sorted_pips, 1500))
             dance_st_bonus = 0.20 if (core_badge == CoreBadgeArchetype.DANCE and core_badge_level >= 2) else 0.0
             deep_rock_4_mult = 1.20 if (core_badge == CoreBadgeArchetype.DEEP_ROCK and core_badge_level >= 2) else 1.0
             sc = int(round(base * (1.0 + dance_st_bonus + bmods["straight_mult"]) * deep_rock_4_mult))
@@ -275,7 +311,8 @@ class ScoringEngine:
         if core_badge == CoreBadgeArchetype.RESONANCE and labels:
             pair_count = sum(1 for lbl in labels if lbl.startswith("对子"))
             if core_badge_level >= 2 and pair_count >= 2:
-                total = int(round(total * 1.10))
+                # 聚响 L2：每个对子按自身基础分的 10% 追加（不是整单总分 ×1.10，单 1/单 5 不参与加成）。
+                total += sum(PAIR_SCORE_RESONANCE[int(x[-1])] for x in labels if x.startswith("对子")) // 10
             if core_badge_level >= 3 and pair_count == len(labels):
                 total += 50
         # 共舞 L3: 同时选取 >=5 颗方块时额外造成 20% 分数伤害（每回合限1次）
@@ -468,14 +505,9 @@ class ScoringEngine:
         mult = 1.0
         count = len(idxs)
         pips_in_combo = [dice[j].pip for j in idxs]
-        has_pair_or_kind = any(
-            lbl.startswith("对子") or lbl == "三对" or "个" in lbl for lbl in labels
-        )
+        same_faces, straight_single_faces, no_one_five_faces = combo_face_groups(labels, pips_in_combo)
         only_pair_or_kind = bool(labels) and all(
             lbl.startswith("对子") or lbl == "三对" or "个" in lbl for lbl in labels
-        )
-        has_straight_or_single = any(
-            "顺子" in lbl or lbl.startswith("单") for lbl in labels
         )
         all_distinct = len(set(pips_in_combo)) == len(pips_in_combo)
         low_hp = player_hp is not None and player_hp < 1800
@@ -489,15 +521,15 @@ class ScoringEngine:
                 mult += 0.10
             elif d_id == 80893012 and count % 2 == 0:  # 乌木方块: 偶数选取 +10%
                 mult += 0.10
-            elif d_id == 80893004 and all(p not in (1, 5) for p in pips_in_combo):  # 深空方块: 不含1/5点 +100
+            elif d_id == 80893004 and no_one_five_faces & (1 << pip):  # 深空方块: 所属组合不含1/5点 +100
                 bonus += 100
-            elif d_id == 80893011 and has_pair_or_kind:  # 铸铁方块·一: 对子/三对/同点 +75
+            elif d_id == 80893011 and same_faces & (1 << pip):  # 铸铁方块·一: 所在组合为对子/三对/同点 +75
                 bonus += 75
-            elif d_id == 80893013 and has_pair_or_kind:  # 铸铁方块·二: 对子/三对/同点 +50
+            elif d_id == 80893013 and same_faces & (1 << pip):  # 铸铁方块·二: 所在组合为对子/三对/同点 +50
                 bonus += 50
-            elif d_id == 80893016 and has_straight_or_single:  # 瑰盐方块·一: 顺子/单方块 +75
+            elif d_id == 80893016 and straight_single_faces & (1 << pip):  # 瑰盐方块·一: 所在组合为顺子/单方块 +75
                 bonus += 75
-            elif d_id == 80893018 and has_straight_or_single:  # 瑰盐方块·二: 顺子/单方块 +50
+            elif d_id == 80893018 and straight_single_faces & (1 << pip):  # 瑰盐方块·二: 所在组合为顺子/单方块 +50
                 bonus += 50
             elif d_id == 80893002 and pip in (2, 3, 4, 6):  # 桂冠方块: 非1/5点 +100
                 bonus += 100

@@ -154,6 +154,8 @@ class WeatherModifiers:
     no_hot_dice_penalty_pct: float = 0.0
     disable_badges: bool = False
     damage_cap_active: bool = False
+    # 律令·VII 单次伤害上限 = 对手阶段最大生命的 1/4；拿不到对手生命时回退 1600。
+    damage_limit: int = 1600
     select_self_damage: bool = False
     avoid_pair_triple_damage: bool = False
 
@@ -190,6 +192,8 @@ class TurnTrackers:
     """Per-turn and once-per-battle effect trackers for accurate scoring and DP evaluation."""
     select_count: int = 0
     picked_pips_mask: int = 0
+    group_used: bool = False
+    run_used: bool = False
     first_triple_used: bool = False
     first_4plus_used: bool = False
     first_2minus_used: bool = False
@@ -207,6 +211,8 @@ class TurnTrackers:
     def reset_for_new_turn(self, prev_busted: bool = False) -> None:
         self.select_count = 0
         self.picked_pips_mask = 0
+        self.group_used = False
+        self.run_used = False
         self.first_triple_used = False
         self.first_4plus_used = False
         self.first_2minus_used = False

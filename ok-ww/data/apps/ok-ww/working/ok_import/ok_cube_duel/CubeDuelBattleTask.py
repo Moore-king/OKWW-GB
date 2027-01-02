@@ -8,7 +8,7 @@ from pathlib import Path
 from ok import TriggerTask
 
 try:
-    from .engine.battle_solver import BattleSolver, compute_net_settle_multiplier
+    from .engine.battle_solver import BattleSolver, compute_net_settle_multiplier, weather_with_enemy_hp_cap
     from .engine.models import (
         ARCHETYPE_BY_NAME,
         ActionType,
@@ -24,7 +24,7 @@ try:
     from .vision.battle_recognizer import BattleRecognizer, _ocr_text, _parse_int
     from .vision.regions import BattleRegions
 except ImportError:
-    from engine.battle_solver import BattleSolver, compute_net_settle_multiplier
+    from engine.battle_solver import BattleSolver, compute_net_settle_multiplier, weather_with_enemy_hp_cap
     from engine.models import (
         ARCHETYPE_BY_NAME,
         ActionType,
@@ -71,7 +71,9 @@ class CubeDuelBattleTask(TriggerTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "自动对局"
-        self.description = "进入方块对决战斗后自动接管投掷、选骰、重投/结算与弹窗，不干扰选关与选人。"
+        self.description = ("进入方块对决战斗后自动接管投掷、选骰、重投/结算与弹窗，不干扰选关与选人。"
+                            "与官方原生「方块对决·命运博弈」任务二选一（都开会抢鼠标）：官方任务管找对手/配装/选关到结算全流程；"
+                            "本插件只管战斗内决策，不跑图、不配装。")
         self.default_config.update({
             "策略风格": "均衡",
             "自动2倍速": True,
@@ -111,6 +113,7 @@ class CubeDuelBattleTask(TriggerTask):
         self._locked_enemy_hp = None
         self._pending_enemy_hp = None
         self._prev_turn_enemy_hp = None
+        self._enemy_max_hp = None
         self._pending_board_sig = None
         self._turn_elixir_pip = None
         self._turn_banked_score: int = 0
@@ -140,6 +143,7 @@ class CubeDuelBattleTask(TriggerTask):
         self._locked_enemy_hp = None
         self._pending_enemy_hp = None
         self._prev_turn_enemy_hp = None
+        self._enemy_max_hp = None
         self._pending_board_sig = None
         self._turn_elixir_pip = None
         self._turn_banked_score = 0
@@ -235,7 +239,7 @@ class CubeDuelBattleTask(TriggerTask):
         if w.disable_badges:
             flags.append("禁用我方残象徽记与收藏品")
         if w.damage_cap_active:
-            flags.append("单次伤害封顶")
+            flags.append(f"单次伤害封顶(上限{w.damage_limit})")
         if w.select_self_damage:
             flags.append("每次选取自伤")
         if w.avoid_pair_triple_damage:
@@ -342,6 +346,7 @@ class CubeDuelBattleTask(TriggerTask):
             self._no_combo_since = 0.0
             self._weather = WeatherModifiers()
             self._weather_inspected = False
+            self._enemy_max_hp = None
             self._actuator.reset_watchdog()
             return True
 
@@ -484,6 +489,17 @@ class CubeDuelBattleTask(TriggerTask):
         # R9-a: Guard enemy_hp against single-frame 3<->5 OCR jumps within the same turn
         if state.enemy_hp is not None:
             state.enemy_hp = self._sanitize_enemy_hp(state.enemy_hp, phase)
+            # 律令·Ⅶ：单次伤害上限 = 对手阶段最大生命 // 4（无对手库，以本场观测到的最高敌方血量为准）
+            if state.enemy_hp > 0:
+                self._enemy_max_hp = max(self._enemy_max_hp or 0, state.enemy_hp)
+                if self._weather.damage_cap_active and self._enemy_max_hp:
+                    old_limit = self._weather.damage_limit
+                    self._weather = weather_with_enemy_hp_cap(self._weather, self._enemy_max_hp)
+                    if self._weather.damage_limit != old_limit:
+                        self.log_info(
+                            f"[律令·VII] 单次伤害上限 = 敌方阶段生命 {self._enemy_max_hp} // 4 = {self._weather.damage_limit}"
+                        )
+                    state = replace(state, weather=self._weather)
 
         # Auto-infer & persist Elixir pip from 桂冠方块 (80893002) for the entire turn when HUD emblem wasn't matched!
         if (

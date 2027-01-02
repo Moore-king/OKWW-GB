@@ -1,4 +1,5 @@
 """Expected-value and risk-aware BattleSolver for FateDice (Farkle-style) combat."""
+from dataclasses import replace
 import math
 from typing import Dict, Optional, Tuple
 
@@ -65,6 +66,23 @@ DP_RISK_MULT: Dict[str, float] = {
     "balanced": 1.00,
     "aggressive": 1.06,
 }
+
+
+def reroll_pool_for_decision(rem_dice, turn_trackers):
+    """深黄方块每回合只在首次重投锁点；已经完成过选骰（第二次起）的剩余池按普通骰处理。"""
+    if turn_trackers is not None and not turn_trackers.is_first_roll_of_turn:
+        return [replace(d, dice_id=80893001) if d.dice_id == 80893035 else d for d in rem_dice]
+    return list(rem_dice)
+
+
+def weather_with_enemy_hp_cap(weather, enemy_max_hp):
+    """律令·VII：单次伤害上限 = 对手阶段最大生命 // 4；拿不到敌方血量时保留默认 1600。"""
+    if not weather.damage_cap_active or not enemy_max_hp or enemy_max_hp <= 0:
+        return weather
+    limit = max(1, int(enemy_max_hp) // 4)
+    if limit == weather.damage_limit:
+        return weather
+    return replace(weather, damage_limit=limit)
 
 
 def compute_net_settle_multiplier(
@@ -249,7 +267,7 @@ class BattleSolver:
         hot_kill_blocked = w.require_hot_dice_to_kill and (not hot_dice_triggered)
 
         # 1. Lethal strike always settles immediately (unless 倾覆·Ⅱ requires Hot Dice first or 律令·Ⅶ caps damage!)
-        damage_capped_below_lethal = w.damage_cap_active and enemy_hp is not None and enemy_hp > 1600
+        damage_capped_below_lethal = w.damage_cap_active and enemy_hp is not None and enemy_hp > w.damage_limit
         if (
             not hot_kill_blocked
             and not damage_capped_below_lethal
@@ -280,8 +298,8 @@ class BattleSolver:
                 f"倾覆·Ⅱ 未连击无法斩杀(敌方HP {enemy_hp})，继续重投冲全消连击 (剩{remaining_dice}骰)",
             )
 
-        # 1c. 律令·Ⅶ (单次伤害封顶): stop risking bust once turn score is already huge
-        if w.damage_cap_active and eff_settle >= 1600 and remaining_dice >= 1 and projected_score >= w.min_settle_score:
+        # 1c. 律令·Ⅶ (单次伤害封顶): stop risking bust once turn score reaches the damage limit
+        if w.damage_cap_active and eff_settle >= w.damage_limit and remaining_dice >= 1 and projected_score >= w.min_settle_score:
             return (ActionType.SETTLE, float(eff_settle), f"律令·Ⅶ 单次伤害封顶，高分稳健结算 ({eff_settle})")
 
         # Exact Bellman DP path (V3 P1/P3)
@@ -404,7 +422,7 @@ class BattleSolver:
 
         # 律令·Ⅶ: cap continuation value at damage cap so DP naturally stops risking bust near cap
         if weather.damage_cap_active:
-            raw_r = min(raw_r, 1650.0)
+            raw_r = min(raw_r, float(weather.damage_limit))
 
         # Add salvage value (噩梦泳圈) & subtract weather HP penalties
         hp_weight = 1.35 if (player_hp is not None and player_hp <= 1200) else 1.0
@@ -426,7 +444,7 @@ class BattleSolver:
                 return (ActionType.SETTLE, float(eff_settle), f"保守模式高分止盈 ({eff_settle})")
             return (ActionType.REROLL, ev_reroll, f"DP全消连击重投 (当前{projected_score}, 期望{ev_reroll:.0f})")
 
-        capped_settle = min(eff_settle, 1600) if weather.damage_cap_active else eff_settle
+        capped_settle = min(eff_settle, weather.damage_limit) if weather.damage_cap_active else eff_settle
         ev_settle = 0.0 if projected_score < weather.min_settle_score else float(capped_settle)
         if ev_settle <= 0.0:
             reason = (
@@ -473,8 +491,6 @@ class BattleSolver:
         if not choices:
             return BattleDecision(action=ActionType.WAIT, reason="当前无合法得分组合（等待空掷判定）")
 
-        best_decision: Optional[BattleDecision] = None
-        best_value = -1e9
         ranked_candidates = []
 
         # Anti-"single-1 spam": outside 深岩徽记, if a clean multi-die combo exists (pair/triple/straight),
@@ -491,6 +507,7 @@ class BattleSolver:
             projected = state.turn_score + choice.gain_score
             picked_set = set(choice.die_indices)
             rem_dice = [d for d in state.active_dice if d.index not in picked_set]
+            rem_dice = reroll_pool_for_decision(rem_dice, state.turn_trackers)
             rem_ids = [d.dice_id for d in rem_dice if d.dice_id]
             dark_gold_active_in_rem = (not state.hot_dice_triggered) and (80893009 in rem_ids)
 
@@ -573,7 +590,7 @@ class BattleSolver:
             )
             is_lethal = (
                 (not (w.require_hot_dice_to_kill and not state.hot_dice_triggered))
-                and (not (w.damage_cap_active and state.enemy_hp is not None and state.enemy_hp > 1600))
+                and (not (w.damage_cap_active and state.enemy_hp is not None and state.enemy_hp > w.damage_limit))
                 and state.enemy_hp is not None
                 and state.enemy_hp > 0
                 and eff_settle_proj >= state.enemy_hp
@@ -662,7 +679,7 @@ class BattleSolver:
                 ex_v *= DP_RISK_MULT[self.risk_profile]
                 exact_bust_display = ex_bp
                 used_exact_enum = True
-                ev_settle_ex = 0.0 if projected < w.min_settle_score else float(min(eff_settle_proj, 1600) if w.damage_cap_active else eff_settle_proj)
+                ev_settle_ex = 0.0 if projected < w.min_settle_score else float(min(eff_settle_proj, w.damage_limit) if w.damage_cap_active else eff_settle_proj)
                 if ev_settle_ex <= 0.0 or ex_v > ev_settle_ex:
                     action = ActionType.REROLL
                     value = ex_v
@@ -799,24 +816,35 @@ class BattleSolver:
                     if state.core_badge == CoreBadgeArchetype.DANCE and 80893036 in rem_ids:
                         reroll_synergy += 25.0
 
+            # 硬规则优先于估值：到达封顶立即结算 / 仅剩 1 枚无法合法选取先结算 / 未满足结算或斩杀条件必须重投
+            can_bank = projected >= w.min_settle_score
+            locked = w.require_hot_dice_to_kill and not state.hot_dice_triggered
+            if w.damage_cap_active and eff_settle_proj >= w.damage_limit:
+                action, value = ActionType.SETTLE, float(w.damage_limit)
+                reason = f"本阶段单次伤害上限 {w.damage_limit}，立即结算"
+            elif w.min_select_count > 1 and choice.remaining_dice == 1 and can_bank:
+                action = ActionType.SETTLE
+                reason = "仅剩一枚无法合法选取，提前结算"
+            elif not can_bank or (locked and state.enemy_hp and eff_settle_proj >= state.enemy_hp):
+                action = ActionType.REROLL
+                reason = "当前场地尚未满足有效结算或斩杀条件"
+            if action == ActionType.SETTLE:
+                reroll_synergy = 0
+
             # Tie-breaker: prefer higher immediate gain and fewer remaining dice
             tie_score = (value - penalty + hot_bonus + reroll_synergy) + choice.gain_score * 1e-4 - choice.remaining_dice * 1e-3
             labels = "+".join(choice.combo_labels)
-            ranked_candidates.append((tie_score, choice, action, projected, exact_bust_display, labels, reason))
-            if tie_score > best_value:
-                best_value = tie_score
-                best_decision = BattleDecision(
-                    action=action,
-                    select_indices=choice.die_indices,
-                    expected_turn_score=projected,
-                    reason=f"选[{labels}](+{choice.gain_score}) -> {reason}",
-                )
+            # 可斩杀就直接收手：超出敌方生命的分没有价值，不拿它去搏重投。
+            finish = (is_lethal and action == ActionType.SETTLE and penalty == 0
+                      and not w.select_self_damage)
+            ranked_candidates.append(((finish, tie_score), choice, action, projected, exact_bust_display, labels, reason))
 
-        assert best_decision is not None
         ranked_candidates.sort(key=lambda item: item[0], reverse=True)
+        (_, best_key), best, action, projected, _, labels, reason = ranked_candidates[0]
+        summary = ""
         if len(ranked_candidates) >= 2:
             def _fmt_cand(item):
-                sc, ch, act, _, bp, lbls, _ = item
+                (_, sc), ch, act, _, bp, lbls, _ = item
                 sel_str = ",".join(
                     f"#{i}:{self.scoring.rules.dice[state.active_dice[i].dice_id].name if state.active_dice[i].dice_id in self.scoring.rules.dice else ''}{state.active_dice[i].pip}"
                     for i in ch.die_indices
@@ -824,13 +852,13 @@ class BattleSolver:
                 act_cn = "重投" if act == ActionType.REROLL else "结算"
                 return f"选[{sel_str}](+{ch.gain_score},{act_cn},剩{ch.remaining_dice}骰,空掷{bp*100:.0f}%,估值{sc:.0f})"
             top1, top2 = ranked_candidates[0], ranked_candidates[1]
-            diff = top1[0] - top2[0]
-            summary = f"Top1 {_fmt_cand(top1)} | Top2 {_fmt_cand(top2)} (差值+{diff:.0f})"
-            best_decision = BattleDecision(
-                action=best_decision.action,
-                select_indices=best_decision.select_indices,
-                expected_turn_score=best_decision.expected_turn_score,
-                reason=best_decision.reason,
-                alternatives_summary=summary,
-            )
-        return best_decision
+            diff = top1[0][1] - top2[0][1]
+            note = "优先斩杀" if top1[0][0] and not top2[0][0] else f"差值+{diff:.0f}"
+            summary = f"Top1 {_fmt_cand(top1)} | Top2 {_fmt_cand(top2)} ({note})"
+        return BattleDecision(
+            action=action,
+            select_indices=best.die_indices,
+            expected_turn_score=projected,
+            reason=f"选[{labels}](+{best.gain_score}) -> {reason}",
+            alternatives_summary=summary,
+        )

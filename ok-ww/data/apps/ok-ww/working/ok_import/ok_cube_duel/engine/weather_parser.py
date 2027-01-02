@@ -94,10 +94,11 @@ def parse_weather(name_text: str, desc_text: str = "") -> WeatherModifiers:
     if n in ("倾覆II", "倾覆2") or "降低至1点以下" in d:
         need_hot_kill = True
 
-    # 10. 衡平·Ⅹ: 包含1点和5点的所有分数组合基础分数降低
+    # 10. 衡平·Ⅹ: 包含1点和5点的所有分数组合基础分数降低（按规则文本里的百分比；未写出时按 20%）
     if n in ("衡平X", "衡平10") or (("1点" in d and "5点" in d) and "降低" in d):
         penalized_pips = (1, 5)
-        penalized_mult = 0.55
+        m_penalty = re.search(r"降低(?:了)?([1-9][0-9]?)[%％]", d)
+        penalized_mult = 1.0 - ((int(m_penalty.group(1)) if m_penalty else 20) / 100.0)
 
     # 11. 未触发连击结算降低 / 连击额外提高 (含丰饶·X、40110)
     if ("未能触发" in d and "连击" in d) or n in ("丰饶X", "丰饶10"):

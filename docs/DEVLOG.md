@@ -4,13 +4,27 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + **内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战**；待审核 |
+| v4.0.7.00 | 2027-01-02 23:40（同号重建 rev6：ok-cube-duel 规则补丁 rev1 + 插件页区别说明）/ 23:00（同号重建 rev5）/ 22:00（rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置 ok-darts + 侧边栏分组/移动 + 插件页最终形态（全插件打开独立页面）+ 工坊/COCO 描述 + 关于页括号统一 + 内置插件同步 coco-ww v4.0.19（ok_coco_battle v3.0.8 / 工坊 v1.4.1 rev2）+ 剧情对话界面按 F 不开战 + **ok-cube-duel 规则补丁 rev1**；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 23:40 v4.0.7.00 同号重建 rev6（维护者 23:21 五问：「rev 是啥」；图一夜之城副本地图没怪 + 图二与 NPC 对话截图；图三工坊场景分类是否来源于原版 coco-ww；图四「那就按你说的来，记得在 ok-cube-duel 插件页面注释下官方原生任务和 ok-cube-duel 插件的区别，供他人知晓选择」；图五「WuwaSquareUp-Assistant 相比 ok-cube-duel 是否只有一点需要借鉴」；待审核，未打 tag/未发布）：
+- **ok-cube-duel 规则补丁 rev1（按事实独立重写；本地仓提交 `64b4752`，workbuddy 身份；仍记 v1.2.5 + 规则补丁 rev1，MIT，42 文件）**：参考 WuwaSquareUp-Assistant 的核对记录（其 `duel/ok_tasks/wwduel/cube/` 为上游 v1.2.5 改写副本；未复制其 AGPL 源码），按游戏内计分面板（BV12WSxzxEE7 p34/p35）与规则文本修正：
+  - `engine/scoring.py`：`PAIR_SCORE_RESONANCE` → {1:350,2:100,3:120,4:150,5:200,6:250}；`DANCE_STRAIGHT_SCORES` 改为按连数（3/4/5/6 连 = 600/750/900/1250，任意起点），6 连顺子在共舞徽记下走共舞表；聚响 L2 双对子改为按各对子基础分 +10%（`sum(PAIR_SCORE_RESONANCE)//10`，不再整单 ×1.10）；新增 `combo_face_groups(labels, pips)`（same/straight_single/no_one_five 三组面掩码），铸铁 `80893011`/`80893013`、瑰盐 `80893016`/`80893018`、深空 `80893004` 只对**该骰所在得分组合**满足条件时加分。
+  - `engine/weather_parser.py`：衡平·Ⅹ 的 1/5 点降分由写死 0.55 改为按规则文本 `降低(?:了)?N%` 解析（缺省 20% → 0.80）。
+  - `engine/models.py`：`WeatherModifiers.damage_limit=1600`（律令·Ⅶ 单次伤害上限）、`TurnTrackers.group_used/run_used`。
+  - `engine/dp_solver.py`：深黄 `80893035` 任意面锁点（每回合首次重投）、橙红 `80893036` 重投必出不同点数（其余五面各 0.2）；伤害封顶用 `w.damage_limit`（不再写死 1650）。
+  - `engine/battle_solver.py`：新增 `weather_with_enemy_hp_cap()`（damage_limit = 敌方阶段最大生命 // 4，拿不到时回退 1600）、`reroll_pool_for_decision()`（非首投阶段的深黄按普通骰 `80893001` 计）；1600/1650 全部改 `w.damage_limit`；候选层硬规则（达到单次伤害上限立即结算 / `min_select_count>1` 且仅剩 1 骰无法合法选取提前结算 / 未满足结算或斩杀条件必须重投）；排序加 `finish=(is_lethal and SETTLE and penalty==0 and not select_self_damage)` 首位（可斩杀时直接收手，优先级高于重投估值；Top1/Top2 摘要显示「优先斩杀」）。
+  - `data/dp_tables.npz`：按新计分重算（仅 `R/V_resonance_1..3`、`R/V_dance_1..3` 变化；82,396 → 83,231 B）。
+  - `CubeDuelBattleTask.py`：追踪 `_enemy_max_hp`（本场观测到的最高敌方血量；初始化/重置/结算清零），律令·Ⅶ 下用 `weather_with_enemy_hp_cap` 动态更新 `damage_limit` 并 `replace(state, weather=…)`；`_log_weather` 显示上限；任务 description 注明与官方任务二选一。未搬：fast/chase 策略风格与 `advise/rejected` 钩子（wwduel 运行器专用）、天气码特判（无对手库数据源）。
+  - **插件页区别说明**：`manifest.json` description 与任务 description 写明「官方原生「方块对决·命运博弈」任务负责找对手/配装/选难度到结算全流程；本插件只接管战斗内投掷/选骰/重投/结算，二者只启用一个」；README 顶部增「和官方原生任务怎么选」对照表 + 「OKWW-GB 规则补丁」清单，并清掉残留的「插件内一键更新」旧文案（更新与卸载段改为随整包更新）。
+  - **验证**：新增宿主单测 `tools/tests/test_ok_cube_duel_rules.py` **14 项**（聚响对子表、共舞顺子表+命运 6 连 1500、聚响 L2 混合/双对子/L3、铸铁归属正/反例、深空归属、瑰盐归属正/反例、衡平 Ⅹ 三种文本、damage_limit 与 `weather_with_enemy_hp_cap`、深黄/橙红概率、深黄降级、封顶硬规则、斩杀优先（[1,2,2,4,5] 敌 300 分 150：新选 单1+单5 结算 300，旧排序会选单1 重投估值 385）、DP 新表取值 343.376/301.453）；宿主 82→**96**、插件 205、工坊 38，合计 **339 项**全过。
+- **图二 F 防护实测**：对维护者给的夜之城 NPC 对话截图（1920×1080）放大到 3840×2160 做模板匹配：`btn_auto_play_dialog` 0.995、`btn_dialog_eye` 0.986（阈值 0.75 命中；`btn_dialog_close` 0.444 未命中，但前两枚已足够触发防护）；原分辨率（缩放 0.5）下 0.960 / 0.922 仍命中。
+- **工坊场景分类口径**：矩阵/深塔/海墟/刷4C/通用 五项来自上游 coco-ww v4.0.19 `src/char/TeamDetails.py` `SCENES`（`matrix/tower/wastes/farm4c/general`）；「未标注」来自上游 `CharacterCodeTab.py` 筛选的 `Untagged`（`WORKSHOP_UNTAGGED`，没有场景标记的老包/未填配置）；工坊只照搬，无自有场景分类。定位列（椰果/进阶/轮椅/海墟上半/刷4C）同样来自上游 `STYLES`。
+- **构建/文档**：CHANGELOG（rev6 小节）、NOTICE（cube 规则补丁 rev1）、README、PACKAGE、vs-upstream、release-notes（1500 字内改写 cube 句）；内置副本与本地仓 `diff -rq` 零差异。
 2027-01-02 23:00 v4.0.7.00 同号重建 rev5（维护者 22:33：群里反馈的人在夜之城副本；「这个可以修复的，要我给你提供什么图片吗？」；原版 coco-ww 更新 v4.0.19；要求完整重讲三个方块对决方案；待审核，未打 tag/未发布）：
 - **F 对话防护（修复夜之城副本过剧情按 F 自动攻击）**：`coco_src/combat_tasks.py` 桥接 AutoCombatTask 覆盖 `should_start_combat_by_key`：有新 F（`pressed > _f_consumed`）且检测到对话/剧情界面（宿主模板 `btn_dialog_close` / `btn_auto_play_dialog` / `btn_dialog_eye`，阈值 0.75）→ 作废本次 F（`_f_consumed = pressed`）+ 日志「F 开始战斗: 对话/剧情界面, 忽略」+ 返回 False；否则交给上游。夜之城剧情副本在 `in_realm()` 里算副本，上游未区分对话，故误开战。
 - **同步 coco-ww v4.0.19（两插件）**：
