@@ -47,8 +47,8 @@
     {
       "path": "ok/ui/qt/about/AboutTab.py",
       "base_sha1": "0864ec1d2f3553c78866e445ad979a0daa9cb4cd",
-      "patched_sha1": "7e50b748b7d114c1971c3d9f8a573a07ef215ec3",
-      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.5.00 rev8: 「相关项目」新增 coco-ww 与 coco-ww-char-code（wk321425，两插件跟随的上游）两条地址，位于 ok_coco_battle 之后, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 增补: 「相关项目」新增 ok-darts（上游 Ryshcyn/ok-darts，内置第 5 个第三方插件）地址, files/ 副本同步, patched_sha1 重算"
+      "patched_sha1": "10355ddb3c2abc6b99da53b8324b0e7104eaad20",
+      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.5.00 rev8: 「相关项目」新增 coco-ww 与 coco-ww-char-code（wk321425，两插件跟随的上游）两条地址，位于 ok_coco_battle 之后, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 增补: 「相关项目」新增 ok-darts（上游 Ryshcyn/ok-darts，内置第 5 个第三方插件）地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 22:00 修订: 「相关项目」括号表述统一——ok-ww（官方原版）/ ok_coco_battle・ok-team-workshop-GB（本项目插件）/ coco-ww（插件上游）/ coco-ww-char-code（工坊上游）/ okwwgb-plugin-guide（插件开发指南）/ ok-cube-duel・ok-cloud-pointer-lock・ok-darts（第三方插件）"
     },
     {
       "path": "ok/ui/qt/kit/navigation.py",
@@ -59,8 +59,8 @@
     {
       "path": "ok/ui/qt/plugins/PluginTab.py",
       "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
-      "patched_sha1": "46bcdddcb405f19dec78f88a501e02665478e3df",
-      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2027-01-02 v4.0.7.00 重写: 左右两栏插件页（左 搜索+插件行 / 右 详情: TaskDetail 直接启停+配置、自定义页内嵌+展开全宽+独立页面、启用/停用/更新/删除/取消待生效）；侧边栏收纳（任务型插件默认收纳进本页、每插件 固定/收纳，状态存 configs/plugin_nav.json，隐藏 NavItem + 反射 ImportedTabs.refresh 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 修订: 默认不收纳侧边栏（全部插件保留侧栏入口，收纳为手动可选项）；修 _rebuild_rows 清空后丢失 stretch 导致列表项被拉高；详情页合并「任务 + 自定义页」pill（COCO 4 个自定义页可切换）；全部界面文案改走 og.app.tr（新增 55 条 zh_CN 译文进 ok.po/ok.mo） | 2027-01-02 21:35 修订3: 按维护者要求插件页只保留 左插件列表 + 右头部操作条（标题/版本/来源/描述 + 停用/启用、从侧边栏收起/显示、打开独立页面(仅自定义页插件)、取消待生效、删除），移除内嵌 TaskDetail/自定义页/展开全宽；同时移除插件页的检查更新/更新到新版/后台自动检查（插件一律不许自动更新，只随整包更新）"
+      "patched_sha1": "c936672015d24852a899a350493e9768f96740c8",
+      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2027-01-02 v4.0.7.00 重写: 左右两栏插件页（左 搜索+插件行 / 右 详情: TaskDetail 直接启停+配置、自定义页内嵌+展开全宽+独立页面、启用/停用/更新/删除/取消待生效）；侧边栏收纳（任务型插件默认收纳进本页、每插件 固定/收纳，状态存 configs/plugin_nav.json，隐藏 NavItem + 反射 ImportedTabs.refresh 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 修订: 默认不收纳侧边栏（全部插件保留侧栏入口，收纳为手动可选项）；修 _rebuild_rows 清空后丢失 stretch 导致列表项被拉高；详情页合并「任务 + 自定义页」pill（COCO 4 个自定义页可切换）；全部界面文案改走 og.app.tr（新增 55 条 zh_CN 译文进 ok.po/ok.mo） | 2027-01-02 21:35 修订3: 按维护者要求插件页只保留 左插件列表 + 右头部操作条（标题/版本/来源/描述 + 停用/启用、从侧边栏收起/显示、打开独立页面(仅自定义页插件)、取消待生效、删除），移除内嵌 TaskDetail/自定义页/展开全宽；同时移除插件页的检查更新/更新到新版/后台自动检查（插件一律不许自动更新，只随整包更新） | 2027-01-02 22:00 修订4: 「打开独立页面」按钮对所有插件显示（有侧栏页即可点；原仅自定义页插件显示），描述读取 manifest description"
     },
     {
       "path": "ok/ui/qt/plugins/imported_tabs.py",

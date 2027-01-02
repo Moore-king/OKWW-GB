@@ -2,6 +2,7 @@
   "file_name": "ok_team_workshop",
   "script_name": "队伍工坊",
   "version": "1.4.1",
+  "description": "鸣潮队伍工坊插件：浏览与搜索队伍代码（按主 C / 场景 / 定位筛选）、查看队伍配置详情与角色头像 / 特性图、导入导出配队与多存档、一键拉取同队代码；数据源跟随上游 coco-ww（coco-ww-char-code 等三源并集）。",
   "tasks": [],
   "custom_tabs": [
     [

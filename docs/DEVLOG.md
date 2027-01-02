@@ -4,13 +4,22 @@
 
 | 版本 | 轮次（时间） | 主题 |
 |---|---|---|
-| v4.0.7.00 | 2027-01-02 21:50（同号重建 rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 新增内置飞镖自动对局插件 ok-darts + 侧边栏「原版运行/插件运行」分组与栏目右键移动 + 插件页最终形态（只留列表+操作条，无内嵌详情无更新入口）+ 工坊 v1.4.1（移除自更新残留）+ 上游 Mac 口径修正；待审核 |
+| v4.0.7.00 | 2027-01-02 22:00（同号重建 rev4）/ 21:50（rev3）/ 21:15（rev2）/ 20:30 / 19:18 | 同步官方 ok-ww v4.0.7（含 v4.0.6）+ 内置飞镖自动对局插件 ok-darts + 侧边栏「原版运行/插件运行」分组与栏目右键移动 + 插件页最终形态（列表+操作条；打开独立页面对全插件；无内嵌详情无更新入口）+ 工坊 v1.4.1（移除自更新残留）+ 工坊/COCO 插件描述 + 关于页括号表述统一；待审核 |
 | v4.0.5.00 | 2027-01-02 03:15（v4.0.5.00 发布轮）/ 03:05（审核通过：插件发版）/ 02:50 / 02:30 / 01:55 / 01:36 / 00:50 / 00:10 / 01-01 23:55 / 23:40 / 23:15 / 21:55 | 同步 ok-ww v4.0.5 + 三插件对齐上游 v4.0.18、界面重做、切前台与兼容壳、特性参考图、独立更新窗口（待审核） |
 | v4.0.3.00 | 2026-12-30 23:45 | 同步 ok-ww v4.0.3 + coco v3.0.6（已被 v4.0.5.00 取代） |
 | v4.0.2.03 | 2026-12-28 | 已发布 |
 | v4.0.2.02 及更早 | 2026-12-27 及之前 | 见文件下方与 release-notes |
 
 -->
+2027-01-02 22:00 v4.0.7.00 同号重建 rev4（维护者 21:56 五问：三方案怎么办；上文三条解释没看懂；群聊「过剧情按 F 自动攻击」截图提取关键信息并分析有没有 bug；插件页「打开独立页面」应给所有插件 + 工坊/COCO 缺插件描述；相关项目括号表述优化；待审核，未打 tag/未发布）：
+- **插件页「打开独立页面」全插件可见**（`PluginTab.py` 修订 4，`patched_sha1 c9366720…`）：`hdr_open_btn.setVisible(True)`、`setEnabled(not busy and has_pages)`；点击优先跳插件任务页（`tasks_page_<ns>`），否则第一个自定义页（工坊 `CharacterCodeTab…`）；未加载/停用置灰。
+- **工坊 / COCO 补插件描述**：`ok_coco_battle/manifest.json` 与 `ok-team-workshop-GB/ok_team_workshop/manifest.json` 增 `description`（插件页 `hdr_desc` 读取展示）；插件仓同步提交（coco：manifest + CHANGELOG rev5；工坊：manifest + CHANGELOG 1.4.1 补条 + 重建 dist `ok_team_workshop-1.4.1.zip` 16 文件 346,044 B sha256 `27a5eebd…` + sidecar 95 B）；内置副本同步。
+- **关于页相关项目括号统一**（`AboutTab.py`，`patched_sha1 10355ddb…`）：ok-ww（官方原版）、ok_coco_battle / ok-team-workshop-GB（本项目插件）、coco-ww（插件上游）、coco-ww-char-code（工坊上游）、okwwgb-plugin-guide（插件开发指南）、ok-cube-duel / ok-cloud-pointer-lock / ok-darts（第三方插件）；`tools/tests/test_about_links.py` 增 `EXPECTED_NAMES` 断言（3 项不变）。
+- **「过剧情按 F 自动攻击」分析（未改代码）**：群聊提取——秋の岚「GB 是不是没把 coco 的按 F 自动战斗删除，大世界按 F 总是自动攻击」「过剧情一按 F 就自动攻击」；百川「只限制副本/boss 有效？」；Moore_king 截图把自动战斗设置「按 F 开始战斗」关掉后对方回「ok 了」；随后确认是大世界被忽略、只有过剧情与副本触发。代码证据：`AutoCombatTask.should_start_combat_by_key` 先 `is_open_world_auto_combat()`（=`isinstance(self, AutoCombatTask) and not self.in_realm()`）为真就忽略；`in_realm()` = 有 `illusive_realm_exit` 图标 + 队伍 HUD 在 + 无 `world_earth_icon`。剧情副本（剧情任务秘境）与挑战副本 UI 同样是「有退出图标、无大世界图标」→ 被判为副本 → 按 F（推进剧情/对话）即开战；`按 F 开始战斗` 默认 `True`（coco 上游值）。结论：非 GB 引入的 bug（GB 只补了隐藏壳 `FStartCombatTask` 让旧队伍代码读到该设置，不改变开战逻辑），是 coco 上游场景分类过粗 + 默认开启的设计缺陷；群友关掉该开关即恢复。建议：插件侧加「对话/剧情 UI（`btn_dialog_close`/`btn_auto_play_dialog`/`btn_dialog_eye` 等）时忽略本次 F」的防护（待拍板；不改默认值）。
+- **E2E 更新**：`e2e_isolated_host.py` 探针记录 cube/workshop/coco/darts 的 `desc`/`desc_visible`/`open_visible`/`open_enabled`，并逐一实点「打开独立页面」断言目标页（cube → `tasks_page_ok_cube_duel`、COCO → `tasks_page_ok_coco_battle`、darts → `tasks_page_ok_darts`、工坊 → `CharacterCodeTab…`）；实拍截图核对布局（立方 3 按钮、工坊描述 3 行）。
+- **验证**：宿主 82 + 插件 184 + 工坊 37 = **303 项**全过；`compileall` / `check_version` / `sync_framework --check` / `check_runtime_deps` / `version_rule` doctest 过；五套 E2E 全 PASS；`check_release_ready` 干净树 40/40；zip 实测（共享/更新条目、manifest 7840/root 52、PluginTab 新全插件打开、AboutTab 新表述、工坊/COCO 描述、mo 872 条、工坊 zip 与仓 HEAD 一致、21 条补丁 files/working/zip 三方一致）。
+- **回复口径（给维护者）**：三方案「就这样办」——官方原生 SquareUpTask 当主用（默认关，开一个即可）、ok-cube-duel 留作战斗内进阶备选（下一步把 WuwaSquareUp 的计分/规则纠错按事实重写进插件，待拍板）、WuwaSquareUp 不进包；三条旧解释用大白话重讲（按 F 设置与隐藏壳、插件页更新入口已删、Playwright 私有接口被上游重构删除）；相关项目括号已优化。
+- **构建**：同号重建包哈希见历史复盘 §58 / 工作流程状态块。
 2027-01-02 21:50 v4.0.7.00 同号重建 rev3（维护者 21:28 七问：侧边栏「运行」分原版运行/插件运行；栏目能否自由移动；按 F 开始战斗是不是有问题；「插件是不允许自动更新的啊」（质疑插件页更新入口）；私有鼠标接口为什么被删；插件页只需 列表 + 头部操作条，不需要功能详情页；待审核，未打 tag/未发布）：
 - **侧边栏分组（rev3）**：`MainWindow.py` 原「运行」标题改「原版运行」（`self.app.tr('Original Run')`）、新增 `SECTION_PLUGIN_RUN="plugin_run"`（「插件运行」`self.app.tr('Plugin Run')`）；`imported_tabs._add` 把插件任务页/自定义页从 `"run"` 改投 `SECTION_PLUGIN_RUN`；`navigation.py` 的 `refresh_sections()` 空分组自动隐藏（apply_plugin_fold 收纳后也调用）。两文件新登记 host_patches（19→21 条，base 取官方 v4.0.7 zip LF 归一，files/ 副本 + sha）。
 - **栏目自由移动（rev3，答「能不能」→ 直接做了）**：`navigation.py` 增 `section_keys/section_title/section_items/item_section/move_item/refresh_sections/reset_layout` 与右键菜单（上移/下移/移动到[分组]/重置侧边栏布局）+ 模块函数 `snapshot_nav_layout/load_nav_layout/save_nav_layout/apply_nav_layout`；`NavItem` 设 `CustomContextMenu`；`MainWindow` 接 `layout_changed` → `_save_nav_layout` 写 `configs/nav_layout.json`（用户数据，不进包），`__init__` 末尾 + `update_imported_tabs` 后 `_apply_saved_nav_layout` 回放；翻译走 `og.app.tr`，ok.po/ok.mo 追加 6 条（原版运行/插件运行/上移/下移/移动到/重置侧边栏布局，mo 872 条含 header）。新增 `tools/tests/test_nav_layout.py` 5 项。

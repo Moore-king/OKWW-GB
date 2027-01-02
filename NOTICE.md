@@ -49,7 +49,7 @@
    - `src/task/AutoPickTask.py`、`src/task/BaseCombatTask.py`、`src/task/DailyTask.py`：coco 战斗任务接管后，
      按类查 `AutoCombatTask` / `FarmEchoTask` 取不到时按类名兜底（自动拾取不再被自动关闭、每日任务附加刷 4C 可用）；
    - `ok/util/GlobalConfig.py`：启动建 Basic Options 时保留已保存的插件键（悬浮按键框/位置等重启不再被重置）；
-   - `ok/ui/qt/about/AboutTab.py`、`config.py` 等：关于页链接与相关项目（含 ok-darts 上游）、版本行等。
+   - `ok/ui/qt/about/AboutTab.py`、`config.py` 等：关于页链接与相关项目（括号标注：官方原版 / 本项目插件 / 插件上游 / 工坊上游 / 第三方插件 / 插件开发指南）、版本行等。
 2. 本项目自带/替换文件：`src/task/BossBook.py`、`src/task/BookSelect.py`（按名字选 Boss）、
    `working/stealthfw/`（隐蔽层与独立更新窗口，25 个 py，运行时修补进程/窗口/输入/痕迹）、
    包根启动器/一键更新器/文档、`pyappify-package.json`（打包时生成）。

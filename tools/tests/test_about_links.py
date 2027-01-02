@@ -6,6 +6,7 @@
   Ryshcyn/ok-cloud-pointer-lock；2027-01-02 起新增两插件跟随的上游 wk321425/coco-ww 与
   wk321425/coco-ww-char-code；2027-01-02 晚内置第 5 个第三方插件后新增 Ryshcyn/ok-darts），
   其它游戏全部移除；与当前 github 同 URL 的项目照旧过滤。
+- 2027-01-02 21:55 括号表述口径：官方原版 / 本项目插件 / 插件上游 / 工坊上游 / 第三方插件 / 插件开发指南。
 
 运行（宿主内嵌 python，offscreen）：
     ok-ww\\data\\apps\\ok-ww\\python\\python.exe -m unittest discover -s tools\\tests -p "test_about_links.py" -v
@@ -36,6 +37,19 @@ EXPECTED_URLS = [
     "https://github.com/Ryshcyn/ok-cube-duel",
     "https://github.com/Ryshcyn/ok-cloud-pointer-lock",
     "https://github.com/Ryshcyn/ok-darts",
+]
+EXPECTED_NAMES = [
+    "ok-script",
+    "__APP_TEMPLATE__",
+    "ok-ww（官方原版）",
+    "ok_coco_battle（本项目插件）",
+    "coco-ww（插件上游）",
+    "coco-ww-char-code（工坊上游）",
+    "ok-team-workshop-GB（本项目插件）",
+    "okwwgb-plugin-guide（插件开发指南）",
+    "ok-cube-duel（第三方插件）",
+    "ok-cloud-pointer-lock（第三方插件）",
+    "ok-darts（第三方插件）",
 ]
 REMOVED_URLS = [
     "https://github.com/ok-oldking/ok-gf2",
@@ -71,6 +85,9 @@ class AboutLinksTest(unittest.TestCase):
         projects = AboutTab._other_projects({"links": self.links["zh_CN"]})
         urls = [p["url"] for p in projects]
         self.assertEqual(urls, EXPECTED_URLS)
+        expected_names = [AboutTab.tr_static("ok-script App Template") if name == "__APP_TEMPLATE__" else name
+                          for name in EXPECTED_NAMES]
+        self.assertEqual([p["name"] for p in projects], expected_names)
         for removed in REMOVED_URLS:
             self.assertNotIn(removed, urls)
 

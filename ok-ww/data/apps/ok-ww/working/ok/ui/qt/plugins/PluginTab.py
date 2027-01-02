@@ -4,7 +4,7 @@ Everything a plugin contributes to the sidebar (task pages, custom pages) alread
 lives in its own page under the "Plugin Run" section of the navigation, so this
 page does not repeat the settings detail — it only installs (ZIP / GitHub),
 enables / disables, shows or hides a plugin's sidebar entry, opens the plugin's
-own page, and deletes plugins.
+own sidebar page (every plugin has one), and deletes plugins.
 
 Per the maintainer rule (2027-01-02) plugins never update themselves and this
 page has no update check / update button either: plugins only change together
@@ -623,9 +623,9 @@ class PluginTab(QWidget):
                 if folded else _t('This plugin currently has its own sidebar entry. Click to list it only in this page.'))
             self.hdr_fold_btn.setEnabled(not self._busy)
 
-        # open the plugin's own page (only plugins that own a custom page)
-        self.hdr_open_btn.setVisible(is_loaded and bool(custom_tabs))
-        self.hdr_open_btn.setEnabled(not self._busy)
+        # open the plugin's own sidebar page: every plugin has one (its task page and/or custom pages)
+        self.hdr_open_btn.setVisible(True)
+        self.hdr_open_btn.setEnabled(not self._busy and has_pages)
 
         # pending staged change: allow cancelling it (plugins never update themselves)
         if pending is not None:

@@ -291,6 +291,19 @@ def run_probe(app):
                                  "has_detail_stack": hasattr(tab, "detail_stack"),
                                  "has_update_btn": hasattr(tab, "hdr_update_btn"),
                                  "has_task_tabs": hasattr(tab, "task_tabs")}
+            def _open_target():
+                if not tab.hdr_open_btn.isEnabled():
+                    return "disabled"
+                tab.hdr_open_btn.click()
+                for _ in range(5):
+                    QApplication.processEvents(); time.sleep(0.04)
+                cur = win.stack.currentWidget()
+                tgt = cur.objectName() if cur is not None else None
+                win.switch_to(tab)
+                for _ in range(4):
+                    QApplication.processEvents(); time.sleep(0.04)
+                return tgt
+
             tab.select_plugin("ok_cube_duel")
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.04)
@@ -298,35 +311,35 @@ def run_probe(app):
                             "fold_text": tab.hdr_fold_btn.text(),
                             "fold_visible": not tab.hdr_fold_btn.isHidden(),
                             "open_visible": not tab.hdr_open_btn.isHidden(),
+                            "open_enabled": tab.hdr_open_btn.isEnabled(),
+                            "desc": tab.hdr_desc.text(),
+                            "desc_visible": not tab.hdr_desc.isHidden(),
                             "toggle_text": tab.hdr_toggle_btn.text(),
                             "search_placeholder": tab.search_edit.placeholderText(),
                             "header_visible": not tab.plugin_header_card.isHidden()}
             _shot("plugin_cube")
+            ptp2["open_targets"] = {"ok_cube_duel": _open_target()}
             tab.select_plugin("ok_team_workshop")
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.04)
             ptp2["workshop"] = {"title": tab.hdr_title.text(),
                                 "open_visible": not tab.hdr_open_btn.isHidden(),
+                                "open_enabled": tab.hdr_open_btn.isEnabled(),
+                                "desc": tab.hdr_desc.text(),
+                                "desc_visible": not tab.hdr_desc.isHidden(),
                                 "fold_visible": not tab.hdr_fold_btn.isHidden()}
             _shot("plugin_workshop")
+            ptp2["open_targets"]["ok_team_workshop"] = _open_target()
             tab.select_plugin("ok_coco_battle")
             for _ in range(6):
                 QApplication.processEvents(); time.sleep(0.04)
             ptp2["coco"] = {"title": tab.hdr_title.text(),
                             "open_visible": not tab.hdr_open_btn.isHidden(),
+                            "open_enabled": tab.hdr_open_btn.isEnabled(),
+                            "desc": tab.hdr_desc.text(),
+                            "desc_visible": not tab.hdr_desc.isHidden(),
                             "fold_visible": not tab.hdr_fold_btn.isHidden()}
-            # 「打开独立页面」：COCO → 它自己的侧栏页面（任务页）
-            target = None
-            if not tab.hdr_open_btn.isHidden():
-                tab.hdr_open_btn.click()
-                for _ in range(5):
-                    QApplication.processEvents(); time.sleep(0.04)
-                cur = win.stack.currentWidget()
-                target = cur.objectName() if cur is not None else None
-                win.switch_to(tab)
-                for _ in range(4):
-                    QApplication.processEvents(); time.sleep(0.04)
-            ptp2["open_target"] = target
+            ptp2["open_targets"]["ok_coco_battle"] = _open_target()
             # 列表布局：末尾 stretch 还在 + 行固定高度
             try:
                 last_item = tab.list_layout.itemAt(tab.list_layout.count() - 1)
@@ -341,8 +354,13 @@ def run_probe(app):
                 QApplication.processEvents(); time.sleep(0.04)
             ptp2["darts"] = {"title": tab.hdr_title.text(),
                              "fold_text": tab.hdr_fold_btn.text(),
+                             "open_visible": not tab.hdr_open_btn.isHidden(),
+                             "open_enabled": tab.hdr_open_btn.isEnabled(),
+                             "desc": tab.hdr_desc.text(),
+                             "desc_visible": not tab.hdr_desc.isHidden(),
                              "nav_hidden_before": _nav_hidden("tasks_page_ok_darts")}
             _shot("plugin_darts")
+            ptp2["open_targets"]["ok_darts"] = _open_target()
             tab.hdr_fold_btn.click()
             for _ in range(4):
                 QApplication.processEvents(); time.sleep(0.03)
@@ -731,19 +749,31 @@ def main() -> int:
               f"all plugin pages should stay on the sidebar by default: {hf}")
         cube_ui = ptu.get("cube") or {}
         check(cube_ui.get("title") == "命运博弈" and cube_ui.get("fold_visible") is True
-              and cube_ui.get("open_visible") is False and cube_ui.get("header_visible") is True
+              and cube_ui.get("open_visible") is True and cube_ui.get("open_enabled") is True
+              and cube_ui.get("header_visible") is True
               and cube_ui.get("fold_text") == "从侧边栏收起"
               and cube_ui.get("toggle_text") == "停用插件" and cube_ui.get("search_placeholder") == "搜索插件…",
               f"plugin page header/actions (localized, no detail) wrong: {cube_ui}")
+        check(bool(cube_ui.get("desc")) and cube_ui.get("desc_visible") is True,
+              f"cube plugin should show its manifest description: {cube_ui}")
         ws = ptu.get("workshop") or {}
-        check(ws.get("title") == "队伍工坊" and ws.get("open_visible") is True and ws.get("fold_visible") is True,
+        check(ws.get("title") == "队伍工坊" and ws.get("open_visible") is True
+              and ws.get("open_enabled") is True and ws.get("fold_visible") is True,
               f"workshop header actions: {ws}")
+        check(bool(ws.get("desc")) and ws.get("desc_visible") is True and "队伍工坊" in ws.get("desc", ""),
+              f"workshop plugin should show its manifest description: {ws}")
         coco_ui = ptu.get("coco") or {}
         check(coco_ui.get("title") == "COCO 战斗与打本" and coco_ui.get("open_visible") is True
-              and coco_ui.get("fold_visible") is True,
+              and coco_ui.get("open_enabled") is True and coco_ui.get("fold_visible") is True,
               f"coco header actions: {coco_ui}")
-        check(ptu.get("open_target") == "tasks_page_ok_coco_battle",
-              f"open page should jump to the plugin's own sidebar page: {ptu.get('open_target')}")
+        check(bool(coco_ui.get("desc")) and coco_ui.get("desc_visible") is True and "自动战斗" in coco_ui.get("desc", ""),
+              f"coco plugin should show its manifest description: {coco_ui}")
+        targets = ptu.get("open_targets") or {}
+        check(targets.get("ok_cube_duel") == "tasks_page_ok_cube_duel"
+              and targets.get("ok_coco_battle") == "tasks_page_ok_coco_battle"
+              and targets.get("ok_darts") == "tasks_page_ok_darts"
+              and str(targets.get("ok_team_workshop") or "").startswith("CharacterCodeTab"),
+              f"open page should jump to each plugin's own sidebar page: {targets}")
         lst = ptu.get("list") or {}
         check(lst.get("stretch") is True,
               f"plugin list should end with a stretch so rows keep their height: {lst}")
@@ -753,7 +783,9 @@ def main() -> int:
         darts_ui = ptu.get("darts") or {}
         check(darts_ui.get("title") == "飞镖自动对局"
               and darts_ui.get("nav_hidden_before") is False
-              and darts_ui.get("fold_text") == "从侧边栏收起",
+              and darts_ui.get("fold_text") == "从侧边栏收起"
+              and darts_ui.get("open_visible") is True and darts_ui.get("open_enabled") is True
+              and bool(darts_ui.get("desc")) and darts_ui.get("desc_visible") is True,
               f"ok_darts header / nav visible by default: {darts_ui}")
         check(darts_ui.get("nav_hidden_after_fold") is True
               and darts_ui.get("fold_text_after_fold") == "显示在侧边栏"

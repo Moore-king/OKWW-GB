@@ -222,21 +222,22 @@ class AboutTab(QWidget):
         # 2026-12-26: 只保留框架类（ok-script / 应用模板）与鸣潮相关项目
         # （原版 ok-ww、本项目的 ok_coco_battle / ok-team-workshop-GB / okwwgb-plugin-guide）；
         # 2027-01-02: 新增两个插件跟随的上游 coco-ww 与 coco-ww-char-code（作者 wk321425）。
+        # 2027-01-02 21:55: 括号表述统一为「官方原版 / 本项目插件 / 插件上游 / 工坊上游 / 第三方插件 / 插件开发指南」。
         # 其它游戏（少前2/星痕共鸣/二重螺旋/卡厄斯梦境/阴阳师/终末地/异环/棕色尘埃2/蓝色星原）已移除。
         projects = [
             {"name": "ok-script", "url": "https://github.com/ok-oldking/ok-script", "website": "https://ok-script.com/"},
             {"name": AboutTab.tr_static("ok-script App Template"), "url": "https://github.com/ok-oldking/ok-script-app",
              "website": "https://app.ok-script.com/"},
-            {"name": "ok-ww（原版）", "url": "https://github.com/ok-oldking/ok-wuthering-waves",
+            {"name": "ok-ww（官方原版）", "url": "https://github.com/ok-oldking/ok-wuthering-waves",
              "website": "https://ok-ww.ok-script.com/"},
-            {"name": "ok_coco_battle", "url": "https://github.com/Moore-king/ok_coco_battle"},
-            {"name": "coco-ww（上游）", "url": "https://github.com/wk321425/coco-ww"},
-            {"name": "coco-ww-char-code（上游）", "url": "https://github.com/wk321425/coco-ww-char-code"},
-            {"name": "ok-team-workshop-GB", "url": "https://github.com/Moore-king/ok-team-workshop-GB"},
-            {"name": "okwwgb-plugin-guide", "url": "https://github.com/Moore-king/okwwgb-plugin-guide"},
-            {"name": "ok-cube-duel（上游）", "url": "https://github.com/Ryshcyn/ok-cube-duel"},
-            {"name": "ok-cloud-pointer-lock（上游）", "url": "https://github.com/Ryshcyn/ok-cloud-pointer-lock"},
-            {"name": "ok-darts（上游）", "url": "https://github.com/Ryshcyn/ok-darts"},
+            {"name": "ok_coco_battle（本项目插件）", "url": "https://github.com/Moore-king/ok_coco_battle"},
+            {"name": "coco-ww（插件上游）", "url": "https://github.com/wk321425/coco-ww"},
+            {"name": "coco-ww-char-code（工坊上游）", "url": "https://github.com/wk321425/coco-ww-char-code"},
+            {"name": "ok-team-workshop-GB（本项目插件）", "url": "https://github.com/Moore-king/ok-team-workshop-GB"},
+            {"name": "okwwgb-plugin-guide（插件开发指南）", "url": "https://github.com/Moore-king/okwwgb-plugin-guide"},
+            {"name": "ok-cube-duel（第三方插件）", "url": "https://github.com/Ryshcyn/ok-cube-duel"},
+            {"name": "ok-cloud-pointer-lock（第三方插件）", "url": "https://github.com/Ryshcyn/ok-cloud-pointer-lock"},
+            {"name": "ok-darts（第三方插件）", "url": "https://github.com/Ryshcyn/ok-darts"},
         ]
 
         def normalize(url):
