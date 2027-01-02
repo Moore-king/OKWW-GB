@@ -1,9 +1,29 @@
+"""Plugins page: installed plugins, their tasks/settings and sidebar folding.
+
+Left list selects a plugin; the right pane reuses the host ``TaskDetail`` (run /
+stop / trigger switch / config form / live info) for task plugins, embeds a pure
+custom-tab plugin page (with a full-width focus mode and a jump to its own page),
+and keeps the install / update / delete / enable-disable actions.
+
+Sidebar folding (ideas from Ryshcyn/ok-plugin-workshop, MIT, rewritten for this
+host): a plugin whose pages are all task pages is folded out of the left
+navigation by default; every plugin with sidebar pages can be pinned or folded
+individually.  Overrides live in ``configs/plugin_nav.json`` (user data, never
+shipped), so plugin folders stay untouched and plugin updates keep the choice.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import os
 import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                               QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+from shiboken6 import isValid
 
 from ok import Logger, og
 from ok.core.events import communicate
@@ -22,11 +42,153 @@ from ok.ui.qt.kit.feedback import Pill
 from ok.ui.qt.kit.icons import icon
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
+from ok.ui.qt.kit.motion import paint_rounded_border
+from ok.ui.qt.kit.tabs import TabStrip
 from ok.ui.qt.kit.theme import set_style_property, theme
-from ok.ui.qt.tasks.tasks_page import monogram
+from ok.ui.qt.tasks.tasks_page import TaskDetail, display_name
 from ok.ui.qt.widget.ImportWarningDialog import ImportWarningDialog
 
 logger = Logger.get_logger(__name__)
+
+# 侧边栏收纳（用户数据）：{"overrides": {namespace: "pinned" | "folded"}}
+PLUGIN_NAV_FILE = 'plugin_nav.json'
+NAV_STATES = ('pinned', 'folded')
+LEFT_COLUMN_WIDTH = 300
+
+
+def _nav_file() -> Path:
+    return Path(get_ok_import_folder()).resolve().parent / 'configs' / PLUGIN_NAV_FILE
+
+
+def load_nav_overrides() -> dict:
+    try:
+        raw = json.loads(_nav_file().read_text(encoding='utf-8'))
+        overrides = raw.get('overrides') if isinstance(raw, dict) else None
+        if isinstance(overrides, dict):
+            return {str(k): v for k, v in overrides.items() if v in NAV_STATES}
+    except Exception:
+        pass
+    return {}
+
+
+def save_nav_overrides(overrides: dict) -> None:
+    path = _nav_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.json.tmp')
+        tmp.write_text(json.dumps({'overrides': overrides}, ensure_ascii=False, indent=2) + '\n',
+                       encoding='utf-8')
+        os.replace(tmp, path)
+    except Exception as error:
+        logger.error('Failed to save plugin nav overrides', error)
+
+
+def _visible_tasks(entry: dict) -> list:
+    return [task for task in (entry.get('tasks') or ()) if getattr(task, 'visible', True)]
+
+
+def _custom_tab_specs(entry: dict, tasks: list) -> list:
+    tabs = list(entry.get('custom_tabs') or ())
+    if not tabs:
+        tabs = [task for task in tasks if callable(getattr(task, 'create_import_page', None))]
+    return tabs
+
+
+def default_folded(entry: dict) -> bool:
+    """Task-only plugins fold into this page; custom-page plugins keep their sidebar entry."""
+    tasks = _visible_tasks(entry)
+    return bool(tasks) and not bool(_custom_tab_specs(entry, tasks))
+
+
+def plugin_nav_state(namespace: str, entry: dict, overrides: dict | None = None) -> str:
+    overrides = load_nav_overrides() if overrides is None else overrides
+    state = overrides.get(namespace)
+    if state in NAV_STATES:
+        return state
+    return 'folded' if default_folded(entry) else 'pinned'
+
+
+def plugin_pages(window, namespace: str) -> list:
+    """Widgets a plugin contributes to the sidebar: its task tab and custom tabs."""
+    pages = []
+    task_tab = (getattr(window, 'imported_tabs', None) or {}).get(namespace)
+    if task_tab is not None:
+        pages.append(task_tab)
+    controller = getattr(window, '_imported_tab_controller', None)
+    if controller is not None:
+        pages.extend(getattr(controller, 'custom_tabs', {}).get(namespace, ()) or ())
+    return [page for page in pages if page is not None]
+
+
+def apply_plugin_fold(window) -> None:
+    """Hide/show imported plugins' sidebar entries according to the folding policy."""
+    if window is None:
+        return
+    nav = getattr(window, 'navigation', None)
+    if nav is None or not hasattr(nav, 'has_item'):
+        return
+    try:
+        entries = dict(getattr(og.task_manager, 'imported_scripts', {}) or {})
+    except Exception:
+        entries = {}
+    overrides = load_nav_overrides()
+    desired = set()
+    for namespace, entry in entries.items():
+        if plugin_nav_state(namespace, entry, overrides) != 'folded':
+            continue
+        for widget in plugin_pages(window, namespace):
+            try:
+                if not isValid(widget):
+                    continue
+                key = widget.objectName()
+                if key and nav.has_item(key):
+                    desired.add(key)
+            except Exception:
+                continue
+    previous = set(getattr(window, '_gb_folded_nav_keys', ()) or ())
+    for key in previous - desired:
+        try:
+            if nav.has_item(key):
+                nav.item(key).setVisible(True)
+        except Exception:
+            pass
+    current = None
+    try:
+        current = nav.current_key()
+    except Exception:
+        pass
+    for key in desired:
+        try:
+            if nav.has_item(key):
+                nav.item(key).setVisible(False)
+        except Exception:
+            pass
+    window._gb_folded_nav_keys = desired
+    if current in desired:
+        plugin_tab = getattr(window, 'plugin_tab', None)
+        stack = getattr(window, 'stack', None)
+        if (plugin_tab is not None and isValid(plugin_tab) and stack is not None
+                and stack.indexOf(plugin_tab) >= 0):
+            try:
+                window.switch_to(plugin_tab)
+            except Exception:
+                pass
+    try:
+        nav.update()
+    except Exception:
+        pass
+
+
+def _is_trigger_task(task) -> bool:
+    from ok.task.task import TriggerTask
+    return isinstance(task, TriggerTask)
+
+
+def _manifest_meta(folder) -> dict:
+    try:
+        return json.loads((Path(folder) / 'manifest.json').read_text(encoding='utf-8'))
+    except Exception:
+        return {}
 
 
 class _JobSignals(QObject):
@@ -48,47 +210,56 @@ class _Job(QRunnable):
             self.signals.finished.emit(self, result, None)
 
 
-class PluginCard(Card):
-    """One installed (or staged) plugin: tile, name, version, notes and actions."""
+class PluginRow(QFrame):
+    """One installed plugin in the left list (selectable)."""
 
-    def __init__(self, name, version='', parent=None):
+    clicked = Signal(str)
+
+    def __init__(self, namespace: str, name: str, version: str = '', parent=None):
         super().__init__(parent)
-        tile = QLabel(monogram(name), self)
-        tile.setObjectName("taskTile")
-        tile.setFixedSize(40, 40)
-        tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_row = QHBoxLayout()
-        title_row.setSpacing(8)
-        title_row.addWidget(Label(name, "strong", self))
+        self.namespace = namespace
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setProperty("selected", False)
+        self.title_label = Label(name, "strong", self)
+        self.title_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.title_label.setToolTip(name)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(8)
+        top.addWidget(self.title_label, 1)
+        self.version_pill = None
         if version:
-            title_row.addWidget(Pill(version, "neutral", self))
-        title_row.addStretch(1)
-        self.notes = QVBoxLayout()
-        self.notes.setSpacing(2)
-        text = QVBoxLayout()
-        text.setSpacing(4)
-        text.addLayout(title_row)
-        text.addLayout(self.notes)
-        self.actions = QHBoxLayout()
-        self.actions.setSpacing(6)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(14)
-        layout.addWidget(tile, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(text, 1)
-        layout.addLayout(self.actions)
+            self.version_pill = Pill(version, "neutral", self)
+            top.addWidget(self.version_pill, 0)
+        self.notes_layout = QVBoxLayout()
+        self.notes_layout.setContentsMargins(0, 0, 0, 0)
+        self.notes_layout.setSpacing(2)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 12, 9)
+        layout.setSpacing(3)
+        layout.addLayout(top)
+        layout.addLayout(self.notes_layout)
 
     def add_note(self, text, tone=None):
-        label = Label(text, "secondary", self, word_wrap=True)
+        label = Label(text, "caption", self, word_wrap=True)
         if tone:
             set_style_property(label, "tone", tone)
-        self.notes.addWidget(label)
+        self.notes_layout.addWidget(label)
         return label
 
-    def add_action(self, button):
-        button.setParent(self)
-        self.actions.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
-        return button
+    def set_selected(self, selected: bool) -> None:
+        if bool(self.property("selected")) != bool(selected):
+            set_style_property(self, "selected", bool(selected))
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.property("selected"):
+            paint_rounded_border(self, 10, theme.accent(), 0.55)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.namespace)
+        super().mouseReleaseEvent(event)
 
 
 class PluginTab(QWidget):
@@ -99,24 +270,50 @@ class PluginTab(QWidget):
         self.setObjectName("PluginTab")
         self._jobs = {}
         self._busy = False
-        self._delete_buttons = []
-        self._update_buttons = []
+        self._entries = []
+        self._rows = {}
+        self._selected = None
+        self._selected_task = None
+        self._current_tasks = []
+        self._action_buttons = []
         self._update_timers = {}
         self._plugin_tokens = {}
         self._updates = {}
         self._check_errors = {}
         self._pending = {}
+        self._embedded_widget = None
+        self._embedded_ns = None
+        self._embedded_restore_ops = []
+        self._full_width = False
+        self._nav_connected = False
 
+        self._build_ui()
+        theme.install(self)
+
+        communicate.task_list_updated.connect(self.refresh)
+        communicate.plugin_changes_updated.connect(self.refresh)
+        app = QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self._restore_embed)
+        self._hook_imported_tabs()
+        self.refresh()
+        QTimer.singleShot(0, self._connect_navigation)
+
+    # --- UI construction ------------------------------------------------------
+
+    def _build_ui(self) -> None:
         self.local_button = Button(self.tr('Add from ZIP'), "plus", "primary")
         self.github_button = Button(self.tr('Add from GitHub'), "github")
         self.local_button.clicked.connect(self.add_local)
         self.github_button.clicked.connect(self.add_github)
-        header = QHBoxLayout()
+        self.top_bar = QWidget(self)
+        header = QHBoxLayout(self.top_bar)
+        header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
         title = QVBoxLayout()
         title.setSpacing(4)
-        title.addWidget(Label(self.tr('Plugins'), "display", self))
-        self.status_label = Label('', "secondary", self, word_wrap=True)
+        title.addWidget(Label(self.tr('Plugins'), "display", self.top_bar))
+        self.status_label = Label('', "secondary", self.top_bar, word_wrap=True)
         title.addWidget(self.status_label)
         header.addLayout(title, 1)
         header.addWidget(self.github_button, 0, Qt.AlignmentFlag.AlignTop)
@@ -127,8 +324,8 @@ class PluginTab(QWidget):
         self.restart_label.setObjectName("noticeBanner")
         banner_icon = QLabel(self.restart_label)
         banner_icon.setPixmap(icon("alert").pixmap(QSize(18, 18), self.devicePixelRatioF()))
-        banner_text = Label(self.tr('Restart the application to apply plugin changes.'), "body", self.restart_label,
-                            word_wrap=True)
+        banner_text = Label(self.tr('Restart the application to apply plugin changes.'), "body",
+                            self.restart_label, word_wrap=True)
         banner = QHBoxLayout(self.restart_label)
         banner.setContentsMargins(14, 10, 14, 10)
         banner.setSpacing(10)
@@ -136,56 +333,318 @@ class PluginTab(QWidget):
         banner.addWidget(banner_text, 1)
         self.restart_label.hide()
 
-        self.plugins = QWidget()
-        self.plugins.setObjectName("scrollContents")
-        self.plugins_layout = QVBoxLayout(self.plugins)
-        self.plugins_layout.setContentsMargins(0, 0, 0, 0)
-        self.plugins_layout.setSpacing(10)
-        self.plugins_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(self.plugins)
+        self.body = QWidget(self)
+        body_layout = QHBoxLayout(self.body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(16)
+
+        # Left: search + plugin list
+        self.left_panel = Card(self.body)
+        self.left_panel.setFixedWidth(LEFT_COLUMN_WIDTH)
+        left_layout = QVBoxLayout(self.left_panel)
+        left_layout.setContentsMargins(10, 10, 10, 10)
+        left_layout.setSpacing(8)
+        self.search_edit = QLineEdit(self.left_panel)
+        self.search_edit.setPlaceholderText(self.tr('Search plugins'))
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.textChanged.connect(self._apply_filter)
+        left_layout.addWidget(self.search_edit)
+        self.list_scroll = QScrollArea(self.left_panel)
+        self.list_scroll.setWidgetResizable(True)
+        self.list_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        list_contents = QWidget()
+        list_contents.setObjectName("scrollContents")
+        self.list_layout = QVBoxLayout(list_contents)
+        self.list_layout.setContentsMargins(0, 0, 0, 0)
+        self.list_layout.setSpacing(4)
+        self.list_layout.addStretch(1)
+        self.list_scroll.setWidget(list_contents)
+        left_layout.addWidget(self.list_scroll, 1)
+        body_layout.addWidget(self.left_panel)
+
+        # Right: plugin header card + adaptive body
+        right = QWidget(self.body)
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(10)
+        self.plugin_header_card = Card(right)
+        hdr = QVBoxLayout(self.plugin_header_card)
+        hdr.setContentsMargins(18, 14, 18, 14)
+        hdr.setSpacing(8)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        self.hdr_back_btn = Button(self.tr('Plugin list'), "chevron-left", "subtle", "small",
+                                   parent=self.plugin_header_card)
+        self.hdr_back_btn.setToolTip(self.tr('Show the plugin list again'))
+        self.hdr_back_btn.clicked.connect(lambda: self._set_full_width(False))
+        self.hdr_back_btn.hide()
+        self.hdr_title = Label('', "title", self.plugin_header_card)
+        self.hdr_version = Pill('', "neutral", self.plugin_header_card)
+        self.hdr_version.hide()
+        self.hdr_source = Pill('', "neutral", self.plugin_header_card)
+        self.hdr_source.hide()
+        self.hdr_expand_btn = Button(self.tr('Expand'), "window-maximize", "secondary", "small",
+                                     parent=self.plugin_header_card)
+        self.hdr_expand_btn.setToolTip(self.tr('Hide the plugin list and widen this page'))
+        self.hdr_expand_btn.clicked.connect(lambda: self._set_full_width(not self._full_width))
+        self.hdr_expand_btn.hide()
+        top.addWidget(self.hdr_back_btn)
+        top.addWidget(self.hdr_title)
+        top.addWidget(self.hdr_version)
+        top.addWidget(self.hdr_source)
+        top.addStretch(1)
+        top.addWidget(self.hdr_expand_btn)
+        hdr.addLayout(top)
+        self.hdr_desc = Label('', "secondary", self.plugin_header_card, word_wrap=True)
+        self.hdr_desc.hide()
+        hdr.addWidget(self.hdr_desc)
+        self.hdr_notice = Label('', "secondary", self.plugin_header_card, word_wrap=True)
+        self.hdr_notice.hide()
+        hdr.addWidget(self.hdr_notice)
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        self.hdr_toggle_btn = Button(self.tr('Disable plugin'), "pause", "subtle", "small",
+                                     parent=self.plugin_header_card)
+        self.hdr_toggle_btn.clicked.connect(self._on_toggle_clicked)
+        self.hdr_fold_btn = Button(self.tr('Fold to sidebar'), "panel", "subtle", "small",
+                                   parent=self.plugin_header_card)
+        self.hdr_fold_btn.clicked.connect(self._on_fold_clicked)
+        self.hdr_open_btn = Button(self.tr('Open page'), "link", "secondary", "small",
+                                   parent=self.plugin_header_card)
+        self.hdr_open_btn.setToolTip(self.tr('Open this plugin on its own page'))
+        self.hdr_open_btn.clicked.connect(self._on_open_clicked)
+        self.hdr_update_btn = Button(self.tr('Check for updates'), "refresh", "secondary", "small",
+                                     parent=self.plugin_header_card)
+        self.hdr_update_btn.clicked.connect(self._on_update_clicked)
+        self.hdr_delete_btn = Button(self.tr('Delete plugin'), "trash", "subtle", "small",
+                                     parent=self.plugin_header_card)
+        self.hdr_delete_btn.clicked.connect(self._on_delete_clicked)
+        for button in (self.hdr_toggle_btn, self.hdr_fold_btn, self.hdr_open_btn,
+                       self.hdr_update_btn, self.hdr_delete_btn):
+            actions.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+        actions.addStretch(1)
+        hdr.addLayout(actions)
+        right_layout.addWidget(self.plugin_header_card)
+
+        self.detail_stack = QStackedWidget(right)
+        task_page = QWidget(self.detail_stack)
+        task_layout = QVBoxLayout(task_page)
+        task_layout.setContentsMargins(0, 0, 0, 0)
+        task_layout.setSpacing(10)
+        self.task_tabs = TabStrip("pill", task_page)
+        self.task_tabs.current_changed.connect(self._on_task_tab_changed)
+        self.task_tabs.hide()
+        self.task_detail = TaskDetail(task_page)
+        task_layout.addWidget(self.task_tabs)
+        task_layout.addWidget(self.task_detail, 1)
+        self.detail_stack.addWidget(task_page)
+
+        self.custom_page = Card(self.detail_stack)
+        custom_layout = QVBoxLayout(self.custom_page)
+        custom_layout.setContentsMargins(2, 2, 2, 2)
+        custom_layout.setSpacing(0)
+        self.custom_hint = Label(self.tr('This plugin page cannot be embedded here. Use “Open page”.'),
+                                 "secondary", self.custom_page, word_wrap=True)
+        custom_layout.addWidget(self.custom_hint)
+        self.embed_host = QWidget(self.custom_page)
+        self.embed_host.setObjectName("scrollContents")
+        self.embed_layout = QVBoxLayout(self.embed_host)
+        self.embed_layout.setContentsMargins(0, 0, 0, 0)
+        self.embed_layout.setSpacing(0)
+        custom_layout.addWidget(self.embed_host, 1)
+        self.detail_stack.addWidget(self.custom_page)
+
+        overview_card = Card(self.detail_stack)
+        overview_layout = QVBoxLayout(overview_card)
+        overview_layout.setContentsMargins(28, 32, 28, 32)
+        overview_layout.setSpacing(10)
+        overview_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.overview_title = Label(self.tr('No plugins installed.'), "title", overview_card)
+        self.overview_body = Label(self.tr('Add a plugin from a ZIP file or a GitHub release.'),
+                                   "secondary", overview_card, word_wrap=True)
+        overview_layout.addWidget(self.overview_title)
+        overview_layout.addWidget(self.overview_body)
+        overview_layout.addStretch(1)
+        self.detail_stack.addWidget(overview_card)
+        right_layout.addWidget(self.detail_stack, 1)
+        body_layout.addWidget(right, 1)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 18, 28, 20)
         layout.setSpacing(16)
-        layout.addLayout(header)
+        layout.addWidget(self.top_bar)
         layout.addWidget(self.restart_label)
-        layout.addWidget(scroll, 1)
-        theme.install(self)
+        layout.addWidget(self.body, 1)
 
-        communicate.task_list_updated.connect(self.refresh)
-        communicate.plugin_changes_updated.connect(self.refresh)
-        callback = self.refresh
-        self.destroyed.connect(lambda *_: (
-            communicate.task_list_updated.disconnect(callback),
-            communicate.plugin_changes_updated.disconnect(callback),
-        ))
-        self.refresh()
+        self._action_buttons = [self.hdr_toggle_btn, self.hdr_fold_btn, self.hdr_open_btn,
+                                self.hdr_expand_btn, self.hdr_update_btn, self.hdr_delete_btn,
+                                self.local_button, self.github_button]
 
-    def showEvent(self, event):
-        self.refresh()
-        super().showEvent(event)
+    def _hook_imported_tabs(self) -> None:
+        """Re-apply sidebar folding whenever the host rebuilds imported plugin pages."""
+        try:
+            from ok.ui.qt.plugins.imported_tabs import ImportedTabs
+        except Exception:
+            return
+        if getattr(ImportedTabs, '_ok_plugin_fold_hooked', False):
+            return
+        original = ImportedTabs.refresh
 
-    def _empty_state(self):
-        card = Card(self.plugins, look="inset")
-        card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        glyph = QLabel(card)
-        glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        glyph.setPixmap(icon("grid").pixmap(QSize(32, 32), self.devicePixelRatioF()))
-        title = Label(self.tr('No plugins installed.'), "strong", card)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint = Label(self.tr('Add a plugin from a ZIP file or a GitHub release.'), "secondary", card)
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(24, 36, 24, 36)
-        layout.setSpacing(8)
-        layout.addWidget(glyph)
-        layout.addWidget(title)
-        layout.addWidget(hint)
-        return card
+        @functools.wraps(original)
+        def _wrapped(ctrl, *args, **kwargs):
+            result = original(ctrl, *args, **kwargs)
+            try:
+                apply_plugin_fold(getattr(ctrl, 'window', None))
+            except Exception as error:
+                logger.error('apply_plugin_fold failed', error)
+            return result
+
+        ImportedTabs.refresh = _wrapped
+        ImportedTabs._ok_plugin_fold_hooked = True
+
+    def _connect_navigation(self) -> None:
+        if self._nav_connected:
+            return
+        window = self.window()
+        nav = getattr(window, 'navigation', None)
+        if nav is None or not hasattr(nav, 'current_changed'):
+            return
+        try:
+            nav.current_changed.connect(self._on_nav_changed)
+            self._nav_connected = True
+        except Exception:
+            pass
+
+    def _on_nav_changed(self, key: str) -> None:
+        """Clicking a sidebar item whose page is embedded here returns the page first."""
+        widget = self._embedded_widget
+        if widget is None or not isValid(widget) or widget.objectName() != key:
+            return
+        self._restore_embed()
+        window = self.window()
+        if hasattr(window, 'switch_to') and getattr(window, 'stack', None) is not None:
+            try:
+                if window.stack.indexOf(widget) >= 0:
+                    window.switch_to(widget)
+            except Exception:
+                pass
+
+    # --- embedded custom page -------------------------------------------------
+
+    def _custom_widgets(self, namespace: str) -> list:
+        controller = getattr(self.window(), '_imported_tab_controller', None)
+        return list((getattr(controller, 'custom_tabs', {}) or {}).get(namespace, ()) or ())
+
+    def _adapt_embedded(self, widget) -> None:
+        self._embedded_restore_ops = []
+        try:
+            vbox = getattr(widget, "vBoxLayout", None)
+            if vbox is not None:
+                margins = vbox.contentsMargins()
+                self._embedded_restore_ops.append(lambda v=vbox, m=margins: v.setContentsMargins(m))
+                vbox.setContentsMargins(10, 8, 10, 8)
+        except Exception:
+            pass
+        try:
+            for editor in widget.findChildren(QPlainTextEdit):
+                minimum = editor.minimumHeight()
+                if minimum > 160:
+                    editor.setMinimumHeight(160)
+                    self._embedded_restore_ops.append(lambda e=editor, h=minimum: e.setMinimumHeight(h))
+        except Exception:
+            pass
+        try:
+            from PySide6.QtWidgets import QSplitter
+            for splitter in widget.findChildren(QSplitter):
+                if splitter.count() == 2:
+                    sizes = list(splitter.sizes())
+                    if any(sizes):
+                        self._embedded_restore_ops.append(lambda s=splitter, sz=sizes: s.setSizes(sz))
+                        splitter.setSizes([195, 520])
+        except Exception:
+            pass
+
+    def _embed_page(self, namespace: str) -> bool:
+        widgets = self._custom_widgets(namespace)
+        widget = next((w for w in widgets if isValid(w)), None)
+        if widget is None:
+            self._restore_embed()
+            self.embed_host.hide()
+            self.custom_hint.show()
+            return False
+        if self._embedded_widget is widget and self._embedded_ns == namespace and isValid(widget):
+            self.embed_host.show()
+            self.custom_hint.hide()
+            return True
+        self._restore_embed()
+        window = self.window()
+        stack = getattr(window, 'stack', None)
+        if stack is not None and stack.indexOf(widget) >= 0:
+            stack.removeWidget(widget)
+        self._adapt_embedded(widget)
+        widget.setParent(self.embed_host)
+        self.embed_layout.addWidget(widget, 1)
+        widget.show()
+        self._embedded_widget = widget
+        self._embedded_ns = namespace
+        self.embed_host.show()
+        self.custom_hint.hide()
+        return True
+
+    def _restore_embed(self) -> None:
+        widget = self._embedded_widget
+        self._embedded_widget = None
+        self._embedded_ns = None
+        ops, self._embedded_restore_ops = self._embedded_restore_ops, []
+        if widget is None:
+            return
+        try:
+            if not isValid(widget):
+                return
+            for operation in ops:
+                try:
+                    operation()
+                except Exception:
+                    pass
+            self.embed_layout.removeWidget(widget)
+            window = self.window()
+            stack = getattr(window, 'stack', None)
+            if stack is not None and isValid(window) and stack.indexOf(widget) < 0:
+                widget.hide()
+                stack.addWidget(widget)
+        except Exception as error:
+            logger.debug(f'restore embedded page failed: {error}')
+
+    def _set_full_width(self, enabled: bool) -> None:
+        self._full_width = bool(enabled)
+        self.left_panel.setVisible(not self._full_width)
+        self.top_bar.setVisible(not self._full_width)
+        self.hdr_back_btn.setVisible(self._full_width)
+        self.hdr_expand_btn.setText(self.tr('Restore layout') if self._full_width else self.tr('Expand'))
+        layout = self.layout()
+        if layout is not None:
+            if self._full_width:
+                layout.setContentsMargins(12, 10, 12, 10)
+            else:
+                layout.setContentsMargins(28, 18, 28, 20)
+
+    def _open_custom_widget(self) -> None:
+        namespace = self._selected
+        if not namespace:
+            return
+        widget = next((w for w in self._custom_widgets(namespace) if isValid(w)), None)
+        if widget is None:
+            return
+        self._restore_embed()
+        window = self.window()
+        if hasattr(window, 'switch_to'):
+            window.switch_to(widget)
+
+    # --- layout helpers ---------------------------------------------------------
+
+    def _manifest_description(self, folder: str) -> str:
+        return str(_manifest_meta(folder).get('description') or '').strip()
 
     def _change_message(self, change):
         if change['phase'] in ('failed', 'recovery'):
@@ -198,15 +657,26 @@ class PluginTab(QWidget):
             return self.tr('Deletion staged. Restart to apply.'), "warning"
         return self.tr('Update staged: {}. Restart to apply.').format(change.get('version', '')), "warning"
 
+    def _apply_filter(self, *_args) -> None:
+        text = (self.search_edit.text() or '').strip().lower()
+        for namespace, row in self._rows.items():
+            entry = self._find_entry(namespace) or {}
+            haystack = f"{entry.get('script_name', '')} {namespace}".lower()
+            row.setVisible(not text or text in haystack)
+
+    def select_plugin(self, namespace: str) -> None:
+        if namespace not in self._rows or self._selected == namespace:
+            return
+        if self._selected != namespace:
+            self._selected = namespace
+            self._selected_task = None
+            self._restore_embed()
+        self._render_detail()
+
+    # --- refresh / render -------------------------------------------------------
+
     @Slot()
     def refresh(self):
-        while self.plugins_layout.count():
-            item = self.plugins_layout.takeAt(0)
-            if item.widget() is not None:
-                item.widget().hide()
-                item.widget().deleteLater()
-        self._delete_buttons = []
-        self._update_buttons = []
         entries = scan_import_folders()
         self._pending = pending_plugin_changes()
         installed = {entry['file_name'] for entry in entries}
@@ -214,58 +684,286 @@ class PluginTab(QWidget):
             if namespace not in installed:
                 entries.append({'file_name': namespace, 'script_name': change.get('script_name', namespace),
                                 'folder': str(Path(get_ok_import_folder()) / namespace), 'version': ''})
+        self._entries = entries
         self.restart_label.setVisible(any(
             change['phase'] != 'failed' for change in self._pending.values()))
         self._schedule_update_checks(entries)
-        if not entries:
-            self.plugins_layout.addWidget(self._empty_state())
+        self._rebuild_rows()
+        names = [entry['file_name'] for entry in entries]
+        if self._selected not in names:
+            self._selected = names[0] if names else None
+            self._selected_task = None
+            self._restore_embed()
+        self._render_detail()
+        self._apply_filter()
+        apply_plugin_fold(self.window())
+
+    def _find_entry(self, namespace):
+        for entry in self._entries:
+            if entry['file_name'] == namespace:
+                return entry
+        return None
+
+    def _rebuild_rows(self) -> None:
+        while self.list_layout.count():
+            item = self.list_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        self._rows = {}
         manager = og.task_manager
-        for entry in entries:
+        container = self.list_scroll.widget()
+        for entry in self._entries:
             namespace = entry['file_name']
-            card = PluginCard(entry['script_name'], entry['version'], self.plugins)
+            row = PluginRow(namespace, entry.get('script_name', namespace), entry.get('version', '') or '', container)
             loaded = manager.imported_scripts.get(namespace, {})
-            errors = loaded.get('errors', []) + list(loaded.get('tab_errors', {}).values())
+            errors = list(loaded.get('errors', ()) or []) + list((loaded.get('tab_errors') or {}).values())
             if errors:
-                card.add_note('\n'.join(errors), "danger")
+                row.add_note('\n'.join(str(error) for error in errors), "danger")
             change = self._pending.get(namespace)
             if change is not None:
-                card.add_note(*self._change_message(change))
+                message, tone = self._change_message(change)
+                row.add_note(message, tone)
+            elif not plugin_enabled(namespace):
+                row.add_note('已停用：任务与页签未加载，启用后立即生效', "warning")
             if namespace in self._check_errors:
-                card.add_note(self.tr('Update check failed: {}').format(self._check_errors[namespace]), "warning")
-            if change is None and read_plugin_source(entry['folder']) is not None:
-                card.add_note(self.tr('From GitHub: {}').format(read_plugin_source(entry['folder'])['repository']))
-                if namespace in self._updates:
-                    version = self._updates[namespace][0]['tag']
-                    update = card.add_action(Button(self.tr('Update to {}').format(version), "download", "primary"))
-                    update.setEnabled(not self._busy)
-                    update.clicked.connect(lambda _checked=False, entry=entry: self.update_plugin(entry))
-                    self._update_buttons.append(update)
-                check = card.add_action(Button(self.tr('Check for updates'), "refresh", "subtle"))
-                check.setEnabled(not self._busy)
-                check.clicked.connect(lambda _checked=False, entry=entry: self.check_updates(entry))
-                self._update_buttons.append(check)
-            enabled = plugin_enabled(namespace)
-            if not enabled:
-                card.add_note('已停用：任务与页签未加载，启用后立即生效', "warning")
-                toggle = card.add_action(Button('启用插件', "power", "primary"))
-                toggle.setEnabled(not self._busy)
-                toggle.clicked.connect(lambda _checked=False, entry=entry: self.toggle_plugin(entry, True))
+                row.add_note(self.tr('Update check failed: {}').format(self._check_errors[namespace]), "warning")
+            elif namespace in self._updates and change is None:
+                row.add_note(self.tr('Update available for {}: {}').format(
+                    entry.get('script_name', namespace), self._updates[namespace][0]['tag']))
+            row.clicked.connect(self.select_plugin)
+            row.set_selected(namespace == self._selected)
+            self._rows[namespace] = row
+            self.list_layout.insertWidget(self.list_layout.count() - 1, row)
+        if not self._entries:
+            empty = Card(container, look="inset")
+            layout = QVBoxLayout(empty)
+            layout.setContentsMargins(14, 14, 14, 14)
+            layout.addWidget(Label(self.tr('No plugins installed.'), "secondary", empty, word_wrap=True))
+            self.list_layout.insertWidget(self.list_layout.count() - 1, empty)
+
+    def _render_detail(self) -> None:
+        for namespace, row in self._rows.items():
+            row.set_selected(namespace == self._selected)
+        entry = self._find_entry(self._selected) if self._selected else None
+        if entry is None:
+            self.plugin_header_card.hide()
+            self._restore_embed()
+            self._set_full_width(False)
+            self.detail_stack.setCurrentIndex(2)
+            self.overview_title.setText(self.tr('No plugins installed.'))
+            self.overview_body.setText(self.tr('Add a plugin from a ZIP file or a GitHub release.'))
+            return
+        namespace = entry['file_name']
+        folder = entry.get('folder', '')
+        manager = og.task_manager
+        loaded = manager.imported_scripts.get(namespace, {})
+        is_loaded = namespace in manager.imported_scripts
+        tasks = _visible_tasks(loaded) if is_loaded else []
+        custom_tabs = self._custom_widgets(namespace) if is_loaded else []
+        has_tabs = is_loaded and (bool(custom_tabs)
+                                  or any(callable(getattr(t, 'create_import_page', None)) for t in tasks))
+        has_tasks = bool(tasks)
+        pending = self._pending.get(namespace)
+        update = self._updates.get(namespace)
+        check_error = self._check_errors.get(namespace)
+        enabled = plugin_enabled(namespace)
+        source = read_plugin_source(folder) if folder else None
+
+        self.plugin_header_card.show()
+        self.hdr_title.setText(entry.get('script_name') or namespace)
+        version = entry.get('version') or ''
+        self.hdr_version.setText(version)
+        self.hdr_version.setVisible(bool(version))
+        if source:
+            self.hdr_source.setText(self.tr('From GitHub: {}').format(source['repository']))
+            self.hdr_source.setToolTip(source.get('tag') or source['repository'])
+        else:
+            self.hdr_source.setText('本地导入')
+            self.hdr_source.setToolTip(folder)
+        self.hdr_source.show()
+        description = self._manifest_description(folder)
+        self.hdr_desc.setText(description)
+        self.hdr_desc.setVisible(bool(description))
+
+        errors = list(loaded.get('errors', ()) or []) + list((loaded.get('tab_errors') or {}).values())
+        if errors:
+            self.hdr_notice.setText('加载错误：' + '；'.join(str(e) for e in errors))
+            set_style_property(self.hdr_notice, "tone", "danger")
+            self.hdr_notice.show()
+        elif pending is not None:
+            message, tone = self._change_message(pending)
+            self.hdr_notice.setText(message)
+            set_style_property(self.hdr_notice, "tone", tone)
+            self.hdr_notice.show()
+        elif check_error:
+            self.hdr_notice.setText(self.tr('Update check failed: {}').format(check_error))
+            set_style_property(self.hdr_notice, "tone", "warning")
+            self.hdr_notice.show()
+        else:
+            self.hdr_notice.hide()
+
+        # toggle enable / disable
+        if enabled:
+            self.hdr_toggle_btn.setText(self.tr('Disable plugin'))
+            self.hdr_toggle_btn.set_icon("pause")
+            self.hdr_toggle_btn.set_variant("subtle")
+        else:
+            self.hdr_toggle_btn.setText('启用插件')
+            self.hdr_toggle_btn.set_icon("power")
+            self.hdr_toggle_btn.set_variant("primary")
+        self.hdr_toggle_btn.setEnabled(not self._busy)
+
+        # fold / pin sidebar entry
+        has_pages = is_loaded and (has_tasks or has_tabs)
+        self.hdr_fold_btn.setVisible(has_pages)
+        if has_pages:
+            overrides = load_nav_overrides()
+            folded = plugin_nav_state(namespace, loaded, overrides) == 'folded'
+            self.hdr_fold_btn.setText('固定到侧边栏' if folded else '收纳到侧边栏')
+            self.hdr_fold_btn.setToolTip(
+                '当前已收纳进本页（不在左侧边栏显示）；点击恢复独立侧边栏入口'
+                if folded else '当前在左侧边栏独立显示；点击收纳进本页')
+            self.hdr_fold_btn.setEnabled(not self._busy)
+
+        self.hdr_open_btn.setVisible(has_tabs)
+        self.hdr_open_btn.setEnabled(not self._busy)
+
+        # update / cancel pending
+        if pending is not None:
+            self.hdr_update_btn.setText(self.tr('Cancel pending change'))
+            self.hdr_update_btn.set_icon("x")
+            self.hdr_update_btn.set_variant("secondary")
+            locked = pending.get('phase') not in ('pending', 'failed')
+            self.hdr_update_btn.setEnabled(not self._busy and not locked)
+            self.hdr_update_btn.show()
+        elif source:
+            if update:
+                self.hdr_update_btn.setText(self.tr('Update to {}').format(update[0]['tag']))
+                self.hdr_update_btn.set_icon("download")
+                self.hdr_update_btn.set_variant("primary")
             else:
-                toggle = card.add_action(Button('停用插件', "pause", "subtle"))
-                toggle.setEnabled(not self._busy)
-                toggle.clicked.connect(lambda _checked=False, entry=entry: self.toggle_plugin(entry, False))
-            self._delete_buttons.append(toggle)
-            if change is not None:
-                button = card.add_action(Button(self.tr('Cancel pending change'), "x"))
-                button.setProperty('pendingChangeLocked', change['phase'] not in {'pending', 'failed'})
-                button.setEnabled(not self._busy and change['phase'] in {'pending', 'failed'})
-                button.clicked.connect(lambda _checked=False, namespace=namespace: self.cancel_change(namespace))
+                self.hdr_update_btn.setText(self.tr('Check for updates'))
+                self.hdr_update_btn.set_icon("refresh")
+                self.hdr_update_btn.set_variant("secondary")
+            self.hdr_update_btn.setEnabled(not self._busy)
+            self.hdr_update_btn.show()
+        else:
+            self.hdr_update_btn.hide()
+
+        if pending is not None:
+            self.hdr_delete_btn.hide()
+        else:
+            self.hdr_delete_btn.show()
+            self.hdr_delete_btn.setEnabled(not self._busy)
+
+        # body
+        if has_tasks:
+            self._set_full_width(False)
+            self.detail_stack.setCurrentIndex(0)
+            self._restore_embed()
+            self.hdr_expand_btn.hide()
+            self._show_tasks(tasks)
+        elif has_tabs:
+            self.detail_stack.setCurrentIndex(1)
+            embedded = self._embed_page(namespace)
+            self.hdr_expand_btn.setVisible(embedded)
+            self._sync_expand_label()
+        else:
+            self._set_full_width(False)
+            self.detail_stack.setCurrentIndex(2)
+            self._restore_embed()
+            self.hdr_expand_btn.hide()
+            self.overview_title.setText(entry.get('script_name') or namespace)
+            if is_loaded:
+                self.overview_body.setText('该插件未声明可见任务或自定义页面。')
+            elif enabled:
+                self.overview_body.setText('插件页面尚未加载。')
             else:
-                button = card.add_action(Button(self.tr('Delete plugin'), "trash", "subtle"))
-                button.setEnabled(not self._busy)
-                button.clicked.connect(lambda _checked=False, entry=entry: self.delete_plugin(entry))
-            self._delete_buttons.append(button)
-            self.plugins_layout.addWidget(card)
+                self.overview_body.setText('插件已停用：启用后才会加载它的任务与页面。')
+
+    def _sync_expand_label(self) -> None:
+        self.hdr_expand_btn.setText(self.tr('Restore layout') if self._full_width else self.tr('Expand'))
+        self.hdr_expand_btn.set_icon("window-restore" if self._full_width else "window-maximize")
+
+    def _show_tasks(self, tasks: list) -> None:
+        self.task_tabs.blockSignals(True)
+        self.task_tabs.clear()
+        self._current_tasks = list(tasks)
+        for index, task in enumerate(tasks):
+            self.task_tabs.add_tab(str(index), display_name(task))
+        self.task_tabs.setVisible(len(tasks) > 1)
+        target = 0
+        if self._selected_task in tasks:
+            target = tasks.index(self._selected_task)
+        self.task_tabs.set_current(str(target))
+        self.task_tabs.blockSignals(False)
+        if tasks:
+            self._select_task(tasks[target])
+
+    def _on_task_tab_changed(self, key: str) -> None:
+        try:
+            index = int(key)
+        except ValueError:
+            return
+        tasks = self._current_tasks
+        if 0 <= index < len(tasks):
+            self._select_task(tasks[index])
+
+    def _select_task(self, task) -> None:
+        self._selected_task = task
+        self.task_detail.show_task(task, _is_trigger_task(task) if task is not None else False)
+
+    # --- header actions ---------------------------------------------------------
+
+    def _on_toggle_clicked(self) -> None:
+        entry = self._find_entry(self._selected)
+        if entry is not None:
+            self.toggle_plugin(entry, not plugin_enabled(entry['file_name']))
+
+    def _on_fold_clicked(self) -> None:
+        namespace = self._selected
+        entry = self._find_entry(namespace)
+        if entry is None:
+            return
+        loaded = og.task_manager.imported_scripts.get(namespace) or entry
+        overrides = load_nav_overrides()
+        current = plugin_nav_state(namespace, loaded, overrides)
+        overrides[namespace] = 'pinned' if current == 'folded' else 'folded'
+        save_nav_overrides(overrides)
+        apply_plugin_fold(self.window())
+        self._render_detail()
+
+    def _on_open_clicked(self) -> None:
+        self._open_custom_widget()
+
+    def _on_update_clicked(self) -> None:
+        namespace = self._selected
+        entry = self._find_entry(namespace)
+        if entry is None:
+            return
+        if namespace in self._pending:
+            self.cancel_change(namespace)
+            return
+        if namespace in self._updates:
+            if self._busy or not self._confirm_import():
+                return
+            self._select_release(self._updates[namespace], namespace=namespace)
+        else:
+            self.check_updates(entry)
+
+    def _on_delete_clicked(self) -> None:
+        entry = self._find_entry(self._selected)
+        if entry is not None:
+            self.delete_plugin(entry)
+
+    def showEvent(self, event):
+        self._connect_navigation()
+        self.refresh()
+        super().showEvent(event)
+
+    # --- enable / disable -------------------------------------------------------
 
     def toggle_plugin(self, entry, enable):
         """Enable or disable one plugin in place, without deleting its files."""
@@ -293,12 +991,19 @@ class PluginTab(QWidget):
         self.status_label.setText(f'已{verb}插件「{entry["script_name"]}」')
         self.refresh()
 
+    # --- background jobs ----------------------------------------------------------
+
     def _set_busy(self, busy, quiet=False):
         self._busy = busy
-        for button in (self.local_button, self.github_button, *self._delete_buttons, *self._update_buttons):
-            button.setEnabled(not busy and not button.property('pendingChangeLocked'))
+        for button in self._action_buttons:
+            try:
+                button.setEnabled(not busy)
+            except Exception:
+                pass
         if busy and not quiet:
             self.status_label.setText(self.tr('Working…'))
+        if not busy:
+            self._render_detail()
 
     def _start_job(self, operation, callback, on_error=None, quiet=False):
         self._set_busy(True, quiet=quiet)

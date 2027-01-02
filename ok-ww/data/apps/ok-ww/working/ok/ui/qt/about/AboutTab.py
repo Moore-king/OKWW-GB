@@ -236,6 +236,7 @@ class AboutTab(QWidget):
             {"name": "okwwgb-plugin-guide", "url": "https://github.com/Moore-king/okwwgb-plugin-guide"},
             {"name": "ok-cube-duel（上游）", "url": "https://github.com/Ryshcyn/ok-cube-duel"},
             {"name": "ok-cloud-pointer-lock（上游）", "url": "https://github.com/Ryshcyn/ok-cloud-pointer-lock"},
+            {"name": "ok-darts（上游）", "url": "https://github.com/Ryshcyn/ok-darts"},
         ]
 
         def normalize(url):

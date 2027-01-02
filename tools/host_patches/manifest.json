@@ -17,8 +17,8 @@
     {
       "path": "ok/ui/qt/plugins/PluginTab.py",
       "base_sha1": "67b36d9ed65c80d28953d93b71cec7a4e16046ce",
-      "patched_sha1": "af6652bff833535bad85dbd1854e803e019526e5",
-      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合)"
+      "patched_sha1": "8b115e087ca708dc819c3311807b28d6736c9633",
+      "note": "插件管理页: 每卡片新增 启用/停用 按钮(即时生效), 保留删除按钮, toggle_plugin (base 2026-12-19 复核=官方 v3.8.31 zip 归一口径, 吻合) | 2027-01-02 v4.0.7.00 重写: 左右两栏插件页（左 搜索+插件行 / 右 详情: TaskDetail 直接启停+配置、自定义页内嵌+展开全宽+独立页面、启用/停用/更新/删除/取消待生效）；侧边栏收纳（任务型插件默认收纳进本页、每插件 固定/收纳，状态存 configs/plugin_nav.json，隐藏 NavItem + 反射 ImportedTabs.refresh 重应用；借鉴 Ryshcyn/ok-plugin-workshop MIT 思路按宿主重写）, files/ 副本同步, patched_sha1 重算"
     },
     {
       "path": "ok/core/start_controller.py",
@@ -95,8 +95,8 @@
     {
       "path": "ok/ui/qt/about/AboutTab.py",
       "base_sha1": "0864ec1d2f3553c78866e445ad979a0daa9cb4cd",
-      "patched_sha1": "fd3e8a60342688ccd007d0b06549004c00d81141",
-      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.5.00 rev8: 「相关项目」新增 coco-ww 与 coco-ww-char-code（wk321425，两插件跟随的上游）两条地址，位于 ok_coco_battle 之后, files/ 副本同步, patched_sha1 重算"
+      "patched_sha1": "7e50b748b7d114c1971c3d9f8a573a07ef215ec3",
+      "note": "2026-12-26 v4.0.1.14: About 页「相关项目」只保留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、ok-team-workshop-GB、okwwgb-plugin-guide），移除其它游戏；base=官方 v4.0.1 zip 同名文件 LF 归一 | 2026-12-26 v4.0.1.15: 「相关项目」新增 ok-cube-duel / ok-cloud-pointer-lock 两条上游地址, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.5.00 rev8: 「相关项目」新增 coco-ww 与 coco-ww-char-code（wk321425，两插件跟随的上游）两条地址，位于 ok_coco_battle 之后, files/ 副本同步, patched_sha1 重算 | 2027-01-02 v4.0.7.00 增补: 「相关项目」新增 ok-darts（上游 Ryshcyn/ok-darts，内置第 5 个第三方插件）地址, files/ 副本同步, patched_sha1 重算"
     },
     {
       "path": "src/task/AutoPickTask.py",

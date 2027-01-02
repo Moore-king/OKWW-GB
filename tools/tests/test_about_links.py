@@ -4,7 +4,8 @@
 - AboutTab「相关项目」：只留 ok-script / ok-script 应用模板 + 鸣潮相关项目（原版 ok-ww 上游、ok_coco_battle、
   ok-team-workshop-GB、okwwgb-plugin-guide，以及 v4.0.1.15 起内置的两个第三方插件上游 Ryshcyn/ok-cube-duel、
   Ryshcyn/ok-cloud-pointer-lock；2027-01-02 起新增两插件跟随的上游 wk321425/coco-ww 与
-  wk321425/coco-ww-char-code），其它游戏全部移除；与当前 github 同 URL 的项目照旧过滤。
+  wk321425/coco-ww-char-code；2027-01-02 晚内置第 5 个第三方插件后新增 Ryshcyn/ok-darts），
+  其它游戏全部移除；与当前 github 同 URL 的项目照旧过滤。
 
 运行（宿主内嵌 python，offscreen）：
     ok-ww\\data\\apps\\ok-ww\\python\\python.exe -m unittest discover -s tools\\tests -p "test_about_links.py" -v
@@ -34,6 +35,7 @@ EXPECTED_URLS = [
     "https://github.com/Moore-king/okwwgb-plugin-guide",
     "https://github.com/Ryshcyn/ok-cube-duel",
     "https://github.com/Ryshcyn/ok-cloud-pointer-lock",
+    "https://github.com/Ryshcyn/ok-darts",
 ]
 REMOVED_URLS = [
     "https://github.com/ok-oldking/ok-gf2",

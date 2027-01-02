@@ -87,6 +87,7 @@ def snapshot_probe(win, tm, QApplication):
         "workshop_tabs": tabs("ok_team_workshop"),
         "cube_task_info": task_info("ok_cube_duel"),
         "cloud_task_info": task_info("ok_cloud_pointer_lock"),
+        "darts_task_info": task_info("ok_darts"),
         "coco_task_info": task_info("ok_coco_battle"),
         "updater_buttons": sorted(ns for ns, tab in (getattr(win, "imported_tabs", {}) or {}).items()
                                   if getattr(tab, "_ok_plugin_update_button", None) is not None),
@@ -100,6 +101,7 @@ def snapshot_probe(win, tm, QApplication):
         },
         "workshop_hook_installed": bool(getattr(__import__('src.task.BaseCombatTask', fromlist=['BaseCombatTask']).BaseCombatTask,
                                                 '_ok_team_workshop_team_code_hook', False)),
+        "folded_nav": sorted(getattr(win, "_gb_folded_nav_keys", ()) or ()),
     }
 
 def _find_home(win):
@@ -252,6 +254,76 @@ def run_probe(app):
                 kb["settings_page_error"] = repr(exc)
             STATE["home"] = home
             STATE["bar"] = bar
+        # ---- 插件页（v4.0.7.00）：侧边栏收纳 + 右栏 TaskDetail/内嵌自定义页 + 展开全宽 ----
+        ptp2 = {"folded_nav": sorted(getattr(win, "_gb_folded_nav_keys", ()) or ())}
+        nav = getattr(win, "navigation", None)
+        def _nav_hidden(key):
+            try:
+                return bool(nav.item(key).isHidden())
+            except Exception:
+                return None
+        ptp2["hidden_flags"] = {k: _nav_hidden(k) for k in ("tasks_page_ok_cube_duel", "tasks_page_ok_darts",
+                                                             "tasks_page_ok_cloud_pointer_lock",
+                                                             "tasks_page_ok_coco_battle")}
+        try:
+            tab = win.plugin_tab
+            tab.select_plugin("ok_cube_duel")
+            for _ in range(6):
+                QApplication.processEvents(); time.sleep(0.04)
+            ptp2["cube"] = {"stack_index": tab.detail_stack.currentIndex(),
+                            "task": type(tab.task_detail.task).__name__ if tab.task_detail.task is not None else None,
+                            "is_trigger": bool(tab.task_detail.is_trigger),
+                            "title": tab.hdr_title.text(),
+                            "fold_text": tab.hdr_fold_btn.text(),
+                            "fold_visible": not tab.hdr_fold_btn.isHidden(),
+                            "open_visible": not tab.hdr_open_btn.isHidden()}
+            tab.select_plugin("ok_team_workshop")
+            for _ in range(8):
+                QApplication.processEvents(); time.sleep(0.05)
+            emb = tab._embedded_widget
+            ptp2["workshop"] = {"stack_index": tab.detail_stack.currentIndex(),
+                                "embedded_type": type(emb).__name__ if emb is not None else None,
+                                "in_stack_while_embedded": bool(emb is not None and win.stack.indexOf(emb) >= 0),
+                                "open_visible": not tab.hdr_open_btn.isHidden(),
+                                "expand_visible": not tab.hdr_expand_btn.isHidden(),
+                                "fold_visible": not tab.hdr_fold_btn.isHidden()}
+            tab.hdr_expand_btn.click()
+            for _ in range(4):
+                QApplication.processEvents(); time.sleep(0.03)
+            ptp2["workshop"]["left_hidden_full"] = bool(tab.left_panel.isHidden())
+            tab.hdr_back_btn.click()
+            for _ in range(4):
+                QApplication.processEvents(); time.sleep(0.03)
+            ptp2["workshop"]["left_restored"] = not tab.left_panel.isHidden()
+            tab.select_plugin("ok_cube_duel")
+            for _ in range(5):
+                QApplication.processEvents(); time.sleep(0.04)
+            ptp2["workshop"]["returned_to_stack"] = bool(emb is not None and win.stack.indexOf(emb) >= 0)
+            ptp2["workshop"]["embed_cleared"] = tab._embedded_widget is None
+            # 收纳/固定切换（ok_darts 默认收纳）
+            tab.select_plugin("ok_darts")
+            for _ in range(5):
+                QApplication.processEvents(); time.sleep(0.04)
+            ptp2["darts"] = {"stack_index": tab.detail_stack.currentIndex(),
+                             "task": type(tab.task_detail.task).__name__ if tab.task_detail.task is not None else None,
+                             "fold_text": tab.hdr_fold_btn.text(),
+                             "nav_hidden_before": _nav_hidden("tasks_page_ok_darts")}
+            tab.hdr_fold_btn.click()
+            for _ in range(4):
+                QApplication.processEvents(); time.sleep(0.03)
+            ptp2["darts"]["nav_hidden_after_pin"] = _nav_hidden("tasks_page_ok_darts")
+            ptp2["darts"]["fold_text_after_pin"] = tab.hdr_fold_btn.text()
+            tab.hdr_fold_btn.click()
+            for _ in range(4):
+                QApplication.processEvents(); time.sleep(0.03)
+            ptp2["darts"]["nav_hidden_after_fold"] = _nav_hidden("tasks_page_ok_darts")
+            try:
+                ptp2["nav_file"] = json.load(open(os.path.join(WORK, "configs", "plugin_nav.json"), encoding="utf-8"))
+            except Exception as exc:
+                ptp2["nav_file_error"] = repr(exc)
+        except Exception:
+            ptp2["error"] = traceback.format_exc()
+        report["plugin_tab_ui"] = ptp2
         sw = WORK + os.sep + "configs" + os.sep + "plugin_switches.json"
         report["switch_file_initial"] = os.path.isfile(sw)
 
@@ -489,14 +561,17 @@ def main() -> int:
                                              "recorder_installed", "basewwtask_in_team_patched")}
         check(proc.returncode == 0, f"host process exit code: {proc.returncode}")
         check(report.get("imported_plugins") == ["ok_cloud_pointer_lock", "ok_coco_battle",
-                                                 "ok_cube_duel", "ok_team_workshop"],
+                                                 "ok_cube_duel", "ok_darts", "ok_team_workshop"],
               f"imported plugins: {report.get('imported_plugins')}")
         cube_info = report.get("cube_task_info") or []
         cloud_info = report.get("cloud_task_info") or []
+        darts_info = report.get("darts_task_info") or []
         check([t.get("name") for t in cube_info] == ["CubeDuelBattleTask"], f"cube tasks: {cube_info}")
         check([t.get("name") for t in cloud_info] == ["CloudPointerLockTask"], f"cloud tasks: {cloud_info}")
-        check(all(t.get("enabled") is False and t.get("cfg_enabled") is False for t in cube_info + cloud_info),
-              f"new bundled plugins must default to disabled: {cube_info} / {cloud_info}")
+        check([t.get("name") for t in darts_info] == ["DartsBattleTask"], f"darts tasks: {darts_info}")
+        check(all(t.get("enabled") is False and t.get("cfg_enabled") is False
+                  for t in cube_info + cloud_info + darts_info),
+              f"new bundled plugins must default to disabled: {cube_info} / {cloud_info} / {darts_info}")
         coco_info = {t.get("name"): t for t in (report.get("coco_task_info") or [])}
         axis_info = coco_info.get("AxisRecorderTask") or {}
         check(axis_info.get("enabled") is False and axis_info.get("cfg_enabled") is False,
@@ -558,6 +633,42 @@ def main() -> int:
               f"native combat tasks still active: {tasks}")
         check(report.get("workshop_hook_installed") is False,
               "workshop host team-code hook should be disabled")
+        ptu = report.get("plugin_tab_ui") or {}
+        check(not ptu.get("error"), f"plugin tab ui probe error: {ptu.get('error')}")
+        check(ptu.get("folded_nav") == ["tasks_page_ok_cloud_pointer_lock", "tasks_page_ok_cube_duel",
+                                        "tasks_page_ok_darts"],
+              f"sidebar fold default set (task-only plugins folded): {ptu.get('folded_nav')}")
+        hf = ptu.get("hidden_flags") or {}
+        check(hf.get("tasks_page_ok_cube_duel") is True and hf.get("tasks_page_ok_darts") is True
+              and hf.get("tasks_page_ok_cloud_pointer_lock") is True,
+              f"folded task-only plugin nav items should be hidden: {hf}")
+        check(hf.get("tasks_page_ok_coco_battle") is False,
+              f"coco task page should stay on the sidebar: {hf}")
+        cube_ui = ptu.get("cube") or {}
+        check(cube_ui.get("stack_index") == 0 and cube_ui.get("task") == "CubeDuelBattleTask"
+              and cube_ui.get("is_trigger") is True and cube_ui.get("fold_visible") is True
+              and cube_ui.get("open_visible") is False,
+              f"plugin detail should embed TaskDetail for task plugins: {cube_ui}")
+        ws = ptu.get("workshop") or {}
+        check(ws.get("stack_index") == 1 and ws.get("embedded_type") == "WorkshopTab"
+              and ws.get("in_stack_while_embedded") is False,
+              f"plugin detail should embed custom tab pages: {ws}")
+        check(ws.get("open_visible") is True and ws.get("expand_visible") is True
+              and ws.get("fold_visible") is False,
+              f"embedded custom page buttons: {ws}")
+        check(ws.get("left_hidden_full") is True and ws.get("left_restored") is True,
+              f"full-width focus toggle: {ws}")
+        check(ws.get("returned_to_stack") is True and ws.get("embed_cleared") is True,
+              f"embedded page should be restored when leaving the plugin: {ws}")
+        darts_ui = ptu.get("darts") or {}
+        check(darts_ui.get("stack_index") == 0 and darts_ui.get("task") == "DartsBattleTask"
+              and darts_ui.get("nav_hidden_before") is True,
+              f"ok_darts plugin detail / folded nav: {darts_ui}")
+        check(darts_ui.get("nav_hidden_after_pin") is False
+              and darts_ui.get("nav_hidden_after_fold") is True,
+              f"fold/pin toggle should show and hide the nav item: {darts_ui}")
+        check((ptu.get("nav_file") or {}).get("overrides", {}).get("ok_darts") == "folded",
+              f"fold overrides should persist in configs/plugin_nav.json: {ptu.get('nav_file')}")
         check(report.get("coco_tabs") == ["AxisRecorderTab", "DashboardTab", "EndgameTab", "HomeTab"],
               f"coco tabs: {report.get('coco_tabs')}")
         check(report.get("workshop_tabs") == ["CharacterCodeTab"], f"workshop tabs: {report.get('workshop_tabs')}")
